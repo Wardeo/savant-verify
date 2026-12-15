@@ -169,6 +169,37 @@ The check proves a quote is real and in the right place. It doesn't prove
 Savant reasoned correctly from it. That's why every verdict shows its quote: a
 person can judge it in seconds, knowing the words are genuine.
 
+### Stale sources and coverage
+
+A quote can be real and still out of date. If the only file backing a claim is
+a superseded ADR, the citation checks out against that file, but the claim may
+no longer hold. So every file gets a status:
+
+- `superseded` when a marker in its first 40 lines says so: a status line
+  (`Status: Superseded`, `**Status:** Superseded by ADR-0022`,
+  `status: deprecated` in front matter), a bracket tag (`[SUPERSEDED]`,
+  `[STALE]`), or a blockquote notice (`> Superseded by ADR-0022`). The words
+  "superseded", "deprecated", "retired", "obsolete" and "stale" all count, but
+  only in those places. Ordinary sentences like "this approach superseded the
+  old one" don't.
+- `current` for `Status: Accepted`, `Current` or `Active`.
+- `unknown` otherwise. Unknown never changes a verdict.
+
+`--superseded PATH_SUBSTR` and `--current PATH_SUBSTR` (repeatable) override
+detection for matching paths. If both match a path, superseded wins. Overrides
+are saved in `bundle.json`.
+
+Savant sees each file's status in its header and is told that superseded
+files are history. After the normal checks, an item that would be VERIFIED but
+whose passing evidence all comes from superseded files becomes NOT RUN with the
+reason `rests only on superseded sources: F3, F9`. If only some of its evidence
+is superseded, it stays VERIFIED and the report lists `superseded_sources`.
+
+Every report also shows citation coverage, for example
+`Coverage: 33 of 262 evidence files cited`, plus the files nothing cited. A
+long list is shortened on screen and in Markdown, with a count of what was
+left out. `report.json` always lists all of them.
+
 ### Built-in prompt-injection resistance
 
 - Each file in the prompt is fenced by a random per-run nonce, so a file can't

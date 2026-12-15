@@ -30,7 +30,7 @@ prompt.
    message holding every file:
 
    ```
-   <<<FILE F2 nonce=8f3a1c role=evidence path="ci/run-881.log" lines=420>>>
+   <<<FILE F2 nonce=8f3a1c role=evidence path="ci/run-881.log" lines=420 status=unknown>>>
    1	first line
    2	second line
    <<<END F2 nonce=8f3a1c>>>
@@ -92,9 +92,48 @@ Item rules, applied to each item on its own:
 - An unknown verdict string becomes `NOT_RUN` (downgraded).
 - Duplicate item ids are kept and flagged in run notes.
 
+## Source currency
+
+A citation can match a file exactly and still be stale. Each `SourceFile` has
+a `currency`: `current`, `superseded` or `unknown`. `bundle.json` files saved
+before this field existed load as `unknown`, so old replays don't change.
+
+- **Detection** (`bundle::detect_currency`) reads only the first 40 lines,
+  case-insensitively, and only marker-shaped lines: a `status` key line
+  (`Status: X`, `**Status:** X`, front matter, a `| Status | X |` table row), a
+  bracket tag (`[SUPERSEDED`, `[STALE`, ...), a blockquote notice
+  (`> Superseded by ...`), or a `superseded_by:` / `deprecated:` key with a
+  value. Superseded words: superseded, deprecated, retired, obsolete, stale.
+  Current words: accepted, current, active. Any superseded marker wins.
+  Indented lines, `#[deprecated]`, `x[stale]` and `Status::Deprecated` are not
+  markers, so source code and body prose stay `unknown`.
+- **Overrides**: `--superseded SUBSTR` and `--current SUBSTR` beat detection.
+  If both match one path, superseded wins. They are recorded in
+  `bundle.currency_overrides` and in the response `meta`.
+- **Prompt**: every file header carries `status=...`, and the rules say a
+  superseded file can't be the only support for a claim about the present.
+- **Verify**: after the citation rules, an item still VERIFIED whose passing
+  evidence citations *all* point into superseded files becomes `NOT_RUN`
+  (`downgraded: true`, `rests_on_superseded: true`) with the reason
+  `rests only on superseded sources: F3, F9`. If only some are superseded, it
+  stays VERIFIED and lists them in `superseded_sources`. CONTRADICTED is never
+  downgraded for this, though its superseded sources are listed too. `unknown`
+  never downgrades. `totals.superseded_only` counts these downgrades, which are
+  also counted in `downgraded`.
+
+## Citation coverage
+
+`report.coverage` has one entry per role (evidence first): `files_sent`,
+`files_cited`, and every uncited file's id and path, with no cap. A file is
+cited if any final item names it in a source or evidence citation, whether or
+not that citation passed. Repair rounds recompute it from the merged items.
+Text and Markdown print `Coverage: N of M evidence files cited` and list
+uncited files up to 20 (text) or 100 (Markdown), then say how many more were
+left out and that `report.json` has them all.
+
 ## Honest outcomes
 
-- Totals: verified, contradicted, not_run, downgraded.
+- Totals: verified, contradicted, not_run, downgraded, repaired, superseded_only.
 - Run status is `COMPLETE` only if the reply parsed, `finish_reason` was `stop`,
   and no input was truncated. Otherwise `INCOMPLETE`, with the reasons.
 - CLI exit codes: `0` every item VERIFIED and run COMPLETE; `1` at least one
