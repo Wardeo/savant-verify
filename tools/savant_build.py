@@ -224,8 +224,11 @@ def main():
     usage = reply.get("usage", {}) if isinstance(reply, dict) else {}
 
     written = []
-    if args.apply and status == 200:
+    if args.apply and status == 200 and finish == "stop":
         written = apply_blocks(content)
+    elif args.apply:
+        print(f"NOT APPLIED: reply did not finish cleanly (http={status}, finish={finish}). "
+              "Nothing was written; inspect the log, then use --from-log to apply on purpose.")
 
     with open(stem + ".md", "w", encoding="utf-8") as f:
         f.write(f"# Savant exchange {idx:03d}: {slug}\n\n")

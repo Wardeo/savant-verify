@@ -7,6 +7,7 @@ pub mod bundle;
 pub mod mode;
 pub mod prompt;
 pub mod render;
+pub mod repair;
 pub mod response;
 pub mod sanitize;
 pub mod verify;

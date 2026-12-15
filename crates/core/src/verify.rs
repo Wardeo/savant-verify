@@ -56,6 +56,16 @@ pub struct CheckedCitation {
     pub check: CitationCheck,
 }
 
+/// One earlier version of an item, kept when a repair round replaces it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemRound {
+    pub round: u32,
+    pub original_verdict: String,
+    pub final_verdict: Verdict,
+    #[serde(default)]
+    pub downgrade_reasons: Vec<String>,
+}
+
 /// One audited item after deterministic rules have been applied.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckedItem {
@@ -68,6 +78,12 @@ pub struct CheckedItem {
     pub source: Option<CheckedCitation>,
     pub evidence: Vec<CheckedCitation>,
     pub explanation: String,
+    #[serde(default)]
+    pub missing_evidence: Option<String>,
+    #[serde(default)]
+    pub round: u32,
+    #[serde(default)]
+    pub history: Vec<ItemRound>,
 }
 
 /// Counts by final verdict.
@@ -77,6 +93,8 @@ pub struct Totals {
     pub contradicted: usize,
     pub not_run: usize,
     pub downgraded: usize,
+    #[serde(default)]
+    pub repaired: usize,
 }
 
 /// Notes that are not tied to one item.
@@ -105,8 +123,22 @@ pub struct RunMeta {
     pub call_error: Option<String>,
 }
 
+/// Per-round accounting for repair rounds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RoundSummary {
+    pub round: u32,
+    pub asked: usize,
+    pub changed: usize,
+    #[serde(default)]
+    pub finish_reason: Option<String>,
+    #[serde(default)]
+    pub usage: Option<serde_json::Value>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
 /// The complete deterministic report.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Report {
     pub mode: Mode,
     pub model: String,
@@ -116,6 +148,8 @@ pub struct Report {
     pub items: Vec<CheckedItem>,
     pub run_notes: RunNotes,
     pub file_index: Vec<FileIndexEntry>,
+    #[serde(default)]
+    pub rounds: Vec<RoundSummary>,
 }
 
 impl Report {
@@ -139,6 +173,7 @@ impl Report {
                 coverage_notes: None,
             },
             file_index: file_index(bundle),
+            rounds: Vec::new(),
         }
     }
 
@@ -368,6 +403,9 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
             source,
             evidence,
             explanation,
+            missing_evidence: raw.missing_evidence.clone(),
+            round: 1,
+            history: Vec::new(),
         });
     }
 
@@ -419,6 +457,7 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
             coverage_notes: reply.coverage_notes.clone(),
         },
         file_index: file_index(bundle),
+        rounds: Vec::new(),
     }
 }
 
@@ -432,7 +471,7 @@ fn parse_verdict(raw: &str) -> (Verdict, Option<String>) {
     }
 }
 
-fn compute_totals(items: &[CheckedItem]) -> Totals {
+pub(crate) fn compute_totals(items: &[CheckedItem]) -> Totals {
     let mut totals = Totals::default();
     for item in items {
         match item.final_verdict {
@@ -442,6 +481,16 @@ fn compute_totals(items: &[CheckedItem]) -> Totals {
         }
         if item.downgraded {
             totals.downgraded = totals.downgraded.saturating_add(1);
+        }
+        let repaired = matches!(
+            item.final_verdict,
+            Verdict::Verified | Verdict::Contradicted
+        ) && item
+            .history
+            .iter()
+            .any(|entry| entry.round == 1 && entry.final_verdict == Verdict::NotRun);
+        if repaired {
+            totals.repaired = totals.repaired.saturating_add(1);
         }
     }
     totals
@@ -554,6 +603,7 @@ mod tests {
             verdict: Some(verdict.to_string()),
             evidence,
             explanation: Some("explanation".to_string()),
+            missing_evidence: None,
         }
     }
 
@@ -967,5 +1017,44 @@ mod tests {
             .downgrade_reasons
             .iter()
             .any(|r| r.contains("does not appear anywhere in F2")));
+    }
+
+    #[test]
+    fn old_report_json_without_new_fields_still_loads() {
+        let report = verify(
+            &bundle(),
+            &reply(item("VERIFIED", Some(good_source()), vec![good_evidence()])),
+            &meta(),
+        );
+        let mut value = serde_json::to_value(&report).expect("serialize report");
+
+        if let Some(object) = value.as_object_mut() {
+            object.remove("rounds");
+            if let Some(totals) = object
+                .get_mut("totals")
+                .and_then(|value| value.as_object_mut())
+            {
+                totals.remove("repaired");
+            }
+            if let Some(items) = object
+                .get_mut("items")
+                .and_then(|value| value.as_array_mut())
+            {
+                for item in items {
+                    if let Some(item) = item.as_object_mut() {
+                        item.remove("missing_evidence");
+                        item.remove("round");
+                        item.remove("history");
+                    }
+                }
+            }
+        }
+
+        let loaded: Report = serde_json::from_value(value).expect("old report should load");
+        assert!(loaded.rounds.is_empty());
+        assert_eq!(loaded.totals.repaired, 0);
+        assert!(loaded.items[0].history.is_empty());
+        assert_eq!(loaded.items[0].round, 0);
+        assert_eq!(loaded.items[0].missing_evidence, None);
     }
 }

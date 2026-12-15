@@ -92,6 +92,30 @@ fn reply_content(evidence_quote: &str) -> String {
     .to_string()
 }
 
+fn not_run_content(missing_evidence: Option<&str>) -> String {
+    let mut item = json!({
+        "id": "C1",
+        "subject": "The agent says the tests pass",
+        "source": {
+            "file": "F1",
+            "line_start": 2,
+            "line_end": 2,
+            "quote": "All 48 tests pass"
+        },
+        "verdict": "NOT_RUN",
+        "evidence": [],
+        "explanation": "Could not settle this from the available records."
+    });
+    if let Some(missing) = missing_evidence {
+        item["missing_evidence"] = Value::String(missing.to_string());
+    }
+    json!({
+        "items": [item],
+        "coverage_notes": null
+    })
+    .to_string()
+}
+
 fn response(content: &str, finish_reason: &str) -> Value {
     json!({
         "choices": [
@@ -136,6 +160,36 @@ fn write_run(dir: &TempDir, bundle: &Bundle, response: &Value) {
 
     let response_text = serde_json::to_string_pretty(response).expect("serialize response");
     fs::write(dir.path().join("response.json"), response_text).expect("write response");
+}
+
+fn write_repair(dir: &TempDir, round: u32, content: &str, finish_reason: &str) {
+    let document = json!({
+        "round": round,
+        "messages_tail": [{"role": "user", "content": "repair feedback"}],
+        "response": {
+            "choices": [
+                {
+                    "message": {"content": content},
+                    "finish_reason": finish_reason
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 10,
+                "completion_tokens": 5,
+                "total_tokens": 15,
+                "cached_tokens": 8
+            }
+        },
+        "meta": {
+            "model": "test-model",
+            "effort": "high",
+            "http_status": 200,
+            "elapsed_seconds": 0.02,
+            "version": "0.1.0"
+        }
+    });
+    let text = serde_json::to_string_pretty(&document).expect("serialize repair");
+    fs::write(dir.path().join(format!("repair-{round}.json")), text).expect("write repair");
 }
 
 #[test]
@@ -240,4 +294,38 @@ fn bidi_and_ansi_text_from_inputs_and_savant_is_escaped_in_every_report() {
             "{name} report should show the RLO as an escape"
         );
     }
+}
+
+#[test]
+fn replay_applies_saved_repair_rounds_in_order() {
+    let dir = TempDir::new();
+    write_run(&dir, &bundle(), &response(&not_run_content(None), "stop"));
+    write_repair(
+        &dir,
+        2,
+        &not_run_content(Some("CI log for commit 9c41e7a2")),
+        "stop",
+    );
+    write_repair(
+        &dir,
+        3,
+        &reply_content("test result: FAILED. 46 passed; 2 failed"),
+        "stop",
+    );
+
+    let outcome = replay_from_dir(dir.path()).expect("replay");
+    let report = outcome.report;
+
+    assert_eq!(report.items[0].final_verdict, Verdict::Verified);
+    assert_eq!(report.items[0].round, 3);
+    let history_rounds: Vec<u32> = report.items[0]
+        .history
+        .iter()
+        .map(|entry| entry.round)
+        .collect();
+    assert_eq!(history_rounds, vec![1, 2]);
+    assert_eq!(report.totals.repaired, 1);
+    let summary_rounds: Vec<u32> = report.rounds.iter().map(|round| round.round).collect();
+    assert_eq!(summary_rounds, vec![2, 3]);
+    assert!(render_text(&report).contains("repaired in round 3"));
 }

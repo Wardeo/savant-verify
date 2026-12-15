@@ -12,9 +12,10 @@ use std::time::{Duration, Instant};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use savant_verify_core::bundle::{Bundle, Role};
 use savant_verify_core::mode::Mode;
-use savant_verify_core::prompt::{build_messages, PromptOptions};
+use savant_verify_core::prompt::{build_messages, ChatMessage, PromptOptions};
 use savant_verify_core::render::{render_json, render_markdown, render_text};
-use savant_verify_core::response::parse_reply;
+use savant_verify_core::repair::{build_repair_messages, merge_round, teachable, RepairOptions};
+use savant_verify_core::response::{parse_reply, RawReply};
 use savant_verify_core::sanitize::{sanitize, SanitizeOpts};
 use savant_verify_core::verify::{verify, Report, RunMeta};
 use serde_json::{json, Value};
@@ -154,13 +155,16 @@ pub struct CommonRunArgs {
     /// Maximum number of audit items requested.
     #[arg(long, default_value_t = 60)]
     pub max_items: usize,
+    /// Extra repair rounds after the first audit (0 disables).
+    #[arg(long, default_value_t = 1)]
+    pub repair_rounds: usize,
     /// Write the Markdown report here.
     #[arg(long, value_name = "FILE.md")]
     pub out: Option<PathBuf>,
     /// Write the JSON report here.
     #[arg(long, value_name = "FILE.json")]
     pub json: Option<PathBuf>,
-    /// Save `bundle.json` and `response.json` here.
+    /// Save `bundle.json`, `response.json` and `repair-<n>.json` here.
     #[arg(long, value_name = "DIR")]
     pub save_run: Option<PathBuf>,
     /// Print the index, token estimate and budget decision, then stop.
@@ -330,27 +334,24 @@ fn run_mode(
         configured_base
     };
 
-    eprintln!("calling Savant…");
-    let call = call_savant(
+    let messages = build_messages(
         &bundle,
+        PromptOptions {
+            max_items: common.max_items,
+        },
+    );
+    eprintln!("calling Savant…");
+    let call = call_savant_messages(
+        &messages,
         &common.model,
         common.effort,
-        common.max_items,
         &api_key,
         &base_url,
+        &bundle.nonce,
     );
     eprintln!("elapsed: {:.1}s", call.elapsed_secs);
     if let Some(usage) = &call.usage {
-        eprintln!(
-            "usage: {}",
-            sanitize(
-                &usage.to_string(),
-                SanitizeOpts {
-                    single_line: true,
-                    max_chars: 500,
-                }
-            )
-        );
+        eprintln!("usage: {}", usage_line(usage));
     }
 
     let run_meta = RunMeta {
@@ -385,8 +386,93 @@ fn run_mode(
         skipped_note.as_deref(),
     );
     let response_document = response_document(&call, meta);
+    let mut repair_documents: Vec<(String, Value)> = Vec::new();
 
-    write_requested_outputs(&report, &bundle, &response_document, &common)?;
+    if common.repair_rounds > 0 {
+        let mut conversation = messages;
+        let mut prior_reply_content = call.content.clone().unwrap_or_default();
+
+        for offset in 0..common.repair_rounds {
+            let round = u32::try_from(offset.saturating_add(2)).unwrap_or(u32::MAX);
+            let asked_count = teachable(&report).len();
+            if asked_count == 0 {
+                break;
+            }
+
+            let Some(repair_messages) = build_repair_messages(
+                &bundle,
+                &conversation,
+                &prior_reply_content,
+                &report,
+                RepairOptions::default(),
+            ) else {
+                break;
+            };
+            let feedback = repair_messages.last().cloned();
+
+            eprintln!("repair round {round}: asking about {asked_count} item(s)");
+            let repair_call = call_savant_messages(
+                &repair_messages,
+                &common.model,
+                common.effort,
+                &api_key,
+                &base_url,
+                &bundle.nonce,
+            );
+            eprintln!(
+                "repair round {round}: elapsed {:.1}s",
+                repair_call.elapsed_secs
+            );
+            if let Some(usage) = &repair_call.usage {
+                eprintln!("repair round {round}: usage: {}", usage_line(usage));
+            }
+
+            let repair_meta = RunMeta {
+                model: common.model.clone(),
+                finish_reason: repair_call.finish_reason.clone(),
+                usage: repair_call.usage.clone(),
+                call_error: None,
+            };
+            let repair_result = match (&repair_call.error, &repair_call.content) {
+                (Some(error), _) => Err(error.clone()),
+                (None, Some(content)) => parse_reply(content)
+                    .map_err(|error| format!("could not parse Savant reply: {error}")),
+                (None, None) => Err("Savant call produced no content".to_string()),
+            };
+            let succeeded = repair_call.error.is_none()
+                && repair_call.finish_reason.as_deref() == Some("stop")
+                && repair_result.is_ok();
+
+            let repair_meta_value = run_meta_json(
+                &common.model,
+                common.effort,
+                repair_call.http_status,
+                repair_call.elapsed_secs,
+                None,
+            );
+            repair_documents.push((
+                format!("repair-{round}.json"),
+                repair_document(round, feedback.as_ref(), &repair_call, repair_meta_value),
+            ));
+
+            report = merge_round(report, round, repair_result, &repair_meta, &bundle);
+
+            if succeeded {
+                conversation = repair_messages;
+                prior_reply_content = repair_call.content.clone().unwrap_or_default();
+            } else {
+                break;
+            }
+        }
+    }
+
+    write_requested_outputs(
+        &report,
+        &bundle,
+        &response_document,
+        &common,
+        &repair_documents,
+    )?;
 
     print!("{}", render_text(&report));
     Ok(report.exit_code())
@@ -425,7 +511,7 @@ pub struct ReplayOutcome {
 }
 
 /// Load `bundle.json` and `response.json` from `dir`, then parse, verify and
-/// render with no network call.
+/// render with no network call. Saved repair rounds are applied in order.
 pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
     let bundle_path = dir.join("bundle.json");
     let response_path = dir.join("response.json");
@@ -502,7 +588,102 @@ pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
         }
     }
 
+    report = apply_saved_repairs(report, &bundle, dir)?;
+
     Ok(ReplayOutcome { report })
+}
+
+fn apply_saved_repairs(mut report: Report, bundle: &Bundle, dir: &Path) -> Result<Report, String> {
+    for (file_round, path) in repair_paths(dir)? {
+        let text = fs::read_to_string(&path)
+            .map_err(|error| format!("cannot read '{}': {error}", path.display()))?;
+        let document: Value = serde_json::from_str(&text)
+            .map_err(|error| format!("cannot parse '{}': {error}", path.display()))?;
+        let round = document
+            .get("round")
+            .and_then(Value::as_u64)
+            .and_then(|value| u32::try_from(value).ok())
+            .unwrap_or(file_round);
+        let meta_value = document.get("meta").cloned().unwrap_or(Value::Null);
+        let model = meta_value
+            .get("model")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown")
+            .to_string();
+        let response = document.get("response").cloned().unwrap_or(Value::Null);
+        let (repair_reply, run_meta) = repair_reply_from_saved(&response, &meta_value, model);
+        report = merge_round(report, round, repair_reply, &run_meta, bundle);
+    }
+    Ok(report)
+}
+
+fn repair_paths(dir: &Path) -> Result<Vec<(u32, PathBuf)>, String> {
+    let entries =
+        fs::read_dir(dir).map_err(|error| format!("cannot read '{}': {error}", dir.display()))?;
+    let mut repairs = Vec::new();
+
+    for entry in entries {
+        let entry = entry.map_err(|error| {
+            format!(
+                "cannot read directory entry in '{}': {error}",
+                dir.display()
+            )
+        })?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let Some(number) = name
+            .strip_prefix("repair-")
+            .and_then(|rest| rest.strip_suffix(".json"))
+            .and_then(|digits| digits.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        repairs.push((number, path));
+    }
+
+    repairs.sort_by_key(|(number, _)| *number);
+    Ok(repairs)
+}
+
+fn repair_reply_from_saved(
+    response: &Value,
+    meta: &Value,
+    model: String,
+) -> (Result<RawReply, String>, RunMeta) {
+    let meta_usage = meta.get("usage").filter(|value| !value.is_null()).cloned();
+    let mut run_meta = RunMeta {
+        model,
+        finish_reason: meta
+            .get("finish_reason")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        usage: response.get("usage").cloned().or(meta_usage),
+        call_error: None,
+    };
+
+    if let Some(error_value) = response.get("error") {
+        let error_text = match error_value.as_str() {
+            Some(text) => text.to_string(),
+            None => error_value.to_string(),
+        };
+        return (Err(error_text), run_meta);
+    }
+
+    match completion_fields(response) {
+        Ok((content, finish_reason)) => {
+            if let Some(reason) = finish_reason {
+                run_meta.finish_reason = Some(reason);
+            }
+            let parsed = parse_reply(&content)
+                .map_err(|error| format!("could not parse Savant reply: {error}"));
+            (parsed, run_meta)
+        }
+        Err(error) => (Err(error), run_meta),
+    }
 }
 
 fn add_coverage_note(report: &mut Report, note: &str) {
@@ -864,15 +1045,14 @@ struct CallResult {
     error: Option<String>,
 }
 
-fn call_savant(
-    bundle: &Bundle,
+fn call_savant_messages(
+    messages: &[ChatMessage],
     model: &str,
     effort: Effort,
-    max_items: usize,
     api_key: &str,
     base_url: &str,
+    prompt_cache_key: &str,
 ) -> CallResult {
-    let messages = build_messages(bundle, PromptOptions { max_items });
     let messages_value = match serde_json::to_value(messages) {
         Ok(value) => value,
         Err(error) => {
@@ -884,6 +1064,7 @@ fn call_savant(
         "model": model,
         "messages": messages_value,
         "reasoning_effort": effort.as_str(),
+        "prompt_cache_key": prompt_cache_key,
     });
     let body_text = match serde_json::to_string(&body) {
         Ok(text) => text,
@@ -1072,6 +1253,23 @@ fn sanitize_reason(text: &str) -> String {
     )
 }
 
+fn usage_line(usage: &Value) -> String {
+    let cached = usage
+        .get("cached_tokens")
+        .or_else(|| usage.pointer("/prompt_tokens_details/cached_tokens"))
+        .or_else(|| usage.get("prompt_cache_hit_tokens"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let text = sanitize(
+        &usage.to_string(),
+        SanitizeOpts {
+            single_line: true,
+            max_chars: 500,
+        },
+    );
+    format!("{text} (cached_tokens: {cached})")
+}
+
 fn run_meta_json(
     model: &str,
     effort: Effort,
@@ -1114,11 +1312,45 @@ fn response_document(call: &CallResult, meta: Value) -> Value {
     }
 }
 
+fn repair_document(
+    round: u32,
+    feedback: Option<&ChatMessage>,
+    call: &CallResult,
+    mut meta: Value,
+) -> Value {
+    if let Some(object) = meta.as_object_mut() {
+        let finish_reason = call
+            .finish_reason
+            .as_ref()
+            .map_or(Value::Null, |reason| Value::String(reason.clone()));
+        object.insert("finish_reason".to_string(), finish_reason);
+        object.insert(
+            "usage".to_string(),
+            call.usage.clone().unwrap_or(Value::Null),
+        );
+    }
+
+    let response = match (&call.error, &call.raw) {
+        (Some(error), _) => json!({ "error": error }),
+        (None, Some(raw)) => raw.clone(),
+        (None, None) => json!({ "error": "unknown error" }),
+    };
+    let messages_tail: Vec<&ChatMessage> = feedback.into_iter().collect();
+
+    json!({
+        "round": round,
+        "messages_tail": messages_tail,
+        "response": response,
+        "meta": meta,
+    })
+}
+
 fn write_requested_outputs(
     report: &Report,
     bundle: &Bundle,
     response: &Value,
     common: &CommonRunArgs,
+    repair_documents: &[(String, Value)],
 ) -> Result<(), String> {
     if let Some(path) = &common.out {
         write_text_file(path, &render_markdown(report))?;
@@ -1141,6 +1373,12 @@ fn write_requested_outputs(
         let response_text = serde_json::to_string_pretty(response)
             .map_err(|error| format!("cannot serialize response: {error}"))?;
         write_text_file(&dir.join("response.json"), &response_text)?;
+
+        for (name, document) in repair_documents {
+            let text = serde_json::to_string_pretty(document)
+                .map_err(|error| format!("cannot serialize repair round: {error}"))?;
+            write_text_file(&dir.join(name), &text)?;
+        }
     }
     Ok(())
 }
