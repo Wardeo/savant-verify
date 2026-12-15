@@ -28,13 +28,16 @@ $ savant-verify transcript --claims session.md --evidence git-log.txt \
 | **Drift** | all of ripgrep 14.1.1, 91 files: **509,362 tokens** | 20 verified, 4 contradicted, 1 not run; 9 citations fixed by repair, 1 downgraded |
 | **Drift-max** | ripgrep plus regex, regex-automata, regex-syntax and walkdir, 235 files: **2,226,392 tokens** | 29 verified, 3 contradicted, 3 not run; 6 fixed by repair, 2 downgraded |
 
-Two of the drift contradictions, checked by hand against ripgrep's source:
+Two of the drift contradictions, checked by hand against ripgrep 14.1.1's
+source (both are in the committed reports, with their quotes):
 
-- The FAQ's size-limit example shows ripgrep failing at `10485760` bytes
-  (10 MiB), but ripgrep's own default in `crates/regex/src/config.rs` is
-  `100 * (1 << 20)`, which is 100 MiB. The example dates from an older default.
-- GUIDE.md says `rg foo` "is equivalent to" `rg foo ./`, but `hiargs.rs`
-  searches stdin instead when stdin is readable.
+- GUIDE.md says `-w` makes ripgrep "behave as if `pattern` were actually
+  `\b(?:pattern)\b`". The code wraps the pattern in *half* word boundaries
+  instead, and ripgrep's own test proves the difference: `-w` matches `-2` in
+  `abc -2 foo`, while `\b-2\b` does not. (Found in both drift and drift-max.)
+- The FAQ says `--no-encoding` "prevents the automatic UTF-8 decoding". In the
+  code, `--no-encoding` resets the mode to `EncodingMode::Auto`. Turning
+  decoding off takes `--encoding none`.
 
 Three ways to run it, one engine:
 
