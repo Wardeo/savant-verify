@@ -319,11 +319,7 @@ fn run_mode(
 
     let api_key = match env::var("SUBQ_API_KEY") {
         Ok(value) if !value.trim().is_empty() => value.trim().to_string(),
-        _ => {
-            return Err(
-                "SUBQ_API_KEY is not set; no Savant call was made.".to_string(),
-            )
-        }
+        _ => return Err("SUBQ_API_KEY is not set; no Savant call was made.".to_string()),
     };
 
     let configured_base =
@@ -374,11 +370,7 @@ fn run_mode(
                 format!("could not parse Savant reply: {error}"),
             ),
         },
-        (None, None) => Report::failed(
-            &bundle,
-            &run_meta,
-            "Savant call produced no content",
-        ),
+        (None, None) => Report::failed(&bundle, &run_meta, "Savant call produced no content"),
     };
 
     if let Some(note) = &skipped_note {
@@ -438,31 +430,15 @@ pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
     let bundle_path = dir.join("bundle.json");
     let response_path = dir.join("response.json");
 
-    let bundle_text = fs::read_to_string(&bundle_path).map_err(|error| {
-        format!(
-            "cannot read '{}': {error}",
-            bundle_path.display()
-        )
-    })?;
-    let bundle: Bundle = serde_json::from_str(&bundle_text).map_err(|error| {
-        format!(
-            "cannot parse '{}': {error}",
-            bundle_path.display()
-        )
-    })?;
+    let bundle_text = fs::read_to_string(&bundle_path)
+        .map_err(|error| format!("cannot read '{}': {error}", bundle_path.display()))?;
+    let bundle: Bundle = serde_json::from_str(&bundle_text)
+        .map_err(|error| format!("cannot parse '{}': {error}", bundle_path.display()))?;
 
-    let response_text = fs::read_to_string(&response_path).map_err(|error| {
-        format!(
-            "cannot read '{}': {error}",
-            response_path.display()
-        )
-    })?;
-    let response: Value = serde_json::from_str(&response_text).map_err(|error| {
-        format!(
-            "cannot parse '{}': {error}",
-            response_path.display()
-        )
-    })?;
+    let response_text = fs::read_to_string(&response_path)
+        .map_err(|error| format!("cannot read '{}': {error}", response_path.display()))?;
+    let response: Value = serde_json::from_str(&response_text)
+        .map_err(|error| format!("cannot parse '{}': {error}", response_path.display()))?;
 
     let meta = response.get("meta").cloned().unwrap_or(Value::Null);
     let model = match meta.get("model").and_then(Value::as_str) {
@@ -582,9 +558,8 @@ fn collect_role(
     let mut files = Vec::new();
 
     for path in paths {
-        let metadata = fs::metadata(path).map_err(|error| {
-            format!("cannot read input path '{}': {error}", path.display())
-        })?;
+        let metadata = fs::metadata(path)
+            .map_err(|error| format!("cannot read input path '{}': {error}", path.display()))?;
 
         if metadata.is_dir() {
             walk_directory(path, role, options, skips, &mut files)?;
@@ -642,11 +617,14 @@ fn walk_inner(
     let mut collected = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|error| {
-            format!("cannot read directory entry in '{}': {error}", dir.display())
+            format!(
+                "cannot read directory entry in '{}': {error}",
+                dir.display()
+            )
         })?;
         collected.push(entry);
     }
-    collected.sort_by(|left, right| left.file_name().cmp(&right.file_name()));
+    collected.sort_by_key(std::fs::DirEntry::file_name);
 
     for entry in collected {
         let path = entry.path();
@@ -898,11 +876,7 @@ fn call_savant(
     let messages_value = match serde_json::to_value(messages) {
         Ok(value) => value,
         Err(error) => {
-            return call_error(
-                format!("could not serialize messages: {error}"),
-                None,
-                0.0,
-            )
+            return call_error(format!("could not serialize messages: {error}"), None, 0.0)
         }
     };
 
@@ -914,11 +888,7 @@ fn call_savant(
     let body_text = match serde_json::to_string(&body) {
         Ok(text) => text,
         Err(error) => {
-            return call_error(
-                format!("could not serialize request: {error}"),
-                None,
-                0.0,
-            )
+            return call_error(format!("could not serialize request: {error}"), None, 0.0)
         }
     };
 
@@ -951,10 +921,7 @@ fn call_savant(
 
             if !(200..=299).contains(&status) {
                 return call_error(
-                    format!(
-                        "Savant API returned HTTP {status}: {}",
-                        body_snippet(&body)
-                    ),
+                    format!("Savant API returned HTTP {status}: {}", body_snippet(&body)),
                     Some(status),
                     elapsed,
                 );
@@ -977,10 +944,7 @@ fn call_savant(
                 }
             };
             call_error(
-                format!(
-                    "Savant API returned HTTP {status}: {}",
-                    body_snippet(&body)
-                ),
+                format!("Savant API returned HTTP {status}: {}", body_snippet(&body)),
                 Some(status),
                 elapsed,
             )
@@ -1029,10 +993,7 @@ fn handle_success_body(status: u16, body: &[u8], elapsed: f64) -> CallResult {
             usage,
             http_status: Some(status),
             elapsed_secs: elapsed,
-            error: Some(format!(
-                "{error} (HTTP {status}): {}",
-                body_snippet(body)
-            )),
+            error: Some(format!("{error} (HTTP {status}): {}", body_snippet(body))),
         },
     }
 }
@@ -1188,10 +1149,7 @@ fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|error| {
-                format!(
-                    "cannot create directory '{}': {error}",
-                    parent.display()
-                )
+                format!("cannot create directory '{}': {error}", parent.display())
             })?;
         }
     }

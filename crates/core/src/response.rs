@@ -110,8 +110,7 @@ fn extract_fenced(text: &str) -> Option<&str> {
     let open = text.find("```")?;
     let after_open = &text[open.saturating_add(3)..];
     let after_language = after_open.strip_prefix("json").unwrap_or(after_open);
-    let after_newline =
-        after_language.trim_start_matches(|ch: char| ch == '\r' || ch == '\n');
+    let after_newline = after_language.trim_start_matches(['\r', '\n']);
     let close = after_newline.find("```")?;
     Some(after_newline[..close].trim())
 }
@@ -169,7 +168,10 @@ fn raw_citation_from_value(value: &Value) -> Option<RawCitation> {
     let object = value.as_object()?;
     Some(RawCitation {
         file: string_field(object, "file").unwrap_or_default(),
-        line_start: object.get("line_start").and_then(value_to_usize).unwrap_or(0),
+        line_start: object
+            .get("line_start")
+            .and_then(value_to_usize)
+            .unwrap_or(0),
         line_end: object.get("line_end").and_then(value_to_usize).unwrap_or(0),
         quote: string_field(object, "quote").unwrap_or_default(),
     })
@@ -227,8 +229,8 @@ mod tests {
 
     #[test]
     fn one_bad_item_does_not_sink_the_parse() {
-        let reply = parse_reply(r#"{"items":[{"id":"C1"},7,{"id":"C2"}]}"#)
-            .expect("tolerant parse");
+        let reply =
+            parse_reply(r#"{"items":[{"id":"C1"},7,{"id":"C2"}]}"#).expect("tolerant parse");
         assert_eq!(reply.items.len(), 2);
         assert_eq!(reply.items[0].id.as_deref(), Some("C1"));
         assert_eq!(reply.items[1].id.as_deref(), Some("C2"));

@@ -91,10 +91,7 @@ fn user_message(bundle: &Bundle) -> String {
         for (index, line) in lines.iter().enumerate() {
             out.push_str(&format!("{}\t{}\n", index.saturating_add(1), line));
         }
-        out.push_str(&format!(
-            "<<<END {} nonce={}>>>\n",
-            file.id, bundle.nonce
-        ));
+        out.push_str(&format!("<<<END {} nonce={}>>>\n", file.id, bundle.nonce));
     }
 
     out

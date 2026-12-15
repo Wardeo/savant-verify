@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://api.subq.ai; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:"
+    />
+    <meta
+      name="description"
+      content="Audit claims against evidence with Savant, then let deterministic code check every citation."
+    />
+    <title>Savant Verify</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <h1>Savant Verify</h1>
+      <p class="tagline">
+        Trust, but verify. Savant audits your claims, then deterministic code checks every
+        citation against the input.
+      </p>
+      <p class="version">WebAssembly core <span id="version">…</span></p>
+    </header>
+
+    <main>
+      <section class="panel" aria-labelledby="mode-heading">
+        <h2 id="mode-heading">1. Pick a mode</h2>
+        <div class="field">
+          <label for="mode">Audit mode</label>
+          <select id="mode">
+            <option value="transcript">transcript</option>
+            <option value="drift">drift</option>
+            <option value="story">story</option>
+          </select>
+        </div>
+        <p id="mode-help" class="help" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="files-heading">
+        <h2 id="files-heading">2. Add files</h2>
+
+        <fieldset class="file-group">
+          <legend>Claims files</legend>
+          <p class="help">
+            The things to audit: the agent transcript, design docs and ADRs, or the Definition
+            of Done and agents' status notes.
+          </p>
+          <div class="field">
+            <label for="claims-files">Choose claims files</label>
+            <input id="claims-files" type="file" multiple />
+          </div>
+          <div class="field">
+            <label for="claims-folder">…or choose a claims folder</label>
+            <input id="claims-folder" type="file" multiple webkitdirectory />
+          </div>
+          <p class="file-count" id="claims-count">No claims files loaded.</p>
+          <ul id="claims-skipped" class="skip-list" aria-live="polite"></ul>
+        </fieldset>
+
+        <fieldset class="file-group">
+          <legend>Evidence files</legend>
+          <p class="help">
+            What can prove or disprove the claims: git log, PR records, CI logs, or the
+            repository's source code.
+          </p>
+          <div class="field">
+            <label for="evidence-files">Choose evidence files</label>
+            <input id="evidence-files" type="file" multiple />
+          </div>
+          <div class="field">
+            <label for="evidence-folder">…or choose an evidence folder</label>
+            <input id="evidence-folder" type="file" multiple webkitdirectory />
+          </div>
+          <p class="file-count" id="evidence-count">No evidence files loaded.</p>
+          <ul id="evidence-skipped" class="skip-list" aria-live="polite"></ul>
+        </fieldset>
+
+        <p class="help">
+          Files larger than 4 MiB, or containing a NUL byte, are skipped and listed above.
+        </p>
+      </section>
+
+      <section class="panel" aria-labelledby="key-heading">
+        <h2 id="key-heading">3. SubQ API key</h2>
+        <div class="field">
+          <label for="api-key">API key</label>
+          <input
+            id="api-key"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="key-note"
+          />
+        </div>
+        <p id="key-note" class="help">
+          The key is kept in this page's memory only. It is never stored, never logged, and is
+          sent only to <code>https://api.subq.ai/v1/chat/completions</code> in the
+          Authorization header.
+        </p>
+      </section>
+
+      <section class="panel" aria-labelledby="budget-heading">
+        <h2 id="budget-heading">4. Check the budget</h2>
+        <p id="estimate" class="estimate" aria-live="polite">Load files to see the token estimate.</p>
+        <p class="help">
+          Input budget: <span id="budget-max">3,600,000</span> tokens. The estimate is
+          deliberately pessimistic: <code>ceil(chars / 2)</code>.
+        </p>
+        <div class="field checkbox">
+          <input id="allow-truncate" type="checkbox" />
+          <label for="allow-truncate">
+            Allow truncation of the largest evidence files if over budget (every cut is
+            recorded in the report)
+          </label>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="run-heading">
+        <h2 id="run-heading">5. Run</h2>
+        <div class="buttons">
+          <button id="run" type="button">Audit with Savant</button>
+          <button id="cancel" type="button" disabled>Cancel</button>
+        </div>
+        <p id="progress" class="progress" aria-live="polite" role="status"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="report-heading">
+        <h2 id="report-heading">6. Report</h2>
+        <div id="report-summary"></div>
+        <div id="report-groups"></div>
+        <div id="report-notes"></div>
+        <div class="buttons">
+          <button id="download-md" type="button" disabled>Download report (.md)</button>
+          <button id="download-json" type="button" disabled>Download report (.json)</button>
+        </div>
+        <details id="markdown-details" hidden>
+          <summary>Markdown report (sanitized by the core)</summary>
+          <pre id="markdown-output"></pre>
+        </details>
+      </section>
+
+      <section class="panel" aria-labelledby="demo-heading">
+        <h2 id="demo-heading">7. Try a recorded demo (no key needed)</h2>
+        <div class="field">
+          <label for="demo">Demo run</label>
+          <select id="demo">
+            <option value="">Choose a demo…</option>
+            <option value="transcript">transcript</option>
+            <option value="story">story</option>
+            <option value="drift">drift</option>
+          </select>
+        </div>
+        <p class="help">
+          Replays the committed bundle and response through the same verifier, with no API
+          call.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        No telemetry. No remote scripts. The trust rules live in
+        <code>savant-verify-core</code>, compiled to WebAssembly.
+      </p>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

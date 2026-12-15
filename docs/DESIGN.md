@@ -21,7 +21,7 @@ prompt.
 
 1. **Bundle.** Read files. Each gets an id (`F1`, `F2`...), a role, its path and
    its text. Text is split into lines (`\n`; a trailing `\r` is dropped).
-2. **Budget.** Estimate tokens as `ceil(chars / 3)` (deliberately pessimistic).
+2. **Budget.** Estimate tokens as `ceil(chars / 2)`, deliberately pessimistic. (The first draft used 3; real runs measured 2.17 to 2.44 chars per token, so 3 could under-count. See REVIEW-LOG R4.)
    Default input budget is 3,600,000 tokens, leaving room in Savant's 4M window
    for the reply. Over budget: refuse (exit 2) unless `--allow-truncate`, which
    cuts the largest **evidence** files from the end and records every cut, by

@@ -119,10 +119,7 @@ fn render_item_text(out: &mut String, item: &CheckedItem) {
     ));
     out.push_str(&format!("  verdict: {}", item.final_verdict));
     if item.downgraded {
-        out.push_str(&format!(
-            " (downgraded from {})",
-            original_verdict(item)
-        ));
+        out.push_str(&format!(" (downgraded from {})", original_verdict(item)));
     }
     out.push('\n');
 
@@ -142,7 +139,11 @@ fn render_item_text(out: &mut String, item: &CheckedItem) {
         out.push_str("  evidence: (none)\n");
     } else {
         for (index, evidence) in item.evidence.iter().enumerate() {
-            render_citation_text(out, &format!("evidence {}", index.saturating_add(1)), evidence);
+            render_citation_text(
+                out,
+                &format!("evidence {}", index.saturating_add(1)),
+                evidence,
+            );
         }
     }
 
@@ -204,10 +205,7 @@ fn render_item_markdown(out: &mut String, item: &CheckedItem) {
     ));
     out.push_str(&format!("**Verdict:** {}", item.final_verdict));
     if item.downgraded {
-        out.push_str(&format!(
-            " (downgraded from {})",
-            original_verdict(item)
-        ));
+        out.push_str(&format!(" (downgraded from {})", original_verdict(item)));
     }
     out.push_str("\n\n");
 

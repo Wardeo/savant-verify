@@ -90,7 +90,7 @@ impl Bundle {
         }
     }
 
-    /// Pessimistic token estimate: `ceil(chars / 3)` per file, summed.
+    /// Pessimistic token estimate: `ceil(chars / CHARS_PER_TOKEN)` per file, summed.
     pub fn estimated_tokens(&self) -> usize {
         self.files
             .iter()
@@ -178,8 +178,7 @@ impl Bundle {
                 let mut high = original_lines.saturating_sub(1);
                 while low < high {
                     let middle = low.saturating_add((high - low).saturating_add(1) / 2);
-                    let candidate = total_without_file
-                        .saturating_add(tokens_for_kept(middle));
+                    let candidate = total_without_file.saturating_add(tokens_for_kept(middle));
                     if candidate <= max_tokens {
                         low = middle;
                     } else {
@@ -223,14 +222,23 @@ impl Bundle {
     }
 }
 
-/// Token estimate for a text: `ceil(chars / 3)`.
+/// Characters per token used for the budget estimate.
+///
+/// Review fix R4 (docs/REVIEW-LOG.md): the design first used 3, but real Savant
+/// runs measured 2.44 chars/token on the transcript demo and 2.17 on the story
+/// demo (line-number prefixes, hashes, JSON and diffs tokenize densely). With 3,
+/// a bundle reported as in budget could overflow the window. 2 stays above both
+/// measurements.
+pub const CHARS_PER_TOKEN: usize = 2;
+
+/// Token estimate for a text: `ceil(chars / CHARS_PER_TOKEN)`.
 pub fn estimate_tokens(text: &str) -> usize {
     estimate_tokens_from_chars(text.chars().count())
 }
 
 fn estimate_tokens_from_chars(chars: usize) -> usize {
-    let whole = chars / 3;
-    if chars % 3 == 0 {
+    let whole = chars / CHARS_PER_TOKEN;
+    if chars.is_multiple_of(CHARS_PER_TOKEN) {
         whole
     } else {
         whole.saturating_add(1)
@@ -250,7 +258,10 @@ impl fmt::Display for BudgetError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             BudgetError::OverBudget { estimated, max } => {
-                write!(f, "input is over budget: estimated {estimated} tokens, max {max}")
+                write!(
+                    f,
+                    "input is over budget: estimated {estimated} tokens, max {max}"
+                )
             }
             BudgetError::CannotFit { estimated, max } => {
                 write!(
@@ -273,11 +284,7 @@ mod tests {
         let mut bundle = Bundle::new(
             Mode::Transcript,
             "n".to_string(),
-            vec![(
-                Role::Evidence,
-                "big.txt".to_string(),
-                "x".repeat(300),
-            )],
+            vec![(Role::Evidence, "big.txt".to_string(), "x".repeat(300))],
         );
 
         let result = bundle.enforce_budget(10, false);
@@ -297,9 +304,9 @@ mod tests {
             )],
         );
 
-        let result = bundle.enforce_budget(3, true);
+        let result = bundle.enforce_budget(5, true);
         assert_eq!(result, Ok(()));
-        assert!(bundle.estimated_tokens() <= 3);
+        assert!(bundle.estimated_tokens() <= 5);
         assert_eq!(bundle.truncations.len(), 1);
         assert_eq!(bundle.truncations[0].original_lines, 3);
         assert_eq!(bundle.truncations[0].kept_lines, 2);

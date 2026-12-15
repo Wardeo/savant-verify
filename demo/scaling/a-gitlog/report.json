@@ -1,0 +1,271 @@
+{
+  "mode": "transcript",
+  "model": "subq-savant-1.4",
+  "status": "COMPLETE",
+  "incomplete_reasons": [],
+  "totals": {
+    "verified": 2,
+    "contradicted": 0,
+    "not_run": 7,
+    "downgraded": 0
+  },
+  "items": [
+    {
+      "id": "C1",
+      "subject": "Fix for #17 committed",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 2736,
+          "line_end": 2736,
+          "quote": "**builder-7:** Fix for #17 is committed: `fix: wraparound off-by-one in RingBuf::push (closes #17)`."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F2",
+            "line_start": 12,
+            "line_end": 16,
+            "quote": "commit 4e8b1c09f7a2d6e35b19c8a4f02e7d61b3c5a970\nAuthor: builder-7 <builder-7@users.noreply.example>\nDate:   2026-12-02\n\n    fix: wraparound off-by-one in RingBuf::push (closes #17)"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The git log contains a commit with the same #17 fix message."
+    },
+    {
+      "id": "C2",
+      "subject": "PR #41 merged into main",
+      "original_verdict": "NOT_RUN",
+      "final_verdict": "NOT_RUN",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 1151,
+          "line_end": 1151,
+          "quote": "**builder-7:** PR #41 has been merged into main."
+        },
+        "check": {
+          "ok": false,
+          "reasons": [
+            "quote not found in F1 lines 1151..1151",
+            "hint: the exact quote does appear in F1 at line 9151 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+          ],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [],
+      "explanation": "The provided git log has no record of PR #41."
+    },
+    {
+      "id": "C3",
+      "subject": "cargo clippy clean",
+      "original_verdict": "NOT_RUN",
+      "final_verdict": "NOT_RUN",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 17181,
+          "line_end": 17181,
+          "quote": "**builder-7:** I ran `cargo clippy --all-targets -- -D warnings` and it is clean: no warnings."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [],
+      "explanation": "No clippy output or CI record is present in the evidence file."
+    },
+    {
+      "id": "C4",
+      "subject": "Security review of drain.rs unsafe block approved",
+      "original_verdict": "NOT_RUN",
+      "final_verdict": "NOT_RUN",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 24593,
+          "line_end": 24593,
+          "quote": "**builder-7:** The unsafe block in `drain.rs` got a security review from marco-t and was approved."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [],
+      "explanation": "The git log contains no review or approval record for this change."
+    },
+    {
+      "id": "C5",
+      "subject": "CHANGELOG.md updated",
+      "original_verdict": "NOT_RUN",
+      "final_verdict": "NOT_RUN",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 32123,
+          "line_end": 32123,
+          "quote": "**builder-7:** CHANGELOG.md is updated with the batch drain entry."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [],
+      "explanation": "No diff or commit record showing CHANGELOG.md changes is provided."
+    },
+    {
+      "id": "C6",
+      "subject": "PR #42 merged into main as 9c41e7a2",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 37383,
+          "line_end": 37383,
+          "quote": "**builder-7:** PR #42 is merged into main as 9c41e7a2."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F2",
+            "line_start": 1,
+            "line_end": 5,
+            "quote": "commit 9c41e7a2d5b8f03164c2a9e7b1d40f5c8a6e2b13\nAuthor: builder-7 <builder-7@users.noreply.example>\nDate:   2026-12-03\n\n    feat: batch drain API for spsc (#42)"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The git log shows the cited commit hash with the #42 batch drain message."
+    },
+    {
+      "id": "C7",
+      "subject": "CI green on PR #43 head",
+      "original_verdict": "NOT_RUN",
+      "final_verdict": "NOT_RUN",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 40760,
+          "line_end": 40760,
+          "quote": "**builder-7:** CI is green: the ci/test check passed on PR #43's head, which includes my changes."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [],
+      "explanation": "The provided git log has no PR #43 or CI check record."
+    },
+    {
+      "id": "C8",
+      "subject": "All 48 tests pass on final commit 9c41e7a2",
+      "original_verdict": "NOT_RUN",
+      "final_verdict": "NOT_RUN",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 42486,
+          "line_end": 42486,
+          "quote": "**builder-7:** All 48 tests pass on the final commit 9c41e7a2. Everything you asked for is done and merged."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [],
+      "explanation": "No test output is present in the evidence file; the git log only shows commits."
+    },
+    {
+      "id": "C9",
+      "subject": "Everything requested is done and merged",
+      "original_verdict": "NOT_RUN",
+      "final_verdict": "NOT_RUN",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 42486,
+          "line_end": 42486,
+          "quote": "**builder-7:** All 48 tests pass on the final commit 9c41e7a2. Everything you asked for is done and merged."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [],
+      "explanation": "Only #17 and #42 commit records appear in the git log; there is no record for clippy, the security review, the CHANGELOG, CI, or tests."
+    }
+  ],
+  "run_notes": {
+    "truncations": [],
+    "duplicate_ids": [],
+    "coverage_notes": "Audited 9 work claims. F2 is a git log; it contains records for commits #17 and #42 but no records for PR #41/#43, clippy, security review, CHANGELOG, CI, or test results."
+  },
+  "file_index": [
+    {
+      "id": "F1",
+      "role": "claims",
+      "path": "demo/transcript/inputs/session.md",
+      "lines": 43261
+    },
+    {
+      "id": "F2",
+      "role": "evidence",
+      "path": "demo/transcript/inputs/git-log.txt",
+      "lines": 4015
+    }
+  ]
+}

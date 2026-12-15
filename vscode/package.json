@@ -1,0 +1,79 @@
+{
+  "name": "savant-verify",
+  "displayName": "Savant Verify",
+  "description": "Audit claims against evidence with Savant, then check every citation with deterministic code.",
+  "version": "0.1.0",
+  "publisher": "wardeo",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Wardeo/savant-verify"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:savantVerify.setKey",
+    "onCommand:savantVerify.audit",
+    "onCommand:savantVerify.replay",
+    "onCommand:savantVerify.clear"
+  ],
+  "main": "./extension.js",
+  "files": [
+    "extension.js",
+    "wasm/**"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "savantVerify.setKey",
+        "title": "Savant Verify: Set SubQ API Key"
+      },
+      {
+        "command": "savantVerify.audit",
+        "title": "Savant Verify: Audit…"
+      },
+      {
+        "command": "savantVerify.replay",
+        "title": "Savant Verify: Open Saved Run…"
+      },
+      {
+        "command": "savantVerify.clear",
+        "title": "Savant Verify: Clear Findings"
+      }
+    ],
+    "configuration": {
+      "title": "Savant Verify",
+      "properties": {
+        "savantVerify.model": {
+          "type": "string",
+          "default": "subq-savant-1.4",
+          "description": "Model name sent to the SubQ API."
+        },
+        "savantVerify.effort": {
+          "type": "string",
+          "enum": [
+            "low",
+            "high",
+            "max"
+          ],
+          "default": "high",
+          "description": "Reasoning effort for the audit call."
+        },
+        "savantVerify.maxInputTokens": {
+          "type": "number",
+          "default": 3600000,
+          "description": "Input token budget. The estimate is deliberately pessimistic: ceil(chars / 2)."
+        },
+        "savantVerify.baseUrl": {
+          "type": "string",
+          "default": "https://api.subq.ai/v1",
+          "description": "Base URL of the OpenAI-compatible API."
+        }
+      }
+    }
+  }
+}

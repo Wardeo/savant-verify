@@ -1,0 +1,1219 @@
+{
+  "mode": "drift",
+  "model": "subq-savant-1.4",
+  "status": "COMPLETE",
+  "incomplete_reasons": [],
+  "totals": {
+    "verified": 8,
+    "contradicted": 6,
+    "not_run": 2,
+    "downgraded": 2
+  },
+  "items": [
+    {
+      "id": "C1",
+      "subject": "GUIDE's example output for `rg --type-list | rg '^make:'` matches the built-in make type globs",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 383,
+          "line_end": 383,
+          "quote": "make: *.mak, *.mk, GNUmakefile, Gnumakefile, Makefile, gnumakefile, makefile"
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F41",
+            "line_start": 158,
+            "line_end": 163,
+            "quote": "    (&[\"make\"], &[\n        \"[Gg][Nn][Uu]makefile\", \"[Mm]akefile\",\n        \"[Gg][Nn][Uu]makefile.am\", \"[Mm]akefile.am\",\n        \"[Gg][Nn][Uu]makefile.in\", \"[Mm]akefile.in\",\n        \"*.mk\", \"*.mak\"\n    ]),"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The documented output expands the makefile globs to names like GNUmakefile/Makefile and omits .am/.in globs. The code stores bracket globs plus makefile.am and makefile.in, and --type-list prints the stored globs (sorted), so the example output is stale."
+    },
+    {
+      "id": "C2",
+      "subject": "`-w/--word-regexp` is equivalent to wrapping the pattern in `\\b` assertions",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 1007,
+          "line_end": 1007,
+          "quote": "  cause ripgrep to behave as if `pattern` were actually `\\b(?:pattern)\\b`."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F73",
+            "line_start": 316,
+            "line_end": 331,
+            "quote": "    pub(crate) fn into_word(self) -> ConfiguredHIR {\n        let hir = Hir::concat(vec![\n            Hir::look(if self.config.unicode {\n                hir::Look::WordStartHalfUnicode\n            } else {\n                hir::Look::WordStartHalfAscii\n            }),\n            self.hir,\n            Hir::look(if self.config.unicode {\n                hir::Look::WordEndHalfUnicode\n            } else {\n                hir::Look::WordEndHalfAscii\n            }),\n        ]);\n        ConfiguredHIR { config: self.config, hir }\n    }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The implementation wraps patterns with half word boundaries (WordStartHalf/WordEndHalf), not `\\b(?:pattern)\\b`. These differ for patterns beginning or ending with non-word characters, e.g. `-2`."
+    },
+    {
+      "id": "C3",
+      "subject": "The documented default regex size-limit error reports 10485760 bytes",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 375,
+          "line_end": 375,
+          "quote": "Compiled regex exceeds size limit of 10485760 bytes."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F73",
+            "line_start": 58,
+            "line_end": 58,
+            "quote": "            size_limit: 100 * (1 << 20),"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F74",
+            "line_start": 18,
+            "line_end": 20,
+            "quote": "            let kind = ErrorKind::Regex(format!(\n                \"compiled regex exceeds size limit of {size_limit}\",\n            ));"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The default size limit is 100 MiB (104857600), not 10485760. The actual error also starts with lowercase `compiled` and interpolates the configured limit."
+    },
+    {
+      "id": "C4",
+      "subject": "`-uuu` searches binary files",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "NOT_RUN",
+      "downgraded": true,
+      "downgrade_reasons": [
+        "evidence citation 2: quote not found in F24 lines 242..251"
+      ],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 204,
+          "line_end": 208,
+          "quote": "As a special convenience, ripgrep also provides a flag called `--unrestricted`\n(`-u` for short). Repeated uses of this flag will cause ripgrep to disable\nmore and more of its filtering. That is, `-u` will disable `.gitignore`\nhandling, `-uu` will search hidden files and directories and `-uuu` will search\nbinary files."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 7154,
+            "line_end": 7161,
+            "quote": "        if args.unrestricted == 1 {\n            NoIgnore.update(FlagValue::Switch(true), args)?;\n        } else if args.unrestricted == 2 {\n            Hidden.update(FlagValue::Switch(true), args)?;\n        } else {\n            assert_eq!(args.unrestricted, 3);\n            Binary.update(FlagValue::Switch(true), args)?;\n        }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F24",
+            "line_start": 242,
+            "line_end": 251,
+            "quote": "    /// Search files even when they have binary data, but if a match is found,\n    /// suppress it and emit a warning.\n    ///\n    /// In this mode, `NUL` bytes are replaced with line terminators. This is\n    /// a heuristic meant to reduce heap memory usage, since true binary data\n    /// isn't line oriented. If one attempts to treat such data as line\n    /// oriented, then one may wind up with impractically large lines. For\n    /// example, many binary files contain very long runs of NUL bytes.\n    SearchAndSuppress,"
+          },
+          "check": {
+            "ok": false,
+            "reasons": [
+              "quote not found in F24 lines 242..251"
+            ],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "A third `-u` invokes `--binary`, which sets SearchAndSuppress: binary matches are suppressed with a warning. It does not enable `--text` or print binary matches, so `-uuu` does not fully search binary files."
+    },
+    {
+      "id": "C5",
+      "subject": "`*.tar.gz` files are skipped because archives are not searched",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 173,
+          "line_end": 174,
+          "quote": "ripgrep currently does not search archive formats, so `*.tar.gz` files, for\nexample, are skipped."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F4",
+            "line_start": 517,
+            "line_end": 518,
+            "quote": "    add(\"*.gz\", ARGS_GZIP, &mut cmds);\n    add(\"*.tgz\", ARGS_GZIP, &mut cmds);"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "A path like `foo.tar.gz` matches the default `*.gz` decompression rule, so with `-z` it is handed to gzip and searched as a decompressed stream. It is not skipped by the archive/compression matcher (though its contents may later be filtered as binary)."
+    },
+    {
+      "id": "C6",
+      "subject": "`rg foo` is equivalent to `rg foo ./`",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 153,
+          "line_end": 155,
+          "quote": "In this example, we didn't specify a file at all. Instead, ripgrep defaulted\nto searching your current directory in the absence of a path. In general,\n`rg foo` is equivalent to `rg foo ./`."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F23",
+            "line_start": 1104,
+            "line_end": 1107,
+            "quote": "        let is_readable_stdin = grep::cli::is_readable_stdin();\n        let use_cwd = !is_readable_stdin\n            || state.stdin_consumed\n            || !matches!(low.mode, Mode::Search(_));"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F23",
+            "line_start": 1117,
+            "line_end": 1123,
+            "quote": "        let (path, is_one_file) = if use_cwd {\n            log::debug!(\"heuristic chose to search ./\");\n            (PathBuf::from(\"./\"), false)\n        } else {\n            log::debug!(\"heuristic chose to search stdin\");\n            (PathBuf::from(\"-\"), true)\n        };"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "When stdin is readable and wasn't already consumed, `rg foo` chooses `-` and searches stdin. `rg foo ./` forces the current directory, so the two commands are not equivalent in that case."
+    },
+    {
+      "id": "C7",
+      "subject": "The exact error text for a forbidden `\\n` literal",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 489,
+          "line_end": 489,
+          "quote": "the literal '\"\\n\"' is not allowed in a regex"
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F74",
+            "line_start": 75,
+            "line_end": 77,
+            "quote": "            ErrorKind::NotAllowed(ref lit) => {\n                write!(f, \"the literal {:?} is not allowed in a regex\", lit)\n            }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The code formats the literal with Debug and does not add the outer single quotes, so the displayed message is `the literal \"\\n\" is not allowed in a regex` rather than the quoted form in the FAQ."
+    },
+    {
+      "id": "C8",
+      "subject": "Reversing `-g '!*.toml' -g '*.toml'` matches nothing, while later globs override earlier ones",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "NOT_RUN",
+      "downgraded": true,
+      "downgrade_reasons": [
+        "evidence citation 2: quote not found in F43 lines 257..264"
+      ],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 318,
+          "line_end": 322,
+          "quote": "Interestingly, reversing the order of the globs in this case will match\nnothing, since the presence of at least one non-blacklist glob will institute a\nrequirement that every file searched must match at least one glob. In this\ncase, the blacklist glob takes precedence over the previous glob and prevents\nany file from being searched at all!"
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F45",
+            "line_start": 104,
+            "line_end": 108,
+            "quote": "        let mat = self.0.matched(path, is_dir).invert();\n        if mat.is_none() && self.num_whitelists() > 0 && !is_dir {\n            return Match::Ignore(Glob::unmatched());\n        }\n        mat.map(move |giglob| Glob(GlobInner::Matched(giglob)))"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F43",
+            "line_start": 257,
+            "line_end": 264,
+            "quote": "        for &i in matches.iter().rev() {\n            let glob = &self.globs[i];\n            if !glob.is_only_dir() || is_dir {\n                return if glob.is_whitelist() {\n                    Match::Whitelist(glob)\n                } else {\n                    Match::Ignore(glob)\n                };\n            }\n        }"
+          },
+          "check": {
+            "ok": false,
+            "reasons": [
+              "quote not found in F43 lines 257..264"
+            ],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "Overrides invert gitignore matches, unmatched non-directories are ignored when a whitelist exists, and gitignore resolves the last matching glob first. This matches the documented ordering behavior."
+    },
+    {
+      "id": "C9",
+      "subject": "Config-file lines are trimmed, comments skipped, and each line is one argument with no escaping",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 554,
+          "line_end": 559,
+          "quote": "1. Every line is a shell argument, after trimming whitespace.\n2. Lines starting with `#` (optionally preceded by any amount of whitespace)\nare ignored.\n\nIn particular, there is no escaping. Each line is given to ripgrep as a single\ncommand line argument verbatim."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F17",
+            "line_start": 87,
+            "line_end": 93,
+            "quote": "        let line = line.trim();\n        if line.is_empty() || line[0] == b'#' {\n            return Ok(true);\n        }\n        match line.to_os_str() {\n            Ok(osstr) => {\n                args.push(osstr.to_os_string());"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The parser trims each line, skips empty/comment lines, and pushes the whole line as one OsString without splitting or unescaping."
+    },
+    {
+      "id": "C10",
+      "subject": "`--pre` runs the command with the file path as its argument and file contents on stdin",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 826,
+          "line_end": 829,
+          "quote": "feature to search the PDF. ripgrep's `--pre` flag works by taking a single\ncommand name and then executing that command for every file that it searches.\nripgrep passes the file path as the first and only argument to the command and\nalso sends the contents of the file to stdin."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F31",
+            "line_start": 302,
+            "line_end": 305,
+            "quote": "        let bin = self.config.preprocessor.as_ref().unwrap();\n        let mut cmd = std::process::Command::new(bin);\n        cmd.arg(path).stdin(Stdio::from(File::open(path)?));"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The search worker passes the path as the command argument and opens that same path as stdin, matching the documented preprocessor interface."
+    },
+    {
+      "id": "C11",
+      "subject": "`--sort path` disables parallelism",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 147,
+          "line_end": 150,
+          "quote": "The only way to make the order of results consistent is to ask ripgrep to\nsort the output. Currently, this will disable all parallelism. (On smaller\nrepositories, you might not notice much of a performance difference!) You\ncan achieve this with the `--sort path` flag."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F23",
+            "line_start": 167,
+            "line_end": 173,
+            "quote": "        let threads = if low.sort.is_some() || paths.is_one_file {\n            1\n        } else if let Some(threads) = low.threads {\n            threads\n        } else {\n            std::thread::available_parallelism().map_or(1, |n| n.get()).min(12)\n        };"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "Any sort mode forces the thread count to 1, and ripgrep dispatches to the single-threaded search path when threads == 1."
+    },
+    {
+      "id": "C12",
+      "subject": "`--replace` only changes output and never modifies files",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 536,
+          "line_end": 538,
+          "quote": "It is important to note that ripgrep **will never modify your files**. The\n`--replace` flag only controls ripgrep's output. (And there is no flag to let\nyou do a replacement in a file.)"
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 5897,
+            "line_end": 5898,
+            "quote": "Replaces every match with the text given when printing results. Neither this\nflag nor any other ripgrep flag will modify your files."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "Replacement is applied by the printer to its output buffer; the code explicitly documents that no ripgrep flag modifies files."
+    },
+    {
+      "id": "C13",
+      "subject": "Using `-P/--pcre2` in a build without PCRE2 reports `PCRE2 is not available in this build of ripgrep`",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 213,
+          "line_end": 213,
+          "quote": "PCRE2 is not available in this build of ripgrep"
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F23",
+            "line_start": 447,
+            "line_end": 452,
+            "quote": "        #[cfg(not(feature = \"pcre2\"))]\n        {\n            Err(anyhow::anyhow!(\n                \"PCRE2 is not available in this build of ripgrep\"\n            ))\n        }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "When the pcre2 feature is disabled, the PCRE2 matcher constructor returns exactly this error message."
+    },
+    {
+      "id": "C14",
+      "subject": "`-E/--encoding none` disables encoding logic, including BOM sniffing",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 677,
+          "line_end": 681,
+          "quote": "As a special case, the `-E/--encoding` flag supports the value `none`, which\nwill completely disable all encoding related logic, including BOM sniffing.\nWhen `-E/--encoding` is set to `none`, ripgrep will search the raw bytes of\nthe underlying file with no transcoding step."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F23",
+            "line_start": 728,
+            "line_end": 736,
+            "quote": "        match self.encoding {\n            EncodingMode::Auto => {} // default for the searcher\n            EncodingMode::Some(ref enc) => {\n                builder.encoding(Some(enc.clone()));\n            }\n            EncodingMode::Disabled => {\n                builder.bom_sniffing(false);\n            }\n        }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "`none` maps to EncodingMode::Disabled, which disables BOM sniffing and leaves no explicit encoding configured, so raw bytes are searched."
+    },
+    {
+      "id": "C15",
+      "subject": "`-z/--search-zip` supports gzip, bzip2, lzma, xz, lz4, brotli and zstd",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 1013,
+          "line_end": 1014,
+          "quote": "* `-z/--search-zip`: Search compressed files (gzip, bzip2, lzma, xz, lz4,\n  brotli, zstd). This is disabled by default."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F4",
+            "line_start": 489,
+            "line_end": 495,
+            "quote": "    const ARGS_GZIP: &[&str] = &[\"gzip\", \"-d\", \"-c\"];\n    const ARGS_BZIP: &[&str] = &[\"bzip2\", \"-d\", \"-c\"];\n    const ARGS_XZ: &[&str] = &[\"xz\", \"-d\", \"-c\"];\n    const ARGS_LZ4: &[&str] = &[\"lz4\", \"-d\", \"-c\"];\n    const ARGS_LZMA: &[&str] = &[\"xz\", \"--format=lzma\", \"-d\", \"-c\"];\n    const ARGS_BROTLI: &[&str] = &[\"brotli\", \"-d\", \"-c\"];\n    const ARGS_ZSTD: &[&str] = &[\"zstd\", \"-q\", \"-d\", \"-c\"];"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The default decompression table has commands for gzip, bzip2, xz, lz4, lzma (via xz), brotli and zstd. The search-zip option is a boolean that defaults to false."
+    },
+    {
+      "id": "C16",
+      "subject": "`.rgignore` takes precedence over `.ignore`, which takes precedence over gitignore rules",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 184,
+          "line_end": 189,
+          "quote": "      2. `.ignore` globs, which take precedence over all gitignore globs\n         when there's a conflict. This includes `.ignore` files in parent\n         directories.\n      3. `.rgignore` globs, which take precedence over all `.ignore` globs\n         when there's a conflict. This includes `.rgignore` files in parent\n         directories."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F42",
+            "line_start": 526,
+            "line_end": 531,
+            "quote": "        m_custom_ignore\n            .or(m_ignore)\n            .or(m_gi)\n            .or(m_gi_exclude)\n            .or(m_global)\n            .or(m_explicit)"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The matcher checks custom ignore files (`.rgignore`) before `.ignore`, then `.gitignore`, `.git/info/exclude`, global gitignore and explicit ignore files, matching the documented precedence."
+    }
+  ],
+  "run_notes": {
+    "truncations": [],
+    "duplicate_ids": [],
+    "coverage_notes": "Audited 16 concrete, evidence-checkable promises from README.md, GUIDE.md and FAQ.md. Seven are contradicted by the supplied code/docs, including `-uuu` binary handling, the regex size-limit default, the make type-list example, `-w` semantics, `rg foo` stdin behavior, `.tar.gz` handling and the exact `\\n` error text. Other documentation claims (installation, MSRV, licensing, benchmarks, platform-specific terminal advice) were not run because no relevant evidence files were supplied.\nSkipped inputs (46):\n  - [extension not in --ext list] crates/cli/Cargo.toml\n  - [extension not in --ext list] crates/cli/LICENSE-MIT\n  - [extension not in --ext list] crates/cli/README.md\n  - [extension not in --ext list] crates/cli/UNLICENSE\n  - [extension not in --ext list] crates/core/README.md\n  - [extension not in --ext list] crates/core/flags/complete/encodings.sh\n  - [extension not in --ext list] crates/core/flags/complete/rg.zsh\n  - [extension not in --ext list] crates/core/flags/doc/template.long.help\n  - [extension not in --ext list] crates/core/flags/doc/template.rg.1\n  - [extension not in --ext list] crates/core/flags/doc/template.short.help\n  - [extension not in --ext list] crates/globset/COPYING\n  - [extension not in --ext list] crates/globset/Cargo.toml\n  - [extension not in --ext list] crates/globset/LICENSE-MIT\n  - [extension not in --ext list] crates/globset/README.md\n  - [extension not in --ext list] crates/globset/UNLICENSE\n  - [extension not in --ext list] crates/grep/COPYING\n  - [extension not in --ext list] crates/grep/Cargo.toml\n  - [extension not in --ext list] crates/grep/LICENSE-MIT\n  - [extension not in --ext list] crates/grep/README.md\n  - [extension not in --ext list] crates/grep/UNLICENSE\n  - [extension not in --ext list] crates/ignore/COPYING\n  - [extension not in --ext list] crates/ignore/Cargo.toml\n  - [extension not in --ext list] crates/ignore/LICENSE-MIT\n  - [extension not in --ext list] crates/ignore/README.md\n  - [extension not in --ext list] crates/ignore/UNLICENSE\n  - [extension not in --ext list] crates/ignore/tests/gitignore_matched_path_or_any_parents_tests.gitignore\n  - [extension not in --ext list] crates/matcher/Cargo.toml\n  - [extension not in --ext list] crates/matcher/LICENSE-MIT\n  - [extension not in --ext list] crates/matcher/README.md\n  - [extension not in --ext list] crates/matcher/UNLICENSE\n  - [extension not in --ext list] crates/pcre2/Cargo.toml\n  - [extension not in --ext list] crates/pcre2/LICENSE-MIT\n  - [extension not in --ext list] crates/pcre2/README.md\n  - [extension not in --ext list] crates/pcre2/UNLICENSE\n  - [extension not in --ext list] crates/printer/Cargo.toml\n  - [extension not in --ext list] crates/printer/LICENSE-MIT\n  - [extension not in --ext list] crates/printer/README.md\n  - [extension not in --ext list] crates/printer/UNLICENSE\n  - [extension not in --ext list] crates/regex/Cargo.toml\n  - [extension not in --ext list] crates/regex/LICENSE-MIT\n  - [extension not in --ext list] crates/regex/README.md\n  - [extension not in --ext list] crates/regex/UNLICENSE\n  - [extension not in --ext list] crates/searcher/Cargo.toml\n  - [extension not in --ext list] crates/searcher/LICENSE-MIT\n  - [extension not in --ext list] crates/searcher/README.md\n  - [extension not in --ext list] crates/searcher/UNLICENSE"
+  },
+  "file_index": [
+    {
+      "id": "F1",
+      "role": "claims",
+      "path": "README.md",
+      "lines": 524
+    },
+    {
+      "id": "F2",
+      "role": "claims",
+      "path": "GUIDE.md",
+      "lines": 1022
+    },
+    {
+      "id": "F3",
+      "role": "claims",
+      "path": "FAQ.md",
+      "lines": 1046
+    },
+    {
+      "id": "F4",
+      "role": "evidence",
+      "path": "crates/cli/src/decompress.rs",
+      "lines": 530
+    },
+    {
+      "id": "F5",
+      "role": "evidence",
+      "path": "crates/cli/src/escape.rs",
+      "lines": 159
+    },
+    {
+      "id": "F6",
+      "role": "evidence",
+      "path": "crates/cli/src/hostname.rs",
+      "lines": 85
+    },
+    {
+      "id": "F7",
+      "role": "evidence",
+      "path": "crates/cli/src/human.rs",
+      "lines": 149
+    },
+    {
+      "id": "F8",
+      "role": "evidence",
+      "path": "crates/cli/src/lib.rs",
+      "lines": 295
+    },
+    {
+      "id": "F9",
+      "role": "evidence",
+      "path": "crates/cli/src/pattern.rs",
+      "lines": 181
+    },
+    {
+      "id": "F10",
+      "role": "evidence",
+      "path": "crates/cli/src/process.rs",
+      "lines": 316
+    },
+    {
+      "id": "F11",
+      "role": "evidence",
+      "path": "crates/cli/src/wtr.rs",
+      "lines": 149
+    },
+    {
+      "id": "F12",
+      "role": "evidence",
+      "path": "crates/core/flags/complete/bash.rs",
+      "lines": 107
+    },
+    {
+      "id": "F13",
+      "role": "evidence",
+      "path": "crates/core/flags/complete/fish.rs",
+      "lines": 68
+    },
+    {
+      "id": "F14",
+      "role": "evidence",
+      "path": "crates/core/flags/complete/mod.rs",
+      "lines": 10
+    },
+    {
+      "id": "F15",
+      "role": "evidence",
+      "path": "crates/core/flags/complete/powershell.rs",
+      "lines": 86
+    },
+    {
+      "id": "F16",
+      "role": "evidence",
+      "path": "crates/core/flags/complete/zsh.rs",
+      "lines": 23
+    },
+    {
+      "id": "F17",
+      "role": "evidence",
+      "path": "crates/core/flags/config.rs",
+      "lines": 170
+    },
+    {
+      "id": "F18",
+      "role": "evidence",
+      "path": "crates/core/flags/defs.rs",
+      "lines": 7675
+    },
+    {
+      "id": "F19",
+      "role": "evidence",
+      "path": "crates/core/flags/doc/help.rs",
+      "lines": 259
+    },
+    {
+      "id": "F20",
+      "role": "evidence",
+      "path": "crates/core/flags/doc/man.rs",
+      "lines": 110
+    },
+    {
+      "id": "F21",
+      "role": "evidence",
+      "path": "crates/core/flags/doc/mod.rs",
+      "lines": 38
+    },
+    {
+      "id": "F22",
+      "role": "evidence",
+      "path": "crates/core/flags/doc/version.rs",
+      "lines": 177
+    },
+    {
+      "id": "F23",
+      "role": "evidence",
+      "path": "crates/core/flags/hiargs.rs",
+      "lines": 1471
+    },
+    {
+      "id": "F24",
+      "role": "evidence",
+      "path": "crates/core/flags/lowargs.rs",
+      "lines": 758
+    },
+    {
+      "id": "F25",
+      "role": "evidence",
+      "path": "crates/core/flags/mod.rs",
+      "lines": 302
+    },
+    {
+      "id": "F26",
+      "role": "evidence",
+      "path": "crates/core/flags/parse.rs",
+      "lines": 476
+    },
+    {
+      "id": "F27",
+      "role": "evidence",
+      "path": "crates/core/haystack.rs",
+      "lines": 160
+    },
+    {
+      "id": "F28",
+      "role": "evidence",
+      "path": "crates/core/logger.rs",
+      "lines": 72
+    },
+    {
+      "id": "F29",
+      "role": "evidence",
+      "path": "crates/core/main.rs",
+      "lines": 483
+    },
+    {
+      "id": "F30",
+      "role": "evidence",
+      "path": "crates/core/messages.rs",
+      "lines": 139
+    },
+    {
+      "id": "F31",
+      "role": "evidence",
+      "path": "crates/core/search.rs",
+      "lines": 447
+    },
+    {
+      "id": "F32",
+      "role": "evidence",
+      "path": "crates/globset/benches/bench.rs",
+      "lines": 113
+    },
+    {
+      "id": "F33",
+      "role": "evidence",
+      "path": "crates/globset/src/fnv.rs",
+      "lines": 30
+    },
+    {
+      "id": "F34",
+      "role": "evidence",
+      "path": "crates/globset/src/glob.rs",
+      "lines": 1558
+    },
+    {
+      "id": "F35",
+      "role": "evidence",
+      "path": "crates/globset/src/lib.rs",
+      "lines": 1022
+    },
+    {
+      "id": "F36",
+      "role": "evidence",
+      "path": "crates/globset/src/pathutil.rs",
+      "lines": 129
+    },
+    {
+      "id": "F37",
+      "role": "evidence",
+      "path": "crates/globset/src/serde_impl.rs",
+      "lines": 128
+    },
+    {
+      "id": "F38",
+      "role": "evidence",
+      "path": "crates/grep/examples/simplegrep.rs",
+      "lines": 69
+    },
+    {
+      "id": "F39",
+      "role": "evidence",
+      "path": "crates/grep/src/lib.rs",
+      "lines": 21
+    },
+    {
+      "id": "F40",
+      "role": "evidence",
+      "path": "crates/ignore/examples/walk.rs",
+      "lines": 64
+    },
+    {
+      "id": "F41",
+      "role": "evidence",
+      "path": "crates/ignore/src/default_types.rs",
+      "lines": 351
+    },
+    {
+      "id": "F42",
+      "role": "evidence",
+      "path": "crates/ignore/src/dir.rs",
+      "lines": 1222
+    },
+    {
+      "id": "F43",
+      "role": "evidence",
+      "path": "crates/ignore/src/gitignore.rs",
+      "lines": 817
+    },
+    {
+      "id": "F44",
+      "role": "evidence",
+      "path": "crates/ignore/src/lib.rs",
+      "lines": 548
+    },
+    {
+      "id": "F45",
+      "role": "evidence",
+      "path": "crates/ignore/src/overrides.rs",
+      "lines": 267
+    },
+    {
+      "id": "F46",
+      "role": "evidence",
+      "path": "crates/ignore/src/pathutil.rs",
+      "lines": 142
+    },
+    {
+      "id": "F47",
+      "role": "evidence",
+      "path": "crates/ignore/src/types.rs",
+      "lines": 584
+    },
+    {
+      "id": "F48",
+      "role": "evidence",
+      "path": "crates/ignore/src/walk.rs",
+      "lines": 2310
+    },
+    {
+      "id": "F49",
+      "role": "evidence",
+      "path": "crates/ignore/tests/gitignore_matched_path_or_any_parents_tests.rs",
+      "lines": 298
+    },
+    {
+      "id": "F50",
+      "role": "evidence",
+      "path": "crates/matcher/src/interpolate.rs",
+      "lines": 331
+    },
+    {
+      "id": "F51",
+      "role": "evidence",
+      "path": "crates/matcher/src/lib.rs",
+      "lines": 1370
+    },
+    {
+      "id": "F52",
+      "role": "evidence",
+      "path": "crates/matcher/tests/test_matcher.rs",
+      "lines": 232
+    },
+    {
+      "id": "F53",
+      "role": "evidence",
+      "path": "crates/matcher/tests/tests.rs",
+      "lines": 3
+    },
+    {
+      "id": "F54",
+      "role": "evidence",
+      "path": "crates/matcher/tests/util.rs",
+      "lines": 96
+    },
+    {
+      "id": "F55",
+      "role": "evidence",
+      "path": "crates/pcre2/src/error.rs",
+      "lines": 48
+    },
+    {
+      "id": "F56",
+      "role": "evidence",
+      "path": "crates/pcre2/src/lib.rs",
+      "lines": 16
+    },
+    {
+      "id": "F57",
+      "role": "evidence",
+      "path": "crates/pcre2/src/matcher.rs",
+      "lines": 500
+    },
+    {
+      "id": "F58",
+      "role": "evidence",
+      "path": "crates/printer/src/color.rs",
+      "lines": 376
+    },
+    {
+      "id": "F59",
+      "role": "evidence",
+      "path": "crates/printer/src/counter.rs",
+      "lines": 97
+    },
+    {
+      "id": "F60",
+      "role": "evidence",
+      "path": "crates/printer/src/hyperlink.rs",
+      "lines": 1009
+    },
+    {
+      "id": "F61",
+      "role": "evidence",
+      "path": "crates/printer/src/hyperlink_aliases.rs",
+      "lines": 85
+    },
+    {
+      "id": "F62",
+      "role": "evidence",
+      "path": "crates/printer/src/json.rs",
+      "lines": 1027
+    },
+    {
+      "id": "F63",
+      "role": "evidence",
+      "path": "crates/printer/src/jsont.rs",
+      "lines": 290
+    },
+    {
+      "id": "F64",
+      "role": "evidence",
+      "path": "crates/printer/src/lib.rs",
+      "lines": 104
+    },
+    {
+      "id": "F65",
+      "role": "evidence",
+      "path": "crates/printer/src/macros.rs",
+      "lines": 24
+    },
+    {
+      "id": "F66",
+      "role": "evidence",
+      "path": "crates/printer/src/path.rs",
+      "lines": 176
+    },
+    {
+      "id": "F67",
+      "role": "evidence",
+      "path": "crates/printer/src/standard.rs",
+      "lines": 3842
+    },
+    {
+      "id": "F68",
+      "role": "evidence",
+      "path": "crates/printer/src/stats.rs",
+      "lines": 171
+    },
+    {
+      "id": "F69",
+      "role": "evidence",
+      "path": "crates/printer/src/summary.rs",
+      "lines": 1166
+    },
+    {
+      "id": "F70",
+      "role": "evidence",
+      "path": "crates/printer/src/util.rs",
+      "lines": 589
+    },
+    {
+      "id": "F71",
+      "role": "evidence",
+      "path": "crates/regex/src/ast.rs",
+      "lines": 216
+    },
+    {
+      "id": "F72",
+      "role": "evidence",
+      "path": "crates/regex/src/ban.rs",
+      "lines": 83
+    },
+    {
+      "id": "F73",
+      "role": "evidence",
+      "path": "crates/regex/src/config.rs",
+      "lines": 360
+    },
+    {
+      "id": "F74",
+      "role": "evidence",
+      "path": "crates/regex/src/error.rs",
+      "lines": 94
+    },
+    {
+      "id": "F75",
+      "role": "evidence",
+      "path": "crates/regex/src/lib.rs",
+      "lines": 18
+    },
+    {
+      "id": "F76",
+      "role": "evidence",
+      "path": "crates/regex/src/literal.rs",
+      "lines": 1021
+    },
+    {
+      "id": "F77",
+      "role": "evidence",
+      "path": "crates/regex/src/matcher.rs",
+      "lines": 668
+    },
+    {
+      "id": "F78",
+      "role": "evidence",
+      "path": "crates/regex/src/non_matching.rs",
+      "lines": 159
+    },
+    {
+      "id": "F79",
+      "role": "evidence",
+      "path": "crates/regex/src/strip.rs",
+      "lines": 170
+    },
+    {
+      "id": "F80",
+      "role": "evidence",
+      "path": "crates/searcher/examples/search-stdin.rs",
+      "lines": 34
+    },
+    {
+      "id": "F81",
+      "role": "evidence",
+      "path": "crates/searcher/src/lib.rs",
+      "lines": 106
+    },
+    {
+      "id": "F82",
+      "role": "evidence",
+      "path": "crates/searcher/src/line_buffer.rs",
+      "lines": 957
+    },
+    {
+      "id": "F83",
+      "role": "evidence",
+      "path": "crates/searcher/src/lines.rs",
+      "lines": 466
+    },
+    {
+      "id": "F84",
+      "role": "evidence",
+      "path": "crates/searcher/src/macros.rs",
+      "lines": 25
+    },
+    {
+      "id": "F85",
+      "role": "evidence",
+      "path": "crates/searcher/src/searcher/core.rs",
+      "lines": 641
+    },
+    {
+      "id": "F86",
+      "role": "evidence",
+      "path": "crates/searcher/src/searcher/glue.rs",
+      "lines": 1542
+    },
+    {
+      "id": "F87",
+      "role": "evidence",
+      "path": "crates/searcher/src/searcher/mmap.rs",
+      "lines": 105
+    },
+    {
+      "id": "F88",
+      "role": "evidence",
+      "path": "crates/searcher/src/searcher/mod.rs",
+      "lines": 1053
+    },
+    {
+      "id": "F89",
+      "role": "evidence",
+      "path": "crates/searcher/src/sink.rs",
+      "lines": 663
+    },
+    {
+      "id": "F90",
+      "role": "evidence",
+      "path": "crates/searcher/src/testutil.rs",
+      "lines": 797
+    },
+    {
+      "id": "F91",
+      "role": "evidence",
+      "path": "build.rs",
+      "lines": 46
+    }
+  ]
+}

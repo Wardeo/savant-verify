@@ -161,16 +161,17 @@ impl Report {
 }
 
 /// Check one citation against a bundle.
-pub fn check_citation(bundle: &Bundle, citation: &RawCitation, expected_role: Role) -> CitationCheck {
+pub fn check_citation(
+    bundle: &Bundle,
+    citation: &RawCitation,
+    expected_role: Role,
+) -> CitationCheck {
     let mut reasons = Vec::new();
 
     let file = if citation.file.is_empty() {
         None
     } else {
-        bundle
-            .files
-            .iter()
-            .find(|file| file.id == citation.file)
+        bundle.files.iter().find(|file| file.id == citation.file)
     };
 
     if citation.file.is_empty() {
@@ -336,8 +337,7 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
 
             if evidence.is_empty() {
                 reasons.push(
-                    "VERIFIED or CONTRADICTED requires at least one evidence citation"
-                        .to_string(),
+                    "VERIFIED or CONTRADICTED requires at least one evidence citation".to_string(),
                 );
             }
 
@@ -384,9 +384,7 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
     }
     match run_meta.finish_reason.as_deref() {
         Some("stop") => {}
-        Some(other) => {
-            incomplete_reasons.push(format!("finish_reason was '{other}', not 'stop'"))
-        }
+        Some(other) => incomplete_reasons.push(format!("finish_reason was '{other}', not 'stop'")),
         None => incomplete_reasons.push("finish_reason was missing".to_string()),
     }
     if items.is_empty() {
@@ -430,10 +428,7 @@ fn parse_verdict(raw: &str) -> (Verdict, Option<String>) {
         "CONTRADICTED" => (Verdict::Contradicted, None),
         "NOT_RUN" | "NOT RUN" => (Verdict::NotRun, None),
         "" => (Verdict::NotRun, Some("verdict is missing".to_string())),
-        _ => (
-            Verdict::NotRun,
-            Some(format!("unknown verdict '{raw}'")),
-        ),
+        _ => (Verdict::NotRun, Some(format!("unknown verdict '{raw}'"))),
     }
 }
 
@@ -442,9 +437,7 @@ fn compute_totals(items: &[CheckedItem]) -> Totals {
     for item in items {
         match item.final_verdict {
             Verdict::Verified => totals.verified = totals.verified.saturating_add(1),
-            Verdict::Contradicted => {
-                totals.contradicted = totals.contradicted.saturating_add(1)
-            }
+            Verdict::Contradicted => totals.contradicted = totals.contradicted.saturating_add(1),
             Verdict::NotRun => totals.not_run = totals.not_run.saturating_add(1),
         }
         if item.downgraded {
@@ -475,10 +468,16 @@ fn contains_on_token_boundary(haystack: &str, needle: &str) -> bool {
         return false;
     }
     let first_is_word = needle.chars().next().is_some_and(char::is_alphanumeric);
-    let last_is_word = needle.chars().next_back().is_some_and(char::is_alphanumeric);
+    let last_is_word = needle
+        .chars()
+        .next_back()
+        .is_some_and(char::is_alphanumeric);
     haystack.match_indices(needle).any(|(at, _)| {
         let before_ok = !first_is_word
-            || haystack[..at].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
+            || haystack[..at]
+                .chars()
+                .next_back()
+                .is_none_or(|c| !c.is_alphanumeric());
         let after_ok = !last_is_word
             || haystack[at + needle.len()..]
                 .chars()
@@ -610,7 +609,11 @@ mod tests {
             Mode::Transcript,
             "nonce".to_string(),
             vec![
-                (Role::Claims, "claims.md".to_string(), "claim line".to_string()),
+                (
+                    Role::Claims,
+                    "claims.md".to_string(),
+                    "claim line".to_string(),
+                ),
                 (Role::Evidence, "ci.log".to_string(), evidence),
             ],
         )
