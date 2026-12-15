@@ -627,7 +627,7 @@ pub fn compute_coverage(bundle: &Bundle, items: &[CheckedItem]) -> Vec<RoleCover
 /// True if `needle` occurs in `haystack` such that it does not start or end in
 /// the middle of a word or number. Without this, the quote "48 passed" would
 /// "match" the text "148 passed". Added in review (see docs/REVIEW-LOG.md).
-fn contains_on_token_boundary(haystack: &str, needle: &str) -> bool {
+pub(crate) fn contains_on_token_boundary(haystack: &str, needle: &str) -> bool {
     if needle.is_empty() {
         return false;
     }
@@ -651,7 +651,7 @@ fn contains_on_token_boundary(haystack: &str, needle: &str) -> bool {
     })
 }
 
-fn normalize_whitespace(text: &str) -> String {
+pub(crate) fn normalize_whitespace(text: &str) -> String {
     let mut out = String::new();
     let mut pending_space = false;
 

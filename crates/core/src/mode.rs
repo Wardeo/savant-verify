@@ -10,6 +10,7 @@ pub enum Mode {
     Transcript,
     Drift,
     Story,
+    Absence,
 }
 
 impl Mode {
@@ -19,6 +20,7 @@ impl Mode {
             Mode::Transcript => "transcript",
             Mode::Drift => "drift",
             Mode::Story => "story",
+            Mode::Absence => "absence",
         }
     }
 }
@@ -37,6 +39,7 @@ impl FromStr for Mode {
             "transcript" => Ok(Mode::Transcript),
             "drift" => Ok(Mode::Drift),
             "story" => Ok(Mode::Story),
+            "absence" => Ok(Mode::Absence),
             other => Err(format!("unknown mode '{other}'")),
         }
     }
@@ -48,7 +51,7 @@ mod tests {
 
     #[test]
     fn mode_round_trips_through_text() {
-        for mode in [Mode::Transcript, Mode::Drift, Mode::Story] {
+        for mode in [Mode::Transcript, Mode::Drift, Mode::Story, Mode::Absence] {
             let parsed = mode.to_string().parse::<Mode>();
             assert_eq!(parsed, Ok(mode));
         }

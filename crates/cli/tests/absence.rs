@@ -1,0 +1,242 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use savant_verify::replay_absence_from_dir;
+use savant_verify_core::absence::AbsenceVerdict;
+use savant_verify_core::absence_render::{
+    render_absence_json, render_absence_markdown, render_absence_text,
+};
+use savant_verify_core::bundle::{Bundle, Role};
+use savant_verify_core::mode::Mode;
+use serde_json::{json, Value};
+
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+
+struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    fn new() -> Self {
+        let unique = NEXT_TEMP.fetch_add(1, Ordering::SeqCst);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let path = std::env::temp_dir().join(format!(
+            "savant-verify-absence-{}-{}-{}",
+            std::process::id(),
+            unique,
+            nanos
+        ));
+        fs::create_dir_all(&path).expect("create temp dir");
+        Self { path }
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn write(&self, name: &str, text: &str) -> PathBuf {
+        let path = self.path.join(name);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).expect("create parent");
+        }
+        fs::write(&path, text).expect("write file");
+        path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+fn binary() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_savant-verify"));
+    command.env_remove("SUBQ_API_KEY");
+    command
+}
+
+#[test]
+fn absence_dry_run_needs_no_key_and_prints_occurrences() {
+    let dir = TempDir::new();
+    let claims = dir.write("claims.md", "## A1 No daemon\nterms: daemon\n");
+    let evidence = dir.path().join("evidence");
+    fs::create_dir_all(&evidence).expect("evidence dir");
+    fs::write(evidence.join("daemon.log"), "daemon binds\n").expect("evidence file");
+
+    let output = binary()
+        .arg("absence")
+        .arg("--claims")
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .arg("--dry-run")
+        .output()
+        .expect("run");
+
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("A1: 1 occurrence"), "{stdout}");
+    assert!(stdout.contains("daemon.log"), "{stdout}");
+    assert!(!stdout.contains("SUBQ_API_KEY"), "{stdout}");
+}
+
+#[test]
+fn absence_refuses_two_claims_files() {
+    let dir = TempDir::new();
+    let one = dir.write("one.md", "## A1 No daemon\nterms: daemon\n");
+    let two = dir.write("two.md", "## A2 No listener\nterms: listener\n");
+    let evidence = dir.write("evidence.log", "daemon binds\n");
+
+    let output = binary()
+        .arg("absence")
+        .arg("--claims")
+        .arg(&one)
+        .arg("--claims")
+        .arg(&two)
+        .arg("--evidence")
+        .arg(&evidence)
+        .output()
+        .expect("run");
+
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("exactly one claims file"), "{stderr}");
+    assert!(!stderr.contains("SUBQ_API_KEY"), "{stderr}");
+}
+
+#[test]
+fn absence_claims_errors_exit_2_before_any_call() {
+    let dir = TempDir::new();
+    let claims = dir.write("claims.md", "## A1 This claim has no terms line\n");
+    let evidence = dir.write("evidence.log", "daemon binds\n");
+
+    let output = binary()
+        .arg("absence")
+        .arg("--claims")
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .output()
+        .expect("run");
+
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("line 1"), "{stderr}");
+    assert!(stderr.contains("terms:"), "{stderr}");
+    assert!(!stderr.contains("SUBQ_API_KEY"), "{stderr}");
+}
+
+fn response(content: &str) -> Value {
+    json!({
+        "choices": [{
+            "message": {"content": content},
+            "finish_reason": "stop"
+        }],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+        "meta": {
+            "model": "test-model",
+            "finish_reason": "stop",
+            "max_occurrences": 300
+        }
+    })
+}
+
+#[test]
+fn absence_replay_is_byte_identical() {
+    let dir = TempDir::new();
+    let bundle = Bundle::new(
+        Mode::Absence,
+        "0123456789ab".to_string(),
+        vec![
+            (
+                Role::Claims,
+                "claims.md".to_string(),
+                "## A1 No daemon\nterms: daemon\n".to_string(),
+            ),
+            (
+                Role::Evidence,
+                "daemon.log".to_string(),
+                "daemon binds\n".to_string(),
+            ),
+        ],
+    );
+    fs::write(
+        dir.path().join("bundle.json"),
+        serde_json::to_string_pretty(&bundle).expect("bundle json"),
+    )
+    .expect("write bundle");
+
+    let first_reply = json!({
+        "claims": [{
+            "id": "A1",
+            "mentions": [{
+                "file": "F2",
+                "line_start": 1,
+                "line_end": 1,
+                "quote": "wrong quote",
+                "stance": "unrelated",
+                "note": "first try"
+            }],
+            "searched_for": "daemon",
+            "explanation": "First try."
+        }],
+        "coverage_notes": null
+    })
+    .to_string();
+    fs::write(
+        dir.path().join("response.json"),
+        serde_json::to_string_pretty(&response(&first_reply)).expect("response json"),
+    )
+    .expect("write response");
+
+    let repair_reply = json!({
+        "claims": [{
+            "id": "A1",
+            "mentions": [{
+                "file": "F2",
+                "line_start": 1,
+                "line_end": 1,
+                "quote": "daemon binds",
+                "stance": "unrelated",
+                "note": "second try"
+            }],
+            "searched_for": "daemon",
+            "explanation": "Second try."
+        }],
+        "coverage_notes": null
+    })
+    .to_string();
+    let repair = json!({
+        "round": 2,
+        "messages_tail": [{"role": "user", "content": "repair feedback"}],
+        "response": response(&repair_reply),
+        "meta": {"model": "test-model", "finish_reason": "stop"}
+    });
+    fs::write(
+        dir.path().join("repair-2.json"),
+        serde_json::to_string_pretty(&repair).expect("repair json"),
+    )
+    .expect("write repair");
+
+    let first = replay_absence_from_dir(dir.path())
+        .expect("first replay")
+        .report;
+    let second = replay_absence_from_dir(dir.path())
+        .expect("second replay")
+        .report;
+
+    assert_eq!(first.claims[0].verdict, AbsenceVerdict::ProvenAbsent);
+    assert_eq!(render_absence_text(&first), render_absence_text(&second));
+    assert_eq!(
+        render_absence_markdown(&first),
+        render_absence_markdown(&second)
+    );
+    assert_eq!(render_absence_json(&first), render_absence_json(&second));
+}

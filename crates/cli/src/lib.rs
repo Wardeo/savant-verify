@@ -3,6 +3,8 @@
 //! The library holds everything except argument parsing and process exit, so
 //! replay and report handling can be tested without a network or a terminal.
 
+mod absence;
+
 use std::env;
 use std::fs;
 use std::io::Read;
@@ -10,6 +12,10 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use savant_verify_core::absence::DEFAULT_MAX_OCCURRENCES;
+use savant_verify_core::absence_render::{
+    render_absence_json, render_absence_markdown, render_absence_text,
+};
 use savant_verify_core::bundle::{Bundle, Currency, CurrencyOverride, Role};
 use savant_verify_core::mode::Mode;
 use savant_verify_core::prompt::{build_messages, ChatMessage, PromptOptions};
@@ -20,6 +26,8 @@ use savant_verify_core::response::parse_reply;
 use savant_verify_core::sanitize::{sanitize, SanitizeOpts};
 use savant_verify_core::verify::{verify, Report, RunMeta};
 use serde_json::{json, Value};
+
+pub use absence::replay_absence_from_dir;
 
 const DEFAULT_MODEL: &str = "subq-savant-1.4";
 const DEFAULT_BASE_URL: &str = "https://api.subq.ai/v1";
@@ -48,6 +56,8 @@ pub enum Command {
     Drift(DriftArgs),
     /// Audit Definition of Done rungs and status notes.
     Story(StoryArgs),
+    /// Prove negative claims over a whole record.
+    Absence(AbsenceArgs),
     /// Re-run a saved run without any network call.
     Replay(ReplayArgs),
 }
@@ -77,6 +87,20 @@ pub struct StoryArgs {
     pub inputs: StoryInputs,
     #[command(flatten)]
     pub common: CommonRunArgs,
+}
+
+/// Claims and evidence paths for absence mode.
+#[derive(Debug, Args)]
+pub struct AbsenceArgs {
+    #[arg(long, value_name = "PATH")]
+    pub claims: Vec<PathBuf>,
+    #[arg(long, value_name = "PATH")]
+    pub evidence: Vec<PathBuf>,
+    #[command(flatten)]
+    pub common: CommonRunArgs,
+    /// Maximum occurrences one claim may have before it is NOT RUN.
+    #[arg(long, default_value_t = DEFAULT_MAX_OCCURRENCES)]
+    pub max_occurrences: usize,
 }
 
 /// Replay arguments.
@@ -132,7 +156,7 @@ pub struct StoryInputs {
     pub notes: Vec<PathBuf>,
 }
 
-/// Options shared by the three audit subcommands.
+/// Options shared by the audit subcommands.
 #[derive(Debug, Args)]
 pub struct CommonRunArgs {
     /// Only take files with these extensions from directories.
@@ -242,7 +266,20 @@ pub fn run_cli(cli: Cli) -> Result<i32, String> {
             claims.extend(args.inputs.notes);
             run_mode(Mode::Story, claims, args.inputs.evidence, args.common)
         }
+        Command::Absence(args) => absence::run_absence(args),
         Command::Replay(args) => {
+            if saved_bundle_mode(&args.dir)? == Mode::Absence {
+                let outcome = absence::replay_absence_from_dir(&args.dir)?;
+                if let Some(path) = args.out.as_deref() {
+                    write_text_file(path, &render_absence_markdown(&outcome.report))?;
+                }
+                if let Some(path) = args.json.as_deref() {
+                    write_text_file(path, &render_absence_json(&outcome.report))?;
+                }
+                print!("{}", render_absence_text(&outcome.report));
+                return Ok(outcome.report.exit_code());
+            }
+
             let outcome = replay_from_dir(&args.dir)?;
             let report = outcome.report;
             if let Some(path) = args.out.as_deref() {
@@ -255,6 +292,15 @@ pub fn run_cli(cli: Cli) -> Result<i32, String> {
             Ok(report.exit_code())
         }
     }
+}
+
+fn saved_bundle_mode(dir: &Path) -> Result<Mode, String> {
+    let bundle_path = dir.join("bundle.json");
+    let bundle_text = fs::read_to_string(&bundle_path)
+        .map_err(|error| format!("cannot read '{}': {error}", bundle_path.display()))?;
+    let bundle: Bundle = serde_json::from_str(&bundle_text)
+        .map_err(|error| format!("cannot parse '{}': {error}", bundle_path.display()))?;
+    Ok(bundle.mode)
 }
 
 fn run_mode(
@@ -522,14 +568,14 @@ fn claims_hint(mode: Mode) -> &'static str {
     match mode {
         Mode::Drift => "--claims or --docs",
         Mode::Story => "--claims, --dod or --notes",
-        Mode::Transcript => "--claims",
+        Mode::Transcript | Mode::Absence => "--claims",
     }
 }
 
 fn evidence_hint(mode: Mode) -> &'static str {
     match mode {
         Mode::Drift => "--evidence or --code",
-        Mode::Story | Mode::Transcript => "--evidence",
+        Mode::Story | Mode::Transcript | Mode::Absence => "--evidence",
     }
 }
 
@@ -550,9 +596,15 @@ pub struct ReplayOutcome {
     pub report: Report,
 }
 
-/// Load `bundle.json` and `response.json` from `dir`, then parse, verify and
-/// render with no network call. Saved repair rounds are applied in order.
-pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
+/// A saved run loaded from disk.
+pub(crate) struct SavedRun {
+    pub(crate) bundle: Bundle,
+    pub(crate) response: Value,
+    pub(crate) repairs: Vec<Value>,
+}
+
+/// Load `bundle.json`, `response.json` and every `repair-<n>.json` from `dir`.
+pub(crate) fn load_saved_run(dir: &Path) -> Result<SavedRun, String> {
     let bundle_path = dir.join("bundle.json");
     let response_path = dir.join("response.json");
 
@@ -588,8 +640,18 @@ pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
         repairs.push(document);
     }
 
+    Ok(SavedRun {
+        bundle,
+        response,
+        repairs,
+    })
+}
+
+/// Load a saved run and produce its report with no network call.
+pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
+    let saved = load_saved_run(dir)?;
     Ok(ReplayOutcome {
-        report: replay_run(&bundle, &response, &repairs),
+        report: replay_run(&saved.bundle, &saved.response, &saved.repairs),
     })
 }
 
@@ -633,7 +695,7 @@ fn add_coverage_note(report: &mut Report, note: &str) {
     };
 }
 
-fn normalize_extensions(values: &[String]) -> Vec<String> {
+pub(crate) fn normalize_extensions(values: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for value in values {
         for part in value.split(',') {
@@ -659,17 +721,17 @@ fn extension_allowed(path: &Path, extensions: &[String]) -> bool {
     }
 }
 
-struct CollectOptions<'a> {
-    extensions: &'a [String],
-    excludes: &'a [String],
+pub(crate) struct CollectOptions<'a> {
+    pub(crate) extensions: &'a [String],
+    pub(crate) excludes: &'a [String],
 }
 
-struct Skip {
-    path: String,
-    reason: String,
+pub(crate) struct Skip {
+    pub(crate) path: String,
+    pub(crate) reason: String,
 }
 
-fn collect_role(
+pub(crate) fn collect_role(
     paths: &[PathBuf],
     role: Role,
     options: &CollectOptions<'_>,
@@ -878,7 +940,7 @@ fn bundle_path_for(root: &Path, root_name: &str, path: &Path) -> String {
     }
 }
 
-fn build_skipped_note(skips: &[Skip]) -> Option<String> {
+pub(crate) fn build_skipped_note(skips: &[Skip]) -> Option<String> {
     if skips.is_empty() {
         return None;
     }
@@ -906,7 +968,7 @@ fn build_skipped_note(skips: &[Skip]) -> Option<String> {
     Some(out)
 }
 
-fn print_bundle_index(bundle: &Bundle) {
+pub(crate) fn print_bundle_index(bundle: &Bundle) {
     println!("Files ({}):", bundle.files.len());
     for file in &bundle.files {
         println!(
@@ -926,7 +988,7 @@ fn print_bundle_index(bundle: &Bundle) {
     }
 }
 
-fn print_truncations(bundle: &Bundle) {
+pub(crate) fn print_truncations(bundle: &Bundle) {
     if bundle.truncations.is_empty() {
         return;
     }
@@ -948,7 +1010,7 @@ fn print_truncations(bundle: &Bundle) {
     }
 }
 
-fn budget_decision(
+pub(crate) fn budget_decision(
     bundle: &mut Bundle,
     max_tokens: usize,
     allow_truncate: bool,
@@ -975,17 +1037,17 @@ fn budget_decision(
 }
 
 #[derive(Debug, Default)]
-struct CallResult {
-    raw: Option<Value>,
-    content: Option<String>,
-    finish_reason: Option<String>,
-    usage: Option<Value>,
-    http_status: Option<u16>,
-    elapsed_secs: f64,
-    error: Option<String>,
+pub(crate) struct CallResult {
+    pub(crate) raw: Option<Value>,
+    pub(crate) content: Option<String>,
+    pub(crate) finish_reason: Option<String>,
+    pub(crate) usage: Option<Value>,
+    pub(crate) http_status: Option<u16>,
+    pub(crate) elapsed_secs: f64,
+    pub(crate) error: Option<String>,
 }
 
-fn call_savant_messages(
+pub(crate) fn call_savant_messages(
     messages: &[ChatMessage],
     model: &str,
     effort: Effort,
@@ -1169,7 +1231,7 @@ fn sanitize_reason(text: &str) -> String {
     )
 }
 
-fn usage_line(usage: &Value) -> String {
+pub(crate) fn usage_line(usage: &Value) -> String {
     let cached = usage
         .get("cached_tokens")
         .or_else(|| usage.pointer("/prompt_tokens_details/cached_tokens"))
@@ -1186,7 +1248,7 @@ fn usage_line(usage: &Value) -> String {
     format!("{text} (cached_tokens: {cached})")
 }
 
-fn run_meta_json(
+pub(crate) fn run_meta_json(
     model: &str,
     effort: Effort,
     http_status: Option<u16>,
@@ -1210,7 +1272,7 @@ fn run_meta_json(
     meta
 }
 
-fn response_document(call: &CallResult, meta: Value) -> Value {
+pub(crate) fn response_document(call: &CallResult, meta: Value) -> Value {
     match &call.raw {
         Some(Value::Object(object)) => {
             let mut object = object.clone();
@@ -1228,7 +1290,7 @@ fn response_document(call: &CallResult, meta: Value) -> Value {
     }
 }
 
-fn repair_document(
+pub(crate) fn repair_document(
     round: u32,
     feedback: Option<&ChatMessage>,
     call: &CallResult,
@@ -1299,7 +1361,7 @@ fn write_requested_outputs(
     Ok(())
 }
 
-fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
+pub(crate) fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|error| {
