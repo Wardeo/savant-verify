@@ -5,7 +5,8 @@ use crate::prompt::ChatMessage;
 use crate::response::RawReply;
 use crate::sanitize::{sanitize, SanitizeOpts};
 use crate::verify::{
-    compute_totals, verify, CheckedItem, ItemRound, Report, RoundSummary, RunMeta, Verdict,
+    compute_coverage, compute_totals, verify, CheckedItem, ItemRound, Report, RoundSummary,
+    RunMeta, Verdict,
 };
 
 /// Knobs for repair feedback.
@@ -123,7 +124,9 @@ fn feedback_text(bundle: &Bundle, items: &[&CheckedItem], opts: RepairOptions) -
             ));
         }
 
-        if item.downgraded {
+        if item.rests_on_superseded {
+            out.push_str("   Every passing evidence citation points into a superseded file, so the item was downgraded to NOT_RUN. Cite a current or unknown-status file, or keep NOT_RUN.\n");
+        } else if item.downgraded {
             out.push_str("   A citation failed, so the item was downgraded to NOT_RUN.\n");
         } else {
             out.push_str(&format!(
@@ -138,6 +141,9 @@ fn feedback_text(bundle: &Bundle, items: &[&CheckedItem], opts: RepairOptions) -
     out.push_str("- Use exact line ranges.\n");
     out.push_str("- Evidence may come only from `evidence` files.\n");
     out.push_str("- Source may come only from `claims` files.\n");
+    out.push_str(
+        "- Superseded files (status=superseded) cannot be the only support for a VERIFIED item.\n",
+    );
     out.push_str("- Judge each item on its own.\n\n");
     out.push_str(
         "For each listed item, either (a) re-cite correctly, (b) change the verdict if the evidence says otherwise, or (c) keep NOT_RUN and set `missing_evidence` to the specific record that would settle it (for example: 'CI log for commit 9c41e7a2', 'review record naming who reviewed drain.rs'). Return only the listed items, with the same ids, in the same JSON schema.",
@@ -307,6 +313,7 @@ pub fn merge_round(
     }
 
     report.totals = compute_totals(&report.items);
+    report.coverage = compute_coverage(bundle, &report.items);
     report.rounds.push(RoundSummary {
         round,
         asked: asked_count,
@@ -640,5 +647,43 @@ mod tests {
         let merged = merge_round(report, 2, Ok(repair), &meta(), &bundle);
         assert_eq!(merged.items[0].final_verdict, Verdict::Contradicted);
         assert_eq!(merged.totals.repaired, 1);
+    }
+
+    #[test]
+    fn repair_feedback_for_a_superseded_only_item_asks_for_a_current_source() {
+        let bundle = Bundle::new(
+            Mode::Drift,
+            "nonce".to_string(),
+            vec![
+                (
+                    Role::Claims,
+                    "README.md".to_string(),
+                    "The store is Neo4j".to_string(),
+                ),
+                (
+                    Role::Evidence,
+                    "docs/adr-7.md".to_string(),
+                    "Status: Superseded\nThe store is Neo4j CE".to_string(),
+                ),
+            ],
+        );
+        let reply = raw_reply(vec![raw_item(
+            "C1",
+            "VERIFIED",
+            Some(citation("F1", 1, 1, "The store is Neo4j")),
+            vec![citation("F2", 2, 2, "The store is Neo4j CE")],
+            None,
+        )]);
+        let report = verify(&bundle, &reply, &meta());
+        assert_eq!(report.items[0].final_verdict, Verdict::NotRun);
+
+        let prior = build_messages(&bundle, PromptOptions::default());
+        let messages =
+            build_repair_messages(&bundle, &prior, "{}", &report, RepairOptions::default())
+                .expect("teachable");
+        let feedback = &messages.last().expect("feedback").content;
+        assert!(feedback.contains("rests only on superseded sources: F2"));
+        assert!(feedback.contains("points into a superseded file"));
+        assert!(!feedback.contains("A citation failed"));
     }
 }

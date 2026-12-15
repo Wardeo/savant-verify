@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::bundle::{Bundle, Role, Truncation};
+use crate::bundle::{Bundle, Currency, Role, Truncation};
 use crate::mode::Mode;
 use crate::response::{RawCitation, RawReply};
 
@@ -84,6 +84,14 @@ pub struct CheckedItem {
     pub round: u32,
     #[serde(default)]
     pub history: Vec<ItemRound>,
+    /// Ids of superseded files among this item's passing evidence citations,
+    /// in first-cited order. Empty when none are superseded.
+    #[serde(default)]
+    pub superseded_sources: Vec<String>,
+    /// True when the item would have been VERIFIED but every passing evidence
+    /// citation points into a superseded file, so it was downgraded.
+    #[serde(default)]
+    pub rests_on_superseded: bool,
 }
 
 /// Counts by final verdict.
@@ -95,6 +103,10 @@ pub struct Totals {
     pub downgraded: usize,
     #[serde(default)]
     pub repaired: usize,
+    /// Items downgraded to NOT_RUN because their only support was superseded.
+    /// Also counted in `downgraded`.
+    #[serde(default)]
+    pub superseded_only: usize,
 }
 
 /// Notes that are not tied to one item.
@@ -112,6 +124,28 @@ pub struct FileIndexEntry {
     pub role: Role,
     pub path: String,
     pub lines: usize,
+    #[serde(default)]
+    pub currency: Currency,
+}
+
+/// A file that no item cited.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UncitedFile {
+    pub id: String,
+    pub path: String,
+}
+
+/// How many files of one role Savant cited at all.
+///
+/// A file counts as cited if any final item names it in a source or evidence
+/// citation, whether or not that citation passed its check. `uncited` lists
+/// every other file of the role, with no cap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoleCoverage {
+    pub role: Role,
+    pub files_sent: usize,
+    pub files_cited: usize,
+    pub uncited: Vec<UncitedFile>,
 }
 
 /// Metadata about the model call that produced a reply.
@@ -150,6 +184,10 @@ pub struct Report {
     pub file_index: Vec<FileIndexEntry>,
     #[serde(default)]
     pub rounds: Vec<RoundSummary>,
+    /// Citation coverage per role, evidence first. Empty in reports saved
+    /// before coverage existed.
+    #[serde(default)]
+    pub coverage: Vec<RoleCoverage>,
 }
 
 impl Report {
@@ -174,6 +212,7 @@ impl Report {
             },
             file_index: file_index(bundle),
             rounds: Vec::new(),
+            coverage: compute_coverage(bundle, &[]),
         }
     }
 
@@ -386,12 +425,41 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
             }
         }
 
-        let downgraded = !reasons.is_empty();
-        let final_verdict = if base_verdict == Verdict::NotRun || downgraded {
+        let mut downgraded = !reasons.is_empty();
+        let mut final_verdict = if base_verdict == Verdict::NotRun || downgraded {
             Verdict::NotRun
         } else {
             base_verdict
         };
+
+        // Source currency: a citation can match a superseded file exactly and
+        // still describe the past. Unknown never downgrades.
+        let passing: Vec<&str> = evidence
+            .iter()
+            .filter(|checked| checked.check.ok)
+            .map(|checked| checked.citation.file.as_str())
+            .collect();
+        let mut superseded_sources: Vec<String> = Vec::new();
+        for file_id in &passing {
+            if bundle.currency_of(file_id) == Currency::Superseded
+                && !superseded_sources.iter().any(|seen| seen == file_id)
+            {
+                superseded_sources.push((*file_id).to_string());
+            }
+        }
+        let all_superseded = !passing.is_empty()
+            && passing
+                .iter()
+                .all(|file_id| bundle.currency_of(file_id) == Currency::Superseded);
+        let rests_on_superseded = final_verdict == Verdict::Verified && all_superseded;
+        if rests_on_superseded {
+            reasons.push(format!(
+                "rests only on superseded sources: {}",
+                superseded_sources.join(", ")
+            ));
+            downgraded = true;
+            final_verdict = Verdict::NotRun;
+        }
 
         items.push(CheckedItem {
             id,
@@ -406,6 +474,8 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
             missing_evidence: raw.missing_evidence.clone(),
             round: 1,
             history: Vec::new(),
+            superseded_sources,
+            rests_on_superseded,
         });
     }
 
@@ -415,6 +485,7 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
         .collect();
 
     let totals = compute_totals(&items);
+    let coverage = compute_coverage(bundle, &items);
     let mut incomplete_reasons = Vec::new();
 
     if let Some(error) = &run_meta.call_error {
@@ -458,6 +529,7 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
         },
         file_index: file_index(bundle),
         rounds: Vec::new(),
+        coverage,
     }
 }
 
@@ -492,6 +564,9 @@ pub(crate) fn compute_totals(items: &[CheckedItem]) -> Totals {
         if repaired {
             totals.repaired = totals.repaired.saturating_add(1);
         }
+        if item.rests_on_superseded && item.final_verdict == Verdict::NotRun {
+            totals.superseded_only = totals.superseded_only.saturating_add(1);
+        }
     }
     totals
 }
@@ -505,6 +580,46 @@ fn file_index(bundle: &Bundle) -> Vec<FileIndexEntry> {
             role: file.role,
             path: file.path.clone(),
             lines: file.line_count(),
+            currency: file.currency,
+        })
+        .collect()
+}
+
+/// Per-role citation coverage over the final items, evidence first.
+pub fn compute_coverage(bundle: &Bundle, items: &[CheckedItem]) -> Vec<RoleCoverage> {
+    let mut cited: BTreeSet<&str> = BTreeSet::new();
+    for item in items {
+        if let Some(source) = &item.source {
+            cited.insert(source.citation.file.as_str());
+        }
+        for evidence in &item.evidence {
+            cited.insert(evidence.citation.file.as_str());
+        }
+    }
+
+    [Role::Evidence, Role::Claims]
+        .into_iter()
+        .map(|role| {
+            let mut files_sent = 0usize;
+            let mut files_cited = 0usize;
+            let mut uncited = Vec::new();
+            for file in bundle.files.iter().filter(|file| file.role == role) {
+                files_sent = files_sent.saturating_add(1);
+                if cited.contains(file.id.as_str()) {
+                    files_cited = files_cited.saturating_add(1);
+                } else {
+                    uncited.push(UncitedFile {
+                        id: file.id.clone(),
+                        path: file.path.clone(),
+                    });
+                }
+            }
+            RoleCoverage {
+                role,
+                files_sent,
+                files_cited,
+                uncited,
+            }
         })
         .collect()
 }
@@ -1056,5 +1171,250 @@ mod tests {
         assert!(loaded.items[0].history.is_empty());
         assert_eq!(loaded.items[0].round, 0);
         assert_eq!(loaded.items[0].missing_evidence, None);
+    }
+
+    /// Claims F1; evidence F2 superseded, F3 superseded, F4 current, F5 unknown.
+    fn currency_bundle() -> Bundle {
+        Bundle::new(
+            Mode::Drift,
+            "nonce".to_string(),
+            vec![
+                (
+                    Role::Claims,
+                    "README.md".to_string(),
+                    "The store is Neo4j".to_string(),
+                ),
+                (
+                    Role::Evidence,
+                    "docs/adr-0007.md".to_string(),
+                    "Status: Superseded by ADR-0022\nThe store is SurrealDB embedded".to_string(),
+                ),
+                (
+                    Role::Evidence,
+                    "docs/old-notes.md".to_string(),
+                    "[STALE]\nThe store is SurrealDB embedded".to_string(),
+                ),
+                (
+                    Role::Evidence,
+                    "docs/adr-0022.md".to_string(),
+                    "Status: Accepted\nThe store is Neo4j CE in production".to_string(),
+                ),
+                (
+                    Role::Evidence,
+                    "src/store.rs".to_string(),
+                    "// The store is SurrealDB embedded\nfn open() {}".to_string(),
+                ),
+            ],
+        )
+    }
+
+    fn currency_item(verdict: &str, evidence: Vec<RawCitation>) -> RawItem {
+        item(
+            verdict,
+            Some(citation("F1", 1, 1, "The store is Neo4j")),
+            evidence,
+        )
+    }
+
+    #[test]
+    fn verified_item_resting_only_on_superseded_files_is_downgraded_to_not_run() {
+        let bundle = currency_bundle();
+        let raw = currency_item(
+            "VERIFIED",
+            vec![
+                citation("F2", 2, 2, "The store is SurrealDB embedded"),
+                citation("F3", 2, 2, "The store is SurrealDB embedded"),
+            ],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+        let checked = &report.items[0];
+
+        assert_eq!(checked.final_verdict, Verdict::NotRun);
+        assert!(checked.downgraded);
+        assert!(checked.rests_on_superseded);
+        assert_eq!(checked.superseded_sources, vec!["F2", "F3"]);
+        assert!(checked
+            .downgrade_reasons
+            .contains(&"rests only on superseded sources: F2, F3".to_string()));
+        assert_eq!(report.totals.superseded_only, 1);
+        assert_eq!(report.totals.downgraded, 1);
+        assert_eq!(report.totals.verified, 0);
+        assert_eq!(report.exit_code(), 1);
+    }
+
+    #[test]
+    fn verified_item_with_mixed_sources_stays_verified_and_records_the_superseded_ones() {
+        let bundle = currency_bundle();
+        let raw = currency_item(
+            "VERIFIED",
+            vec![
+                citation("F2", 2, 2, "The store is SurrealDB embedded"),
+                citation("F4", 2, 2, "The store is Neo4j CE in production"),
+            ],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+        let checked = &report.items[0];
+
+        assert_eq!(checked.final_verdict, Verdict::Verified);
+        assert!(!checked.downgraded);
+        assert!(!checked.rests_on_superseded);
+        assert_eq!(checked.superseded_sources, vec!["F2"]);
+        assert_eq!(report.totals.superseded_only, 0);
+    }
+
+    #[test]
+    fn unknown_status_evidence_never_downgrades() {
+        let bundle = currency_bundle();
+        let raw = currency_item(
+            "VERIFIED",
+            vec![citation("F5", 1, 1, "The store is SurrealDB embedded")],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+        let checked = &report.items[0];
+
+        assert_eq!(bundle.files[4].currency, Currency::Unknown);
+        assert_eq!(checked.final_verdict, Verdict::Verified);
+        assert!(checked.superseded_sources.is_empty());
+        assert!(checked.downgrade_reasons.is_empty());
+    }
+
+    #[test]
+    fn superseded_plus_unknown_evidence_stays_verified() {
+        let bundle = currency_bundle();
+        let raw = currency_item(
+            "VERIFIED",
+            vec![
+                citation("F2", 2, 2, "The store is SurrealDB embedded"),
+                citation("F5", 1, 1, "The store is SurrealDB embedded"),
+            ],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+        assert_eq!(report.items[0].final_verdict, Verdict::Verified);
+        assert_eq!(report.items[0].superseded_sources, vec!["F2"]);
+    }
+
+    #[test]
+    fn failed_citation_into_a_superseded_file_does_not_count_as_support() {
+        // F2's citation fails (wrong quote); the passing one is current, so the
+        // item is judged on the normal rules only.
+        let bundle = currency_bundle();
+        let raw = currency_item(
+            "VERIFIED",
+            vec![
+                citation("F2", 2, 2, "this text is not in the file"),
+                citation("F4", 2, 2, "The store is Neo4j CE in production"),
+            ],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+        let checked = &report.items[0];
+        assert_eq!(checked.final_verdict, Verdict::NotRun);
+        assert!(!checked.rests_on_superseded);
+        assert!(checked.superseded_sources.is_empty());
+    }
+
+    #[test]
+    fn contradicted_item_on_superseded_sources_is_not_downgraded_but_records_them() {
+        let bundle = currency_bundle();
+        let raw = currency_item(
+            "CONTRADICTED",
+            vec![citation("F2", 2, 2, "The store is SurrealDB embedded")],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+        let checked = &report.items[0];
+        assert_eq!(checked.final_verdict, Verdict::Contradicted);
+        assert!(!checked.rests_on_superseded);
+        assert_eq!(checked.superseded_sources, vec!["F2"]);
+    }
+
+    #[test]
+    fn coverage_counts_every_file_and_lists_every_uncited_one() {
+        let bundle = currency_bundle();
+        let raw = currency_item(
+            "VERIFIED",
+            vec![citation("F4", 2, 2, "The store is Neo4j CE in production")],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+
+        assert_eq!(report.coverage.len(), 2);
+        let evidence = &report.coverage[0];
+        assert_eq!(evidence.role, Role::Evidence);
+        assert_eq!(evidence.files_sent, 4);
+        assert_eq!(evidence.files_cited, 1);
+        let uncited: Vec<&str> = evidence.uncited.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(uncited, vec!["F2", "F3", "F5"]);
+        assert_eq!(evidence.uncited[0].path, "docs/adr-0007.md");
+
+        let claims = &report.coverage[1];
+        assert_eq!(claims.role, Role::Claims);
+        assert_eq!(claims.files_sent, 1);
+        assert_eq!(claims.files_cited, 1);
+        assert!(claims.uncited.is_empty());
+    }
+
+    #[test]
+    fn coverage_scales_to_hundreds_of_files_with_no_cap() {
+        let mut inputs = vec![(
+            Role::Claims,
+            "c.md".to_string(),
+            "claim text here".to_string(),
+        )];
+        for index in 0..300 {
+            inputs.push((
+                Role::Evidence,
+                format!("e/{index}.log"),
+                format!("evidence line {index}"),
+            ));
+        }
+        let bundle = Bundle::new(Mode::Drift, "n".to_string(), inputs);
+        let raw = item(
+            "VERIFIED",
+            Some(citation("F1", 1, 1, "claim text here")),
+            vec![citation("F2", 1, 1, "evidence line 0")],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+        let evidence = &report.coverage[0];
+        assert_eq!(evidence.files_sent, 300);
+        assert_eq!(evidence.files_cited, 1);
+        assert_eq!(evidence.uncited.len(), 299);
+    }
+
+    #[test]
+    fn failed_report_still_reports_coverage_with_nothing_cited() {
+        let bundle = currency_bundle();
+        let report = Report::failed(&bundle, &meta(), "boom");
+        assert_eq!(report.coverage[0].files_sent, 4);
+        assert_eq!(report.coverage[0].files_cited, 0);
+        assert_eq!(report.coverage[0].uncited.len(), 4);
+    }
+
+    #[test]
+    fn report_saved_before_currency_and_coverage_still_deserializes() {
+        let bundle = currency_bundle();
+        let raw = currency_item(
+            "VERIFIED",
+            vec![citation("F4", 2, 2, "The store is Neo4j CE in production")],
+        );
+        let report = verify(&bundle, &reply(raw), &meta());
+        let mut value = serde_json::to_value(&report).expect("serialize");
+        let object = value.as_object_mut().expect("object");
+        object.remove("coverage");
+        object["totals"]
+            .as_object_mut()
+            .expect("totals")
+            .remove("superseded_only");
+        for entry in object["file_index"].as_array_mut().expect("index") {
+            entry.as_object_mut().expect("entry").remove("currency");
+        }
+        for entry in object["items"].as_array_mut().expect("items") {
+            let entry = entry.as_object_mut().expect("item");
+            entry.remove("superseded_sources");
+            entry.remove("rests_on_superseded");
+        }
+
+        let loaded: Report = serde_json::from_value(value).expect("old report loads");
+        assert!(loaded.coverage.is_empty());
+        assert_eq!(loaded.totals.superseded_only, 0);
+        assert_eq!(loaded.file_index[0].currency, Currency::Unknown);
+        assert!(loaded.items[0].superseded_sources.is_empty());
     }
 }

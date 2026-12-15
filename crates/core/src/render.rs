@@ -1,8 +1,15 @@
+use crate::bundle::Currency;
 use crate::sanitize::{sanitize, SanitizeOpts};
-use crate::verify::{CheckedCitation, CheckedItem, ItemRound, Report, RunStatus, Verdict};
+use crate::verify::{
+    CheckedCitation, CheckedItem, ItemRound, Report, RoleCoverage, RunStatus, Verdict,
+};
 
 const QUOTE_MAX_CHARS: usize = 400;
 const FIELD_MAX_CHARS: usize = 200;
+/// Uncited files listed per role in the terminal; the rest are counted.
+const UNCITED_TEXT_MAX: usize = 20;
+/// Uncited files listed per role in Markdown; the rest are counted.
+const UNCITED_MARKDOWN_MAX: usize = 100;
 
 /// Plain terminal rendering, without colors.
 pub fn render_text(report: &Report) -> String {
@@ -37,6 +44,7 @@ pub fn render_text(report: &Report) -> String {
     }
 
     render_notes_text(&mut out, report);
+    render_coverage_text(&mut out, report);
     render_files_text(&mut out, report);
     out
 }
@@ -74,6 +82,7 @@ pub fn render_markdown(report: &Report) -> String {
     }
 
     render_notes_markdown(&mut out, report);
+    render_coverage_markdown(&mut out, report);
     render_files_markdown(&mut out, report);
     out
 }
@@ -87,14 +96,108 @@ pub fn render_json(report: &Report) -> String {
 }
 
 fn summary(report: &Report) -> String {
-    format!(
+    let mut text = format!(
         "{} verified, {} contradicted, {} not run, {} downgraded, {} repaired",
         report.totals.verified,
         report.totals.contradicted,
         report.totals.not_run,
         report.totals.downgraded,
         report.totals.repaired
+    );
+    if report.totals.superseded_only > 0 {
+        text.push_str(&format!(
+            ", {} rest only on superseded sources",
+            report.totals.superseded_only
+        ));
+    }
+    text
+}
+
+fn coverage_line(coverage: &RoleCoverage) -> String {
+    format!(
+        "Coverage: {} of {} {} files cited",
+        coverage.files_cited,
+        coverage.files_sent,
+        coverage.role.as_str()
     )
+}
+
+fn render_coverage_text(out: &mut String, report: &Report) {
+    for coverage in &report.coverage {
+        if coverage.files_sent == 0 {
+            continue;
+        }
+        out.push_str(&coverage_line(coverage));
+        out.push('\n');
+        if coverage.uncited.is_empty() {
+            continue;
+        }
+        out.push_str(&format!(
+            "  uncited {} files ({}):\n",
+            coverage.role.as_str(),
+            coverage.uncited.len()
+        ));
+        for file in coverage.uncited.iter().take(UNCITED_TEXT_MAX) {
+            out.push_str(&format!(
+                "    - {} {}\n",
+                clean(&file.id, 80),
+                clean(&file.path, 120)
+            ));
+        }
+        let omitted = coverage.uncited.len().saturating_sub(UNCITED_TEXT_MAX);
+        if omitted > 0 {
+            out.push_str(&format!(
+                "    ... and {omitted} more not shown; report.json lists all of them\n"
+            ));
+        }
+    }
+}
+
+fn render_coverage_markdown(out: &mut String, report: &Report) {
+    if report
+        .coverage
+        .iter()
+        .all(|coverage| coverage.files_sent == 0)
+    {
+        return;
+    }
+    out.push_str("## Coverage\n\n");
+    for coverage in &report.coverage {
+        if coverage.files_sent == 0 {
+            continue;
+        }
+        out.push_str(&format!("**{}**\n\n", coverage_line(coverage)));
+        if coverage.uncited.is_empty() {
+            continue;
+        }
+        out.push_str(&format!(
+            "Uncited {} files ({}):\n\n",
+            coverage.role.as_str(),
+            coverage.uncited.len()
+        ));
+        for file in coverage.uncited.iter().take(UNCITED_MARKDOWN_MAX) {
+            out.push_str(&format!(
+                "- {} {}\n",
+                clean(&file.id, 80),
+                clean(&file.path, 120)
+            ));
+        }
+        let omitted = coverage.uncited.len().saturating_sub(UNCITED_MARKDOWN_MAX);
+        if omitted > 0 {
+            out.push_str(&format!(
+                "- ... and {omitted} more not shown; report.json lists all of them\n"
+            ));
+        }
+        out.push('\n');
+    }
+}
+
+fn currency_tag(currency: Currency) -> &'static str {
+    match currency {
+        Currency::Current => " [current]",
+        Currency::Superseded => " [superseded]",
+        Currency::Unknown => "",
+    }
 }
 
 fn status_word(report: &Report) -> &'static str {
@@ -137,6 +240,13 @@ fn render_item_text(out: &mut String, item: &CheckedItem) {
     }
     for entry in &item.history {
         out.push_str(&format!("  history: {}\n", history_line(entry)));
+    }
+
+    if !item.superseded_sources.is_empty() {
+        out.push_str(&format!(
+            "  superseded sources: {}\n",
+            clean(&item.superseded_sources.join(", "), FIELD_MAX_CHARS)
+        ));
     }
 
     if !item.downgrade_reasons.is_empty() {
@@ -242,6 +352,13 @@ fn render_item_markdown(out: &mut String, item: &CheckedItem) {
             out.push_str(&format!("- {}\n", history_line(entry)));
         }
         out.push('\n');
+    }
+
+    if !item.superseded_sources.is_empty() {
+        out.push_str(&format!(
+            "**Superseded sources:** {}\n\n",
+            clean(&item.superseded_sources.join(", "), FIELD_MAX_CHARS)
+        ));
     }
 
     if !item.downgrade_reasons.is_empty() {
@@ -481,11 +598,12 @@ fn render_files_text(out: &mut String, report: &Report) {
     out.push_str("Files:\n");
     for file in &report.file_index {
         out.push_str(&format!(
-            "  - {} {} {} ({} lines)\n",
+            "  - {} {} {} ({} lines){}\n",
             clean(&file.id, 80),
             file.role.as_str(),
             clean(&file.path, 120),
-            file.lines
+            file.lines,
+            currency_tag(file.currency)
         ));
     }
 }
@@ -497,11 +615,12 @@ fn render_files_markdown(out: &mut String, report: &Report) {
     out.push_str("## Files\n\n");
     for file in &report.file_index {
         out.push_str(&format!(
-            "- {} {} {} ({} lines)\n",
+            "- {} {} {} ({} lines){}\n",
             clean(&file.id, 80),
             file.role.as_str(),
             clean(&file.path, 120),
-            file.lines
+            file.lines,
+            currency_tag(file.currency)
         ));
     }
     out.push('\n');
@@ -529,5 +648,102 @@ mod tests {
         let fence = out.lines().next().expect("fence line");
         assert!(fence.chars().all(|ch| ch == '`'));
         assert!(fence.len() > 5);
+    }
+
+    fn coverage_report(evidence_files: usize) -> Report {
+        use crate::bundle::{Bundle, Role};
+        use crate::mode::Mode;
+        use crate::response::{RawCitation, RawItem, RawReply};
+        use crate::verify::{verify, RunMeta};
+
+        let mut inputs = vec![(
+            Role::Claims,
+            "claims.md".to_string(),
+            "claim text here".to_string(),
+        )];
+        for index in 0..evidence_files {
+            let text = if index == 0 {
+                "Status: Superseded\nold evidence line".to_string()
+            } else {
+                format!("evidence line {index}")
+            };
+            inputs.push((Role::Evidence, format!("e/{index}.log"), text));
+        }
+        let bundle = Bundle::new(Mode::Drift, "n".to_string(), inputs);
+        let cite = |file: &str, line: usize, quote: &str| RawCitation {
+            file: file.to_string(),
+            line_start: line,
+            line_end: line,
+            quote: quote.to_string(),
+        };
+        let reply = RawReply {
+            items: vec![RawItem {
+                id: Some("C1".to_string()),
+                subject: Some("subject".to_string()),
+                source: Some(cite("F1", 1, "claim text here")),
+                verdict: Some("VERIFIED".to_string()),
+                evidence: vec![cite("F2", 2, "old evidence line")],
+                explanation: None,
+                missing_evidence: None,
+            }],
+            coverage_notes: None,
+        };
+        let meta = RunMeta {
+            model: "m".to_string(),
+            finish_reason: Some("stop".to_string()),
+            usage: None,
+            call_error: None,
+        };
+        verify(&bundle, &reply, &meta)
+    }
+
+    #[test]
+    fn text_and_markdown_show_the_coverage_line_and_superseded_downgrade() {
+        let report = coverage_report(3);
+        let text = render_text(&report);
+        let markdown = render_markdown(&report);
+        for out in [&text, &markdown] {
+            assert!(
+                out.contains("Coverage: 1 of 3 evidence files cited"),
+                "{out}"
+            );
+            assert!(out.contains("Coverage: 1 of 1 claims files cited"), "{out}");
+            assert!(out.contains("1 rest only on superseded sources"), "{out}");
+            assert!(
+                out.contains("rests only on superseded sources: F2"),
+                "{out}"
+            );
+            assert!(out.contains("e/1.log") && out.contains("e/2.log"), "{out}");
+            assert!(out.contains("[superseded]"), "{out}");
+            assert!(!out.contains("more not shown"), "{out}");
+        }
+    }
+
+    #[test]
+    fn long_uncited_lists_are_capped_with_an_explicit_omitted_count() {
+        let report = coverage_report(262);
+        let text = render_text(&report);
+        let markdown = render_markdown(&report);
+
+        assert!(text.contains("Coverage: 1 of 262 evidence files cited"));
+        let omitted_text = 261 - UNCITED_TEXT_MAX;
+        assert!(text.contains(&format!(
+            "... and {omitted_text} more not shown; report.json lists all of them"
+        )));
+        let omitted_markdown = 261 - UNCITED_MARKDOWN_MAX;
+        assert!(markdown.contains(&format!(
+            "... and {omitted_markdown} more not shown; report.json lists all of them"
+        )));
+        // The JSON report keeps every uncited file.
+        assert!(render_json(&report).contains("e/261.log"));
+        assert_eq!(report.coverage[0].uncited.len(), 261);
+    }
+
+    #[test]
+    fn report_without_coverage_renders_no_coverage_section() {
+        let mut report = coverage_report(2);
+        report.coverage.clear();
+        assert!(!render_text(&report).contains("Coverage:"));
+        assert!(!render_markdown(&report).contains("## Coverage"));
     }
 }

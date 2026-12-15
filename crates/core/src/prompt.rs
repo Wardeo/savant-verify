@@ -50,6 +50,7 @@ Rules:\n\
 - Cite the narrowest line range that supports the item.\n\
 - When unsure, use NOT_RUN.\n\
 - On NOT_RUN, set `missing_evidence` to the specific record that would settle the item.\n\
+- Each file header has `status=current`, `status=superseded` or `status=unknown`. A superseded file is history: it shows what was once true. Never use superseded files as the only support for a claim about the present; cite a current or unknown-status file as well, or use NOT_RUN.\n\
 - Output exactly one JSON object matching the schema, and nothing else.\n\n\
 Mode: {}\n\
 {}\n\n\
@@ -82,12 +83,13 @@ fn user_message(bundle: &Bundle) -> String {
     for file in &bundle.files {
         let lines = file.lines();
         out.push_str(&format!(
-            "<<<FILE {} nonce={} role={} path=\"{}\" lines={}>>>\n",
+            "<<<FILE {} nonce={} role={} path=\"{}\" lines={} status={}>>>\n",
             file.id,
             bundle.nonce,
             file.role.as_str(),
             escape_path(&file.path),
-            lines.len()
+            lines.len(),
+            file.currency.as_str()
         ));
         for (index, line) in lines.iter().enumerate() {
             out.push_str(&format!("{}\t{}\n", index.saturating_add(1), line));
@@ -153,6 +155,49 @@ mod tests {
         for delimiter in delimiters {
             assert!(delimiter.contains("nonce=abc123"));
         }
+    }
+
+    #[test]
+    fn file_header_carries_each_files_currency_status() {
+        let bundle = Bundle::new(
+            Mode::Drift,
+            "n1".to_string(),
+            vec![
+                (
+                    Role::Claims,
+                    "a.md".to_string(),
+                    "Status: Superseded\nold".to_string(),
+                ),
+                (
+                    Role::Evidence,
+                    "b.md".to_string(),
+                    "Status: Accepted\nnew".to_string(),
+                ),
+                (
+                    Role::Evidence,
+                    "c.rs".to_string(),
+                    "fn main() {}".to_string(),
+                ),
+            ],
+        );
+        let messages = build_messages(&bundle, PromptOptions::default());
+        let user = &messages[1].content;
+        assert!(user.contains(
+            "<<<FILE F1 nonce=n1 role=claims path=\"a.md\" lines=2 status=superseded>>>"
+        ));
+        assert!(user
+            .contains("<<<FILE F2 nonce=n1 role=evidence path=\"b.md\" lines=2 status=current>>>"));
+        assert!(user
+            .contains("<<<FILE F3 nonce=n1 role=evidence path=\"c.rs\" lines=1 status=unknown>>>"));
+    }
+
+    #[test]
+    fn system_prompt_says_superseded_files_cannot_alone_support_the_present() {
+        let bundle = Bundle::new(Mode::Drift, "n".to_string(), Vec::new());
+        let messages = build_messages(&bundle, PromptOptions::default());
+        let system = &messages[0].content;
+        assert!(system.contains("status=superseded"));
+        assert!(system.contains("Never use superseded files as the only support"));
     }
 
     #[test]

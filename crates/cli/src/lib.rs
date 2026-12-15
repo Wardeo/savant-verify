@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use savant_verify_core::bundle::{Bundle, Role};
+use savant_verify_core::bundle::{Bundle, Currency, CurrencyOverride, Role};
 use savant_verify_core::mode::Mode;
 use savant_verify_core::prompt::{build_messages, ChatMessage, PromptOptions};
 use savant_verify_core::render::{render_json, render_markdown, render_text};
@@ -171,6 +171,35 @@ pub struct CommonRunArgs {
     /// Print the index, token estimate and budget decision, then stop.
     #[arg(long)]
     pub dry_run: bool,
+    /// Mark files whose path contains this substring as superseded (history),
+    /// whatever their text says. Repeatable. Beats `--current` on a tie.
+    #[arg(long, value_name = "PATH_SUBSTR")]
+    pub superseded: Vec<String>,
+    /// Mark files whose path contains this substring as current, whatever
+    /// their text says. Repeatable.
+    #[arg(long, value_name = "PATH_SUBSTR")]
+    pub current: Vec<String>,
+}
+
+/// Turn `--superseded` / `--current` into core overrides, refusing empty
+/// substrings (they would match every file).
+pub fn currency_overrides(common: &CommonRunArgs) -> Result<Vec<CurrencyOverride>, String> {
+    let mut overrides = Vec::new();
+    for (values, currency, flag) in [
+        (&common.superseded, Currency::Superseded, "--superseded"),
+        (&common.current, Currency::Current, "--current"),
+    ] {
+        for value in values {
+            if value.is_empty() {
+                return Err(format!("{flag} needs a non-empty path substring"));
+            }
+            overrides.push(CurrencyOverride {
+                path_substr: value.clone(),
+                currency,
+            });
+        }
+    }
+    Ok(overrides)
 }
 
 /// Reasoning effort values accepted by the API.
@@ -247,6 +276,7 @@ fn run_mode(
         ));
     }
 
+    let overrides = currency_overrides(&common)?;
     let nonce = generate_nonce()?;
 
     let (inputs, skips) = {
@@ -286,6 +316,7 @@ fn run_mode(
 
     let skipped_note = build_skipped_note(&skips);
     let mut bundle = Bundle::new(mode, nonce, inputs);
+    bundle.apply_currency_overrides(overrides);
     let estimated = bundle.estimated_tokens();
 
     if common.dry_run {
@@ -379,13 +410,21 @@ fn run_mode(
         add_coverage_note(&mut report, note);
     }
 
-    let meta = run_meta_json(
+    let mut meta = run_meta_json(
         &common.model,
         common.effort,
         call.http_status,
         call.elapsed_secs,
         skipped_note.as_deref(),
     );
+    if !bundle.currency_overrides.is_empty() {
+        if let Some(object) = meta.as_object_mut() {
+            object.insert(
+                "currency_overrides".to_string(),
+                serde_json::to_value(&bundle.currency_overrides).unwrap_or(Value::Null),
+            );
+        }
+    }
     let response_document = response_document(&call, meta);
     let mut repair_documents: Vec<(String, Value)> = Vec::new();
 
@@ -871,7 +910,7 @@ fn print_bundle_index(bundle: &Bundle) {
     println!("Files ({}):", bundle.files.len());
     for file in &bundle.files {
         println!(
-            "  {} {} {} ({} lines)",
+            "  {} {} {} ({} lines) status={}",
             file.id,
             file.role.as_str(),
             sanitize(
@@ -881,7 +920,8 @@ fn print_bundle_index(bundle: &Bundle) {
                     max_chars: 200,
                 }
             ),
-            file.line_count()
+            file.line_count(),
+            file.currency.as_str()
         );
     }
 }
