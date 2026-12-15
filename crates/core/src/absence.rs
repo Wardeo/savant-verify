@@ -913,6 +913,13 @@ pub fn scan_bundle(claims: &[AbsenceClaim], bundle: &Bundle) -> Vec<ClaimScan> {
                             }
                         }
                         TermHit::Inside(form) => {
+                            // Review fix R39: a longer form that is itself a
+                            // term of this claim is already counted there, so
+                            // it is not a near miss.
+                            let form_key = skeleton(&form);
+                            if terms.iter().any(|other| other.skeleton == form_key) {
+                                continue;
+                            }
                             if let Some(stats) = scan.term_stats.get_mut(term_index) {
                                 stats.inside_words = stats.inside_words.saturating_add(1);
                                 if stats.examples.len() < NEAR_MISS_EXAMPLES
@@ -3506,6 +3513,25 @@ mod tests {
         let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
         assert_eq!(report.claims[0].verdict, AbsenceVerdict::ProvenAbsent);
         assert_eq!(report.claims[0].unaccounted, 0);
+    }
+
+    #[test]
+    fn a_longer_form_that_is_also_a_term_is_not_a_near_miss() {
+        // Review fix R39, from the ripgrep demo's dry run.
+        let claims = vec![claim(
+            "A3",
+            "no symlinks",
+            &["symbolic link", "symbolic links"],
+        )];
+        let bundle = bundle(
+            "# claims",
+            &["Symbolic links are followed\nsymbolic linkage"],
+        );
+        let scans = scan_bundle(&claims, &bundle);
+        let stats = &scans[0].term_stats[0];
+        assert_eq!(stats.inside_words, 1);
+        assert_eq!(stats.examples, vec!["symbolic linkage"]);
+        assert_eq!(scans[0].term_stats[1].whole_word, 1);
     }
 
     #[test]
