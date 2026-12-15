@@ -339,6 +339,53 @@ fn allow_truncate_is_refused_before_calling_savant() {
     assert!(!stderr.contains("Calling Savant"), "{stderr}");
 }
 
+#[cfg(unix)]
+#[test]
+fn unreadable_paths_are_refused_before_calling_savant() {
+    // Review fix R38: the run could only be NOT RUN, so no tokens are spent.
+    let dir = TempDir::new();
+    let claims = dir.write("claims.md", "## A1 No daemon\nterms: daemon\n");
+    let evidence = dir.path().join("evidence");
+    fs::create_dir_all(&evidence).expect("evidence dir");
+    fs::write(evidence.join("guide.md"), "daemon is local\n").expect("guide");
+    std::os::unix::fs::symlink(evidence.join("guide.md"), evidence.join("link.md"))
+        .expect("symlink");
+    let output = binary()
+        .env("SUBQ_API_KEY", "test-key-not-real")
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = stderr_of(&output);
+    assert!(
+        stderr.contains(
+            "1 path could not be read, so every claim would be NOT RUN. Not calling Savant."
+        ),
+        "{stderr}"
+    );
+    assert!(stderr.contains("evidence/link.md (symlink)"), "{stderr}");
+    assert!(!stderr.contains("Calling Savant"), "{stderr}");
+
+    // Leaving the path out on purpose is a scope choice, so the run may go on
+    // (it stops later, at the fake key, which is all this test needs).
+    let excluded = binary()
+        .env("SUBQ_API_KEY", "test-key-not-real")
+        .env("SUBQ_BASE_URL", "http://127.0.0.1:9")
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .args(["--exclude", "link.md"])
+        .output()
+        .expect("run");
+    let stderr = stderr_of(&excluded);
+    assert!(!stderr.contains("could not be read"), "{stderr}");
+    assert!(stderr.contains("Calling Savant"), "{stderr}");
+}
+
 #[test]
 fn claims_errors_never_print_raw_control_characters() {
     // Review fix M5.

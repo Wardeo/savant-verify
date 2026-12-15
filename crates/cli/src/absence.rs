@@ -173,18 +173,22 @@ pub fn run_absence(args: AbsenceArgs) -> Result<i32, String> {
         .iter()
         .filter(|skip| skip.kind == SkipKind::Involuntary)
         .collect();
+    // Review fix R38 (from the ripgrep demo): an unreadable path makes the
+    // run INCOMPLETE, so every claim would be NOT RUN. Calling Savant would
+    // only spend the tokens; refuse first, as the budget check does.
     if !involuntary.is_empty() {
-        eprintln!(
-            "Warning: {} could not be read, so the run will be INCOMPLETE and every claim NOT RUN:",
+        let mut text = format!(
+            "{} could not be read, so every claim would be NOT RUN. Not calling Savant. Fix them, or leave them out on purpose with --exclude:",
             count_of(involuntary.len(), "path", "paths")
         );
         for skip in &involuntary {
-            eprintln!(
-                "  - {} ({})",
+            text.push_str(&format!(
+                "\n  - {} ({})",
                 shown_text(&skip.path),
                 shown_text(&skip.reason)
-            );
+            ));
         }
+        return Err(text);
     }
 
     let messages = build_absence_messages(&bundle, &claims, &scans, options);
