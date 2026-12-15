@@ -1,10 +1,16 @@
-//! Rendering for absence reports: terminal text, Markdown and JSON.
+//! Rendering for absence reports: terminal text, Markdown, JSON and the
+//! browser's view model.
 //!
 //! Text and Markdown are for a person reading the result; JSON is the complete
-//! record and is never capped. Every string that came from outside goes through
-//! [`sanitize`] before it is shown, and Markdown prose is escaped after that.
+//! record and is never capped. [`absence_view`] carries every human-facing
+//! string, built by the same helpers as text and Markdown, so the browser
+//! never re-implements a sentence. Every string that came from outside goes
+//! through [`sanitize`] before it is shown, and Markdown prose is escaped
+//! after that. Prose Savant wrote is always labelled as Savant's.
 
 use std::collections::BTreeSet;
+
+use serde::Serialize;
 
 use crate::absence::{
     skip_summary, AbsenceClaimResult, AbsenceReport, AbsenceVerdict, CheckedAbsenceMention,
@@ -23,6 +29,23 @@ const PLACES_IN_REASON: usize = 5;
 
 /// The closing line under every PROVEN ABSENT and CONTESTED block.
 pub const STANCE_CAVEAT: &str = "Quotes are checked by code; stances are Savant's reading.";
+
+/// Labels for prose Savant wrote, so it is never read as a code fact.
+pub const SAVANT_NOTE: &str = "Savant's note:";
+/// Label for Savant's per-claim explanation.
+pub const SAVANT_EXPLANATION: &str = "Savant's explanation:";
+/// Label for what else Savant searched for.
+pub const SAVANT_ALSO_SEARCHED: &str = "Savant also searched for:";
+/// Label for Savant's coverage notes.
+pub const SAVANT_COVERAGE_NOTES: &str = "Coverage notes from Savant:";
+
+/// The closing section of the Markdown report.
+const WHAT_THIS_PROVES_MD: &str =
+    "Code checked every quote against the cited lines, and checked that every place the \
+         terms occur is covered by a passing quote that holds the term on that line. It does \
+         not prove Savant's stances are right: `asserts`, `denies` and `unrelated` are \
+         Savant's reading. It also cannot see a mention that uses none of the terms unless \
+         Savant reports it.";
 
 /// Marker of the human reason that lists unaccounted places; the renderer
 /// shows those places from the structured list instead.
@@ -67,8 +90,8 @@ pub fn render_absence_text_with(report: &AbsenceReport, options: &AbsenceRenderO
 
     if report.status == crate::verify::RunStatus::Incomplete {
         out.push_str("!!!!!!!!!!!!!!!!!!!! INCOMPLETE !!!!!!!!!!!!!!!!!!!!\n");
-        for reason in &report.incomplete_reasons {
-            out.push_str(&format!("  - {}\n", clean(reason, REASON_MAX_CHARS)));
+        for reason in incomplete_lines(report) {
+            out.push_str(&format!("  - {reason}\n"));
         }
     }
     out.push('\n');
@@ -77,20 +100,14 @@ pub fn render_absence_text_with(report: &AbsenceReport, options: &AbsenceRenderO
         render_claim_text(&mut out, report, claim, options);
     }
 
-    if let Some(notes) = report
-        .coverage_notes
-        .as_ref()
-        .filter(|notes| !notes.is_empty())
-    {
-        out.push_str(&format!(
-            "Coverage notes from Savant: {}\n",
-            clean(notes, QUOTE_MAX_CHARS)
-        ));
+    if let Some(notes) = coverage_notes_line(report) {
+        out.push_str(&notes);
+        out.push('\n');
     }
     if !report.run_notes.is_empty() {
         out.push_str("Run notes:\n");
-        for note in &report.run_notes {
-            out.push_str(&format!("  - {}\n", clean(note, QUOTE_MAX_CHARS)));
+        for note in run_note_lines(report) {
+            out.push_str(&format!("  - {note}\n"));
         }
     }
     for round in &report.rounds {
@@ -115,8 +132,8 @@ pub fn render_absence_markdown_with(
 
     if report.status == crate::verify::RunStatus::Incomplete {
         out.push_str("> **INCOMPLETE**\n>\n");
-        for reason in &report.incomplete_reasons {
-            out.push_str(&format!("> - {}\n", md(reason, REASON_MAX_CHARS)));
+        for reason in incomplete_lines(report) {
+            out.push_str(&format!("> - {}\n", md_escape(&reason)));
         }
         out.push('\n');
     }
@@ -140,18 +157,14 @@ pub fn render_absence_markdown_with(
         render_claim_markdown(&mut out, report, claim, options);
     }
 
-    if let Some(notes) = report
-        .coverage_notes
-        .as_ref()
-        .filter(|notes| !notes.is_empty())
-    {
+    if let Some(notes) = coverage_notes_text(report) {
         out.push_str("## Coverage notes from Savant\n\n");
-        out.push_str(&format!("{}\n\n", md(notes, QUOTE_MAX_CHARS)));
+        out.push_str(&format!("{}\n\n", md_escape(&notes)));
     }
     if !report.run_notes.is_empty() {
         out.push_str("## Run notes\n\n");
-        for note in &report.run_notes {
-            out.push_str(&format!("- {}\n", md(note, QUOTE_MAX_CHARS)));
+        for note in run_note_lines(report) {
+            out.push_str(&format!("- {}\n", md_escape(&note)));
         }
         out.push('\n');
     }
@@ -186,13 +199,8 @@ pub fn render_absence_markdown_with(
     }
 
     out.push_str("## What this proves\n\n");
-    out.push_str(
-        "Code checked every quote against the cited lines, and checked that every place the \
-         terms occur is covered by a passing quote that holds the term on that line. It does \
-         not prove Savant's stances are right: `asserts`, `denies` and `unrelated` are \
-         Savant's reading. It also cannot see a mention that uses none of the terms unless \
-         Savant reports it.\n",
-    );
+    out.push_str(WHAT_THIS_PROVES_MD);
+    out.push('\n');
     out
 }
 
@@ -288,49 +296,33 @@ fn render_claim_text(
         out.push_str(&format!("{line}\n"));
     }
 
-    let asserting = passing(claim, Stance::Asserts);
-    if !asserting.is_empty() {
-        out.push_str("Asserting quotes:\n");
-        render_mentions_text(out, report, &asserting, false, options);
-    }
-    let denying = passing(claim, Stance::Denies);
-    if !denying.is_empty() {
-        out.push_str("Denying quotes:\n");
-        render_mentions_text(out, report, &denying, false, options);
-    }
-    let beyond: Vec<&CheckedAbsenceMention> = claim
-        .mentions
-        .iter()
-        .filter(|mention| mention.passes() && mention.beyond_terms)
-        .collect();
-    if !beyond.is_empty() {
-        out.push_str("Found beyond the terms:\n");
-        render_mentions_text(out, report, &beyond, true, options);
-    }
-    let unrelated = passing(claim, Stance::Unrelated).len();
-    if unrelated > 0 {
-        out.push_str(&format!("Unrelated mentions: {unrelated}\n"));
-    }
-    let failed = failing(claim);
-    if !failed.is_empty() {
-        out.push_str("Quotes that did not check out (not counted):\n");
-        for mention in failed.iter().take(TEXT_LIST_MAX) {
-            render_mention_text(out, report, mention, true);
-            for problem in mention_problems(report, mention) {
-                out.push_str(&format!("    - {problem}\n"));
+    for group in quote_groups(claim) {
+        match group.kind {
+            GroupKind::Unrelated => {
+                out.push_str(&format!("{}: {}\n", group.title, group.mentions.len()));
             }
-        }
-        let omitted = failed.len().saturating_sub(TEXT_LIST_MAX);
-        if omitted > 0 {
-            out.push_str(&format!("  … and {omitted} more ({})\n", options.see_all()));
+            GroupKind::Failed => {
+                out.push_str(&format!("{}:\n", group.title));
+                for mention in group.mentions.iter().take(TEXT_LIST_MAX) {
+                    render_mention_text(out, report, mention, true);
+                    for problem in mention_problems(report, mention) {
+                        out.push_str(&format!("    - {problem}\n"));
+                    }
+                }
+                let omitted = group.mentions.len().saturating_sub(TEXT_LIST_MAX);
+                if omitted > 0 {
+                    out.push_str(&format!("  … and {omitted} more ({})\n", options.see_all()));
+                }
+            }
+            _ => {
+                out.push_str(&format!("{}:\n", group.title));
+                render_mentions_text(out, report, &group.mentions, group.show_stance, options);
+            }
         }
     }
 
-    if matches!(
-        claim.verdict,
-        AbsenceVerdict::ProvenAbsent | AbsenceVerdict::Contested
-    ) {
-        out.push_str(STANCE_CAVEAT);
+    if let Some(caveat) = caveat_for(claim) {
+        out.push_str(caveat);
         out.push('\n');
     }
     out.push('\n');
@@ -369,9 +361,9 @@ fn render_mention_text(
         mention.mention.line_start,
         mention.mention.line_end,
     ));
-    if !mention.mention.note.is_empty() {
+    if let Some(note) = note_text(mention) {
         head.push_str("  ");
-        head.push_str(&clean(&mention.mention.note, NOTE_MAX_CHARS));
+        head.push_str(&note);
     }
     out.push_str(&head);
     out.push('\n');
@@ -477,85 +469,50 @@ fn render_claim_markdown(
         .collect();
     out.push_str(&format!("**Terms:** {}\n\n", terms.join(", ")));
 
-    let asserting = passing(claim, Stance::Asserts);
-    if !asserting.is_empty() {
-        out.push_str("### Asserting quotes\n\n");
-        render_mentions_markdown(out, report, &asserting, false, options);
-    }
-    let denying = passing(claim, Stance::Denies);
-    if !denying.is_empty() {
-        out.push_str("### Denying quotes\n\n");
-        render_mentions_markdown(out, report, &denying, false, options);
-    }
-    let beyond: Vec<&CheckedAbsenceMention> = claim
-        .mentions
-        .iter()
-        .filter(|mention| mention.passes() && mention.beyond_terms)
-        .collect();
-    if !beyond.is_empty() {
-        out.push_str("### Found beyond the terms\n\n");
-        render_mentions_markdown(out, report, &beyond, true, options);
-    }
-    let unrelated = passing(claim, Stance::Unrelated);
-    if !unrelated.is_empty() {
-        out.push_str("### Unrelated mentions\n\n");
-        render_mentions_markdown(out, report, &unrelated, false, options);
-    }
-    let failed = failing(claim);
-    if !failed.is_empty() {
-        out.push_str("### Quotes that did not check out (not counted)\n\n");
-        for mention in failed.iter().take(MARKDOWN_LIST_MAX) {
-            render_mention_markdown(out, report, mention, true);
-            for problem in mention_problems(report, mention) {
-                out.push_str(&format!("- {}\n", md_escape(&problem)));
+    for group in quote_groups(claim) {
+        out.push_str(&format!("### {}\n\n", group.title));
+        if group.kind == GroupKind::Failed {
+            for mention in group.mentions.iter().take(MARKDOWN_LIST_MAX) {
+                render_mention_markdown(out, report, mention, true);
+                for problem in mention_problems(report, mention) {
+                    out.push_str(&format!("- {}\n", md_escape(&problem)));
+                }
+                out.push('\n');
             }
-            out.push('\n');
-        }
-        let omitted = failed.len().saturating_sub(MARKDOWN_LIST_MAX);
-        if omitted > 0 {
-            out.push_str(&format!(
-                "- … and {omitted} more ({})\n\n",
-                md(&options.see_all(), 300)
-            ));
+            let omitted = group.mentions.len().saturating_sub(MARKDOWN_LIST_MAX);
+            if omitted > 0 {
+                out.push_str(&format!(
+                    "- … and {omitted} more ({})\n\n",
+                    md(&options.see_all(), 300)
+                ));
+            }
+        } else {
+            render_mentions_markdown(out, report, &group.mentions, group.show_stance, options);
         }
     }
 
     if !claim.searched_for.is_empty() {
         out.push_str(&format!(
-            "**Also searched for:** {}\n\n",
+            "**{SAVANT_ALSO_SEARCHED}** {}\n\n",
             md(&claim.searched_for, QUOTE_MAX_CHARS)
         ));
     }
     if !claim.explanation.is_empty() {
         out.push_str(&format!(
-            "**Explanation:** {}\n\n",
+            "**{SAVANT_EXPLANATION}** {}\n\n",
             md(&claim.explanation, QUOTE_MAX_CHARS)
         ));
     }
     if !claim.history.is_empty() {
         out.push_str("**History:**\n\n");
-        for entry in &claim.history {
-            out.push_str(&format!(
-                "- Round {}: {}",
-                entry.round,
-                md(&entry.verdict.to_string(), 40)
-            ));
-            if !entry.reasons.is_empty() {
-                out.push_str(&format!(
-                    ": {}",
-                    md(&entry.reasons.join("; "), QUOTE_MAX_CHARS)
-                ));
-            }
-            out.push('\n');
+        for line in history_lines(claim) {
+            out.push_str(&format!("- {}\n", md_escape(&line)));
         }
         out.push('\n');
     }
 
-    if matches!(
-        claim.verdict,
-        AbsenceVerdict::ProvenAbsent | AbsenceVerdict::Contested
-    ) {
-        out.push_str(&format!("> {STANCE_CAVEAT}\n\n"));
+    if let Some(caveat) = caveat_for(claim) {
+        out.push_str(&format!("> {caveat}\n\n"));
     }
 }
 
@@ -595,11 +552,8 @@ fn render_mention_markdown(
     } else {
         out.push_str(&format!("{place}\n\n"));
     }
-    if !mention.mention.note.is_empty() {
-        out.push_str(&format!(
-            "Note: {}\n\n",
-            md(&mention.mention.note, NOTE_MAX_CHARS)
-        ));
+    if let Some(note) = note_text(mention) {
+        out.push_str(&format!("{}\n\n", md_escape(&note)));
     }
     if !mention.mention.quote.is_empty() {
         render_quote_markdown(out, &mention.mention.quote);
@@ -755,12 +709,15 @@ fn occurrence_places(
     limit: usize,
 ) -> (String, usize) {
     let shown = items.len().min(limit);
-    let labels: Vec<String> = items
-        .iter()
-        .take(shown)
-        .map(|item| place(report, &item.file, item.line))
-        .collect();
+    let labels = occurrence_labels(report, items.get(..shown).unwrap_or(items));
     (labels.join(", "), items.len().saturating_sub(shown))
+}
+
+fn occurrence_labels(report: &AbsenceReport, items: &[OccurrenceRef]) -> Vec<String> {
+    items
+        .iter()
+        .map(|item| place(report, &item.file, item.line))
+        .collect()
 }
 
 /// `docs/x.md:12 (F3)`, sanitized.
@@ -788,6 +745,358 @@ fn location(report: &AbsenceReport, file: &str, start: usize, end: usize) -> Str
         None => format!(
             "{}:{lines}",
             clean(if file.is_empty() { "?" } else { file }, 80)
+        ),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pieces shared by text, Markdown and the view. Every string they return is
+// already sanitized (single line) and path-mapped.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GroupKind {
+    Asserting,
+    Denying,
+    Beyond,
+    Unrelated,
+    Failed,
+}
+
+impl GroupKind {
+    fn key(self) -> &'static str {
+        match self {
+            GroupKind::Asserting => "asserting",
+            GroupKind::Denying => "denying",
+            GroupKind::Beyond => "beyond_terms",
+            GroupKind::Unrelated => "unrelated",
+            GroupKind::Failed => "did_not_check_out",
+        }
+    }
+}
+
+struct QuoteGroup<'a> {
+    kind: GroupKind,
+    title: &'static str,
+    mentions: Vec<&'a CheckedAbsenceMention>,
+    show_stance: bool,
+}
+
+/// The quote groups of one claim, in report order; empty groups are left out.
+fn quote_groups(claim: &AbsenceClaimResult) -> Vec<QuoteGroup<'_>> {
+    let beyond: Vec<&CheckedAbsenceMention> = claim
+        .mentions
+        .iter()
+        .filter(|mention| mention.passes() && mention.beyond_terms)
+        .collect();
+    [
+        QuoteGroup {
+            kind: GroupKind::Asserting,
+            title: "Asserting quotes",
+            mentions: passing(claim, Stance::Asserts),
+            show_stance: false,
+        },
+        QuoteGroup {
+            kind: GroupKind::Denying,
+            title: "Denying quotes",
+            mentions: passing(claim, Stance::Denies),
+            show_stance: false,
+        },
+        QuoteGroup {
+            kind: GroupKind::Beyond,
+            title: "Found beyond the terms",
+            mentions: beyond,
+            show_stance: true,
+        },
+        QuoteGroup {
+            kind: GroupKind::Unrelated,
+            title: "Unrelated mentions",
+            mentions: passing(claim, Stance::Unrelated),
+            show_stance: false,
+        },
+        QuoteGroup {
+            kind: GroupKind::Failed,
+            title: "Quotes that did not check out (not counted)",
+            mentions: failing(claim),
+            show_stance: true,
+        },
+    ]
+    .into_iter()
+    .filter(|group| !group.mentions.is_empty())
+    .collect()
+}
+
+fn incomplete_lines(report: &AbsenceReport) -> Vec<String> {
+    report
+        .incomplete_reasons
+        .iter()
+        .map(|reason| clean(reason, REASON_MAX_CHARS))
+        .collect()
+}
+
+fn run_note_lines(report: &AbsenceReport) -> Vec<String> {
+    report
+        .run_notes
+        .iter()
+        .map(|note| clean(note, QUOTE_MAX_CHARS))
+        .collect()
+}
+
+fn coverage_notes_text(report: &AbsenceReport) -> Option<String> {
+    report
+        .coverage_notes
+        .as_ref()
+        .filter(|notes| !notes.is_empty())
+        .map(|notes| clean(notes, QUOTE_MAX_CHARS))
+}
+
+fn coverage_notes_line(report: &AbsenceReport) -> Option<String> {
+    coverage_notes_text(report).map(|notes| format!("{SAVANT_COVERAGE_NOTES} {notes}"))
+}
+
+fn note_text(mention: &CheckedAbsenceMention) -> Option<String> {
+    if mention.mention.note.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "{SAVANT_NOTE} {}",
+            clean(&mention.mention.note, NOTE_MAX_CHARS)
+        ))
+    }
+}
+
+fn history_lines(claim: &AbsenceClaimResult) -> Vec<String> {
+    claim
+        .history
+        .iter()
+        .map(|entry| {
+            let mut line = format!("Round {}: {}", entry.round, entry.verdict);
+            if !entry.reasons.is_empty() {
+                line.push_str(": ");
+                line.push_str(&clean(&entry.reasons.join("; "), QUOTE_MAX_CHARS));
+            }
+            line
+        })
+        .collect()
+}
+
+fn caveat_for(claim: &AbsenceClaimResult) -> Option<&'static str> {
+    matches!(
+        claim.verdict,
+        AbsenceVerdict::ProvenAbsent | AbsenceVerdict::Contested
+    )
+    .then_some(STANCE_CAVEAT)
+}
+
+// ---------------------------------------------------------------------------
+// The view model for the browser
+
+/// Every human-facing string of an absence report, sanitized and with places
+/// shown as `path:line (F3)`. The browser renders only this, so it can never
+/// disagree with the text or Markdown report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AbsenceView {
+    /// `Absence: 1 found · 1 contested · 1 not run · 1 proven absent (...)`.
+    pub summary: String,
+    /// `COMPLETE` or `INCOMPLETE`.
+    pub status: String,
+    pub complete: bool,
+    pub incomplete_reasons: Vec<String>,
+    /// `Out of scope by your flags: 63 by --ext, 13 by --exclude.`
+    pub scope: Option<String>,
+    /// Every skipped path: `path (reason, not read)` or `(…, out of scope)`.
+    pub skipped: Vec<String>,
+    /// How many mentions Savant found beyond the terms, as a sentence.
+    pub beyond_terms: Option<String>,
+    pub claims: Vec<AbsenceClaimView>,
+    /// `Coverage notes from Savant: …`
+    pub coverage_notes: Option<String>,
+    pub run_notes: Vec<String>,
+    /// `Second pass: re-asked Savant about 2 claims; 1 answer changed.`
+    pub passes: Vec<String>,
+    /// What a capped list says about the rest.
+    pub see_all: String,
+    pub what_this_proves: String,
+}
+
+/// One claim in the view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AbsenceClaimView {
+    pub id: String,
+    /// Wire name: `PROVEN_ABSENT`, `FOUND`, `CONTESTED` or `NOT_RUN`.
+    pub verdict: String,
+    /// Label: `PROVEN ABSENT`, `FOUND`, `CONTESTED` or `NOT RUN`.
+    pub verdict_label: String,
+    pub statement: String,
+    /// The one-sentence reason under the heading.
+    pub headline: String,
+    /// Further reasons (NOT RUN), after the headline.
+    pub reasons: Vec<String>,
+    pub accounted: usize,
+    pub occurrences: usize,
+    /// `9 of 11 places read and explained`.
+    pub accounting: String,
+    pub terms: Vec<String>,
+    pub groups: Vec<AbsenceQuoteGroupView>,
+    /// Every unaccounted place, as `path:line (F3)`.
+    pub unaccounted: Vec<String>,
+    /// `Savant also searched for: …`
+    pub searched_for: Option<String>,
+    /// `Savant's explanation: …`
+    pub explanation: Option<String>,
+    pub history: Vec<String>,
+    pub caveat: Option<String>,
+    /// Set when the terms never appear and the headline does not already say so.
+    pub warning: Option<String>,
+}
+
+/// One group of quotes under a claim.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AbsenceQuoteGroupView {
+    /// `asserting`, `denying`, `beyond_terms`, `unrelated` or `did_not_check_out`.
+    pub key: String,
+    pub title: String,
+    pub items: Vec<AbsenceQuoteView>,
+}
+
+/// One quote in the view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AbsenceQuoteView {
+    /// `docs/x.md:12-14 (F3)`.
+    pub place: String,
+    pub stance: String,
+    /// `Savant's note: …`
+    pub note: Option<String>,
+    /// The quote, sanitized; line breaks kept.
+    pub quote: String,
+    /// Whether the quote checked out and counts.
+    pub counted: bool,
+    /// Why it was not counted, with the relocation hint as a path.
+    pub problems: Vec<String>,
+}
+
+/// Build the browser's view of a report from the same pieces as the text and
+/// Markdown renderers.
+pub fn absence_view(report: &AbsenceReport, opts: &AbsenceRenderOptions) -> AbsenceView {
+    let complete = report.status == crate::verify::RunStatus::Complete;
+    let beyond = report.totals.beyond_terms;
+    AbsenceView {
+        summary: summary_line(report),
+        status: if complete { "COMPLETE" } else { "INCOMPLETE" }.to_string(),
+        complete,
+        incomplete_reasons: incomplete_lines(report),
+        scope: scope_line(report),
+        skipped: report
+            .skipped
+            .iter()
+            .map(|skip| {
+                format!(
+                    "{} ({}, {})",
+                    clean(&skip.path, FIELD_MAX_CHARS),
+                    clean(&skip.reason, FIELD_MAX_CHARS),
+                    match skip.kind {
+                        SkipKind::Scope => "out of scope",
+                        SkipKind::Involuntary => "not read",
+                    }
+                )
+            })
+            .collect(),
+        beyond_terms: (beyond > 0).then(|| {
+            format!(
+                "Savant found {} beyond the search terms: a keyword search could not have found {}.",
+                count_of(beyond, "mention", "mentions"),
+                if beyond == 1 { "it" } else { "them" }
+            )
+        }),
+        claims: report
+            .claims
+            .iter()
+            .map(|claim| claim_view(report, claim, opts))
+            .collect(),
+        coverage_notes: coverage_notes_line(report),
+        run_notes: run_note_lines(report),
+        passes: report.rounds.iter().map(pass_line).collect(),
+        see_all: opts.see_all(),
+        what_this_proves: WHAT_THIS_PROVES_MD.replace('`', ""),
+    }
+}
+
+fn claim_view(
+    report: &AbsenceReport,
+    claim: &AbsenceClaimResult,
+    opts: &AbsenceRenderOptions,
+) -> AbsenceClaimView {
+    let mut lines = claim_reason_lines(report, claim, MARKDOWN_LIST_MAX, opts).into_iter();
+    let headline = lines.next().unwrap_or_default();
+    let total = claim.occurrences.len();
+    AbsenceClaimView {
+        id: clean(&claim.id, 80),
+        verdict: claim.verdict.as_str().to_string(),
+        verdict_label: claim.verdict.to_string(),
+        statement: clean(&claim.statement, 300),
+        headline,
+        reasons: lines.collect(),
+        accounted: claim.accounted,
+        occurrences: total,
+        accounting: format!(
+            "{} of {} read and explained",
+            claim.accounted,
+            count_of(total, "place", "places")
+        ),
+        terms: claim.terms.iter().map(|term| clean(term, 80)).collect(),
+        groups: quote_groups(claim)
+            .into_iter()
+            .map(|group| AbsenceQuoteGroupView {
+                key: group.kind.key().to_string(),
+                title: group.title.to_string(),
+                items: group
+                    .mentions
+                    .iter()
+                    .map(|mention| AbsenceQuoteView {
+                        place: location(
+                            report,
+                            &mention.mention.file,
+                            mention.mention.line_start,
+                            mention.mention.line_end,
+                        ),
+                        stance: clean(&mention.stance, 40),
+                        note: note_text(mention),
+                        quote: sanitize(
+                            &mention.mention.quote,
+                            SanitizeOpts {
+                                single_line: false,
+                                max_chars: QUOTE_MAX_CHARS,
+                            },
+                        ),
+                        counted: mention.passes(),
+                        problems: if mention.passes() {
+                            Vec::new()
+                        } else {
+                            mention_problems(report, mention)
+                        },
+                    })
+                    .collect(),
+            })
+            .collect(),
+        unaccounted: occurrence_labels(report, &claim.unaccounted_occurrences),
+        searched_for: (!claim.searched_for.is_empty()).then(|| {
+            format!(
+                "{SAVANT_ALSO_SEARCHED} {}",
+                clean(&claim.searched_for, QUOTE_MAX_CHARS)
+            )
+        }),
+        explanation: (!claim.explanation.is_empty()).then(|| {
+            format!(
+                "{SAVANT_EXPLANATION} {}",
+                clean(&claim.explanation, QUOTE_MAX_CHARS)
+            )
+        }),
+        history: history_lines(claim),
+        caveat: caveat_for(claim).map(str::to_string),
+        warning: (claim.terms_never_appear && claim.verdict != AbsenceVerdict::ProvenAbsent).then(
+            || {
+                "Its terms never appear in the evidence, so only Savant's reading found anything to check. Consider adding terms."
+                    .to_string()
+            },
         ),
     }
 }
@@ -1077,7 +1386,8 @@ mod tests {
         assert!(block("A4").trim_end().ends_with(STANCE_CAVEAT), "{text}");
         // Headings carry the stance; quotes under them do not repeat it.
         assert!(
-            block("A1").contains("Asserting quotes:\n  docs/ops.md:1 (F2)  binds all\n"),
+            block("A1")
+                .contains("Asserting quotes:\n  docs/ops.md:1 (F2)  Savant's note: binds all\n"),
             "{text}"
         );
     }
@@ -1186,5 +1496,141 @@ mod tests {
             text.lines().nth(1),
             Some("Out of scope by your flags: 2 by --ext.")
         );
+    }
+
+    #[test]
+    fn savant_prose_is_labelled_and_code_facts_are_not() {
+        // Review fix R37: Savant's own words never read as a code fact.
+        let mut report = four_verdicts();
+        report.claims[3].explanation = "Every occurrence is accounted for".to_string();
+        report.claims[3].searched_for = "bind all, wildcard".to_string();
+        let text = render_absence_text(&report);
+        let markdown = render_absence_markdown(&report);
+        let view = absence_view(&report, &AbsenceRenderOptions::default());
+
+        assert!(
+            text.contains("docs/ops.md:1 (F2)  Savant's note: binds all"),
+            "{text}"
+        );
+        assert!(markdown.contains("Savant's note: binds all"), "{markdown}");
+        assert!(
+            markdown.contains("**Savant's explanation:** Every occurrence is accounted for"),
+            "{markdown}"
+        );
+        assert!(
+            markdown.contains("**Savant also searched for:** bind all, wildcard"),
+            "{markdown}"
+        );
+        assert!(!markdown.contains("**Explanation:**"), "{markdown}");
+        assert!(!markdown.contains("\nNote: "), "{markdown}");
+
+        let a4 = &view.claims[3];
+        assert_eq!(
+            a4.explanation.as_deref(),
+            Some("Savant's explanation: Every occurrence is accounted for")
+        );
+        assert_eq!(
+            a4.searched_for.as_deref(),
+            Some("Savant also searched for: bind all, wildcard")
+        );
+        let note = view.claims[0].groups[0].items[0].note.as_deref();
+        assert_eq!(note, Some("Savant's note: binds all"));
+        // Code facts carry no Savant label.
+        for line in [
+            &view.summary,
+            &view.claims[0].headline,
+            &view.claims[0].accounting,
+        ] {
+            assert!(!line.contains("Savant's"), "{line}");
+        }
+    }
+
+    #[test]
+    fn view_carries_the_same_sentences_as_the_text_report() {
+        let report = four_verdicts();
+        let text = render_absence_text(&report);
+        let view = absence_view(&report, &AbsenceRenderOptions::default());
+
+        assert_eq!(view.summary, summary_line(&report));
+        assert!(text.starts_with(&view.summary), "{text}");
+        assert_eq!(view.status, "COMPLETE");
+        assert!(view.complete);
+        assert_eq!(view.claims.len(), 4);
+        for claim in &view.claims {
+            assert!(text.contains(&claim.headline), "{}\n{text}", claim.headline);
+            for reason in &claim.reasons {
+                assert!(text.contains(reason), "{reason}\n{text}");
+            }
+        }
+
+        let found = &view.claims[0];
+        assert_eq!(found.verdict, "FOUND");
+        assert_eq!(found.verdict_label, "FOUND");
+        assert_eq!(
+            found.headline,
+            "The claim is false: 1 place asserts it (docs/ops.md:1 (F2))."
+        );
+        assert_eq!(found.groups[0].key, "asserting");
+        assert_eq!(found.groups[0].items[0].place, "docs/ops.md:1 (F2)");
+        assert_eq!(found.groups[0].items[0].quote, "the daemon binds 0.0.0.0");
+        assert!(found.groups[0].items[0].counted);
+        assert_eq!(found.terms, vec!["daemon".to_string()]);
+        assert_eq!(found.accounting, "1 of 1 place read and explained");
+
+        let proven = &view.claims[3];
+        assert_eq!(proven.verdict, "PROVEN_ABSENT");
+        assert_eq!(proven.verdict_label, "PROVEN ABSENT");
+        assert_eq!(proven.caveat.as_deref(), Some(STANCE_CAVEAT));
+        assert!(found.caveat.is_none());
+        assert!(view
+            .what_this_proves
+            .starts_with("Code checked every quote"));
+        assert!(!view.what_this_proves.contains('`'));
+        assert_eq!(view.see_all, "rerun with --json FILE to see all");
+    }
+
+    #[test]
+    fn view_lists_every_unaccounted_place_and_failed_quote_reasons() {
+        let mut lines = String::new();
+        for _ in 0..150 {
+            lines.push_str("the daemon runs here\n");
+        }
+        let report = report(
+            "## A1 No daemon\nterms: daemon\n",
+            &[("docs/many.md", &lines)],
+            r#"{"claims":[{"id":"A1","mentions":[{"file":"F2","line_start":3,"line_end":3,"quote":"the daemon runs nowhere","stance":"unrelated"}]}]}"#,
+        );
+        let view = absence_view(
+            &report,
+            &AbsenceRenderOptions {
+                json_path: Some("out.json".to_string()),
+            },
+        );
+        let claim = &view.claims[0];
+        assert_eq!(claim.verdict, "NOT_RUN");
+        assert_eq!(claim.unaccounted.len(), 150);
+        assert_eq!(claim.unaccounted[0], "docs/many.md:1 (F2)");
+        assert_eq!(view.see_all, "see out.json for all");
+        let failed = claim
+            .groups
+            .iter()
+            .find(|group| group.key == "did_not_check_out")
+            .expect("failed group");
+        assert!(!failed.items[0].counted);
+        assert!(!failed.items[0].problems.is_empty());
+        assert!(
+            failed.items[0].problems[0].contains("docs/many.md (F2)"),
+            "{:?}",
+            failed.items[0].problems
+        );
+    }
+
+    #[test]
+    fn view_strings_are_sanitized() {
+        let view = absence_view(&hostile_report(), &AbsenceRenderOptions::default());
+        let json = serde_json::to_string(&view).expect("view json");
+        for raw in ['\u{1b}', '\u{202e}', '\u{200b}'] {
+            assert!(!json.contains(raw), "raw {raw:?} in {json}");
+        }
     }
 }

@@ -33,6 +33,7 @@
             <option value="transcript">transcript</option>
             <option value="drift">drift</option>
             <option value="story">story</option>
+            <option value="absence">absence</option>
           </select>
         </div>
         <p id="mode-help" class="help" aria-live="polite"></p>
@@ -43,7 +44,7 @@
 
         <fieldset class="file-group">
           <legend>Claims files</legend>
-          <p class="help">
+          <p id="claims-help" class="help">
             The things to audit: the agent transcript, design docs and ADRs, or the Definition
             of Done and agents' status notes.
           </p>
@@ -57,6 +58,26 @@
           </div>
           <p class="file-count" id="claims-count">No claims files loaded.</p>
           <ul id="claims-skipped" class="skip-list" aria-live="polite"></ul>
+
+          <div id="absence-claims-panel" class="absence-claims" hidden>
+            <p class="help">
+              Absence claims are Markdown: a heading per claim, then a <code>terms:</code> line.
+              Terms are literal text, separated by <code>|</code>.
+            </p>
+            <pre class="example">## A1 No document still calls ADR-0022 proposed
+terms: ADR-0022 | Neo4j pivot
+
+## A2 Nothing binds the daemon to 0.0.0.0 in production
+terms: 0.0.0.0 | bind address | listen address</pre>
+            <div class="field">
+              <label for="claims-text">…or paste claims text (used as <code>claims.md</code>)</label>
+              <textarea id="claims-text" rows="6" spellcheck="false"></textarea>
+            </div>
+            <p class="help">
+              Absence mode accepts exactly one claims file. If you paste text and also load a
+              claims file, remove one.
+            </p>
+          </div>
         </fieldset>
 
         <fieldset class="file-group">
@@ -115,10 +136,19 @@
             recorded in the report)
           </label>
         </div>
+        <div id="absence-preview" class="absence-preview" aria-live="polite" hidden></div>
       </section>
 
       <section class="panel" aria-labelledby="run-heading">
         <h2 id="run-heading">5. Run</h2>
+        <div id="absence-run-options" class="field" hidden>
+          <label for="max-occurrences">Max occurrences per claim</label>
+          <input id="max-occurrences" type="number" min="1" step="1" value="300" />
+          <p class="help">
+            A claim whose terms occur on more lines than this is NOT RUN. Use narrower terms,
+            or raise this cap.
+          </p>
+        </div>
         <div class="field">
           <label for="repair-rounds">Repair rounds</label>
           <input id="repair-rounds" type="number" min="0" max="3" step="1" value="1" />
@@ -131,6 +161,7 @@
           <button id="run" type="button">Audit with Savant</button>
           <button id="cancel" type="button" disabled>Cancel</button>
         </div>
+        <p id="run-reason" class="run-reason" role="status"></p>
         <p id="progress" class="progress" aria-live="polite" role="status"></p>
       </section>
 
@@ -159,6 +190,7 @@
             <option value="story">story: Definition of Done vs PR, review, CI and bench records</option>
             <option value="drift">drift: ripgrep docs vs ripgrep code (510k tokens)</option>
             <option value="drift-max">drift-max: ripgrep docs vs ripgrep + its regex engine (2.2M tokens)</option>
+            <option value="absence">absence: ripgrep 14.1.1, negative claims over the whole record</option>
           </select>
         </div>
         <p class="help">

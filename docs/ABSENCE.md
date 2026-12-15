@@ -265,6 +265,18 @@ capped in text or Markdown; a cap always says how many were left out and points
 at the `--json` file, or says "rerun with --json FILE to see all". The JSON
 report is never capped: it is the complete record.
 
+Prose Savant wrote is always labelled as Savant's: "Savant's note:",
+"Savant's explanation:", "Savant also searched for:" and "Coverage notes from
+Savant:". Everything else is a code fact.
+
+The browser page renders `absence_view`, a view model the core builds from the
+same pieces as the text and Markdown reports (summary, headline and reasons,
+quote groups, every unaccounted place, notes, passes, skipped paths, "What
+this proves"), already sanitized and with places as `path:line (F3)`. The page
+writes no sentence of its own about a verdict. Files the page cannot read go
+into the bundle as involuntary skips, exactly as in the CLI, and its live
+preview shows them and the near-misses.
+
 ## Dry run
 
 `--dry-run` needs no API key. It prints, per claim, the statement, terms,
