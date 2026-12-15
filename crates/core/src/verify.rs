@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -6,6 +6,20 @@ use serde::{Deserialize, Serialize};
 use crate::bundle::{Bundle, Currency, Role, Truncation};
 use crate::mode::Mode;
 use crate::response::{RawCitation, RawReply};
+
+/// A cited range may cover at most this many lines past its first (41 lines in
+/// all). A wider range is reported and not searched.
+pub const MAX_CITATION_SPAN: usize = 40;
+/// A quote longer than this is reported and not searched (review fix R42).
+pub const MAX_CITATION_QUOTE_CHARS: usize = 4_000;
+/// A quote with more lines than this is reported and not searched (R42).
+pub const MAX_CITATION_QUOTE_LINES: usize = 41;
+/// Relocation hints are help, not proof: one report computes at most this
+/// many (R42). Later failed citations still fail, just without a hint.
+pub const MAX_RELOCATION_HINTS: usize = 200;
+/// A hint stops looking after this many raw occurrences of the quote in one
+/// file and then gives no hint rather than a wrong one (R42).
+const MAX_HINT_OCCURRENCES: usize = 1_000;
 
 /// The final verdict for an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -240,125 +254,286 @@ pub fn check_citation(
     citation: &RawCitation,
     expected_role: Role,
 ) -> CitationCheck {
-    let mut reasons = Vec::new();
+    CitationChecker::new(bundle).check(citation, expected_role)
+}
 
-    let file = if citation.file.is_empty() {
-        None
-    } else {
-        bundle.files.iter().find(|file| file.id == citation.file)
-    };
+/// Checks many citations against one bundle. Review fix R42: each file is
+/// split into lines and normalized once per report rather than once per
+/// citation, oversized quotes and ranges are refused before any search, and
+/// relocation hints are bounded, so a hostile or runaway reply (or a saved run
+/// someone hands you) cannot buy unbounded CPU or memory.
+pub(crate) struct CitationChecker<'a> {
+    bundle: &'a Bundle,
+    files: HashMap<&'a str, FileIndex<'a>>,
+    hints_left: usize,
+}
 
-    if citation.file.is_empty() {
-        reasons.push("citation is missing file id".to_string());
-    } else if file.is_none() {
-        reasons.push(format!("unknown file id '{}'", citation.file));
+/// One file's lines, and its whole text normalized with each line's place in
+/// it, built on first use.
+struct FileIndex<'a> {
+    lines: Vec<&'a str>,
+    normalized: Option<NormalizedFile>,
+}
+
+struct NormalizedFile {
+    text: String,
+    /// Start offset in `text` of each line that has non-space content, with
+    /// its 0-based line index, in order.
+    line_starts: Vec<(usize, usize)>,
+}
+
+impl<'a> CitationChecker<'a> {
+    pub(crate) fn new(bundle: &'a Bundle) -> Self {
+        CitationChecker {
+            bundle,
+            files: HashMap::new(),
+            hints_left: MAX_RELOCATION_HINTS,
+        }
     }
 
-    if let Some(file) = file {
-        if file.role != expected_role {
+    fn index(&mut self, file: &'a crate::bundle::SourceFile) -> &mut FileIndex<'a> {
+        self.files
+            .entry(file.id.as_str())
+            .or_insert_with(|| FileIndex {
+                lines: file.lines(),
+                normalized: None,
+            })
+    }
+
+    pub(crate) fn check(&mut self, citation: &RawCitation, expected_role: Role) -> CitationCheck {
+        let bundle = self.bundle;
+        let mut reasons = Vec::new();
+
+        let file = if citation.file.is_empty() {
+            None
+        } else {
+            bundle.files.iter().find(|file| file.id == citation.file)
+        };
+
+        if citation.file.is_empty() {
+            reasons.push("citation is missing file id".to_string());
+        } else if file.is_none() {
+            reasons.push(format!("unknown file id '{}'", citation.file));
+        }
+
+        if let Some(file) = file {
+            if file.role != expected_role {
+                reasons.push(format!(
+                    "file {} has role {}, expected {}",
+                    file.id,
+                    file.role.as_str(),
+                    expected_role.as_str()
+                ));
+            }
+        }
+
+        let start = citation.line_start;
+        let end = citation.line_end;
+        let mut range_valid = false;
+        let mut searchable = true;
+
+        if start == 0 || start > end {
+            reasons.push(format!("invalid line range {start}..{end}"));
+        } else {
+            if end.saturating_sub(start) > MAX_CITATION_SPAN {
+                reasons.push(format!(
+                    "line span {start}..{end} covers {} lines, more than {MAX_CITATION_SPAN}",
+                    end.saturating_sub(start)
+                ));
+                // R42: a wider range is not joined or searched.
+                searchable = false;
+            }
+            if let Some(file) = file {
+                let count = self.index(file).lines.len();
+                if end <= count {
+                    range_valid = true;
+                } else {
+                    reasons.push(format!(
+                        "line range {start}..{end} is outside {} ({count} lines)",
+                        file.id
+                    ));
+                }
+            }
+        }
+
+        // R42: refuse an oversized quote before stripping, normalizing or
+        // searching it. Counting stops one past each cap.
+        let quote_chars = citation
+            .quote
+            .chars()
+            .take(MAX_CITATION_QUOTE_CHARS.saturating_add(1))
+            .count();
+        let quote_lines = citation
+            .quote
+            .split('\n')
+            .take(MAX_CITATION_QUOTE_LINES.saturating_add(1))
+            .count();
+        if quote_chars > MAX_CITATION_QUOTE_CHARS {
             reasons.push(format!(
-                "file {} has role {}, expected {}",
+                "quote is longer than {MAX_CITATION_QUOTE_CHARS} characters; not searched"
+            ));
+            return CitationCheck {
+                ok: false,
+                reasons,
+                stripped_line_numbers: false,
+            };
+        }
+        if quote_lines > MAX_CITATION_QUOTE_LINES {
+            reasons.push(format!(
+                "quote has more than {MAX_CITATION_QUOTE_LINES} lines; not searched"
+            ));
+            return CitationCheck {
+                ok: false,
+                reasons,
+                stripped_line_numbers: false,
+            };
+        }
+
+        let (stripped_quote, stripped) = strip_line_number_prefixes(&citation.quote);
+        let trimmed = stripped_quote.trim();
+        if trimmed.chars().count() < 8 {
+            reasons.push("quote is shorter than 8 characters after trimming".to_string());
+        } else if range_valid && searchable {
+            if let Some(file) = file {
+                let lines = &self.index(file).lines;
+                let cited = lines[start.saturating_sub(1)..end].join("\n");
+                let wanted = normalize_whitespace(trimmed);
+                let available = normalize_whitespace(&cited);
+                if !contains_on_token_boundary(&available, &wanted) {
+                    reasons.push(format!(
+                        "quote not found in {} lines {start}..{end}",
+                        file.id
+                    ));
+                }
+            }
+        }
+
+        // Added in review (docs/REVIEW-LOG.md, R3): if the quote is not at the
+        // cited place, say where in the same file it really is. This is only a
+        // hint for the reader; the citation still fails.
+        if !reasons.is_empty() && trimmed.chars().count() >= 8 && self.hints_left > 0 {
+            if let Some(file) = file {
+                self.hints_left = self.hints_left.saturating_sub(1);
+                if let Some(hint) = self.relocation_hint(file, trimmed) {
+                    reasons.push(hint);
+                }
+            }
+        }
+
+        CitationCheck {
+            ok: reasons.is_empty(),
+            reasons,
+            stripped_line_numbers: stripped,
+        }
+    }
+
+    /// Find where an exact quote really occurs in a file, for a downgrade hint.
+    ///
+    /// The answer is the same as sliding a window as tall as the quote down
+    /// every line (the R3 rule), but only windows around a place where the
+    /// normalized file contains the quote are tried (R42). A window can only
+    /// match there, and each tried window is checked by the R3 rule itself.
+    fn relocation_hint(
+        &mut self,
+        file: &'a crate::bundle::SourceFile,
+        quote: &str,
+    ) -> Option<String> {
+        let span = quote.lines().count().max(1);
+        let wanted = normalize_whitespace(quote);
+        if wanted.is_empty() {
+            return None;
+        }
+        let index = self.index(file);
+        if index.normalized.is_none() {
+            index.normalized = Some(normalize_file(&index.lines));
+        }
+        let lines = &index.lines;
+        let normalized = index.normalized.as_ref()?;
+
+        let window_matches = |start: usize| {
+            let end = (start + span).min(lines.len());
+            let window = normalize_whitespace(&lines[start..end].join("\n"));
+            contains_on_token_boundary(&window, &wanted)
+        };
+
+        let mut starts: Vec<usize> = Vec::new();
+        let mut next_unchecked = 0usize;
+        let mut seen = 0usize;
+        let mut from = 0usize;
+        'occurrences: while let Some(found) = normalized.text[from..].find(&wanted) {
+            let at = from + found;
+            seen = seen.saturating_add(1);
+            if seen > MAX_HINT_OCCURRENCES {
+                return None;
+            }
+            let first_line = normalized.line_of(at);
+            let last_line = normalized.line_of(at + wanted.len() - 1);
+            if last_line.saturating_sub(first_line) < span {
+                let lowest = (last_line + 1).saturating_sub(span).max(next_unchecked);
+                for start in lowest..=first_line {
+                    if window_matches(start) {
+                        starts.push(start + 1);
+                        if starts.len() > 3 {
+                            break 'occurrences;
+                        }
+                    }
+                }
+                next_unchecked = next_unchecked.max(first_line + 1);
+            }
+            let step = normalized.text[at..]
+                .chars()
+                .next()
+                .map_or(1, char::len_utf8);
+            from = at + step;
+        }
+
+        match starts.as_slice() {
+            [] => Some(format!(
+                "hint: this quote does not appear anywhere in {}",
+                file.id
+            )),
+            [one] => Some(format!(
+                "hint: the exact quote does appear in {} at line {one} (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN",
+                file.id
+            )),
+            many => Some(format!(
+                "hint: the exact quote appears in {} at {} places (first at line {}); the verdict still stands as NOT RUN",
                 file.id,
-                file.role.as_str(),
-                expected_role.as_str()
-            ));
+                if many.len() > 3 { "more than 3".to_string() } else { many.len().to_string() },
+                many[0]
+            )),
         }
-    }
-
-    let start = citation.line_start;
-    let end = citation.line_end;
-    let mut range_valid = false;
-
-    if start == 0 || start > end {
-        reasons.push(format!("invalid line range {start}..{end}"));
-    } else {
-        if end.saturating_sub(start) > 40 {
-            reasons.push(format!(
-                "line span {start}..{end} covers {} lines, more than 40",
-                end.saturating_sub(start)
-            ));
-        }
-        if let Some(file) = file {
-            let count = file.line_count();
-            if end <= count {
-                range_valid = true;
-            } else {
-                reasons.push(format!(
-                    "line range {start}..{end} is outside {} ({count} lines)",
-                    file.id
-                ));
-            }
-        }
-    }
-
-    let (stripped_quote, stripped) = strip_line_number_prefixes(&citation.quote);
-    let trimmed = stripped_quote.trim();
-    if trimmed.chars().count() < 8 {
-        reasons.push("quote is shorter than 8 characters after trimming".to_string());
-    } else if range_valid {
-        if let Some(file) = file {
-            let lines = file.lines();
-            let cited = lines[start.saturating_sub(1)..end].join("\n");
-            let wanted = normalize_whitespace(trimmed);
-            let available = normalize_whitespace(&cited);
-            if !contains_on_token_boundary(&available, &wanted) {
-                reasons.push(format!(
-                    "quote not found in {} lines {start}..{end}",
-                    file.id
-                ));
-            }
-        }
-    }
-
-    // Added in review (docs/REVIEW-LOG.md, R3): if the quote is not at the
-    // cited place, say where in the same file it really is. This is only a
-    // hint for the reader; the citation still fails.
-    if !reasons.is_empty() && trimmed.chars().count() >= 8 {
-        if let Some(file) = file {
-            if let Some(hint) = relocation_hint(file, trimmed) {
-                reasons.push(hint);
-            }
-        }
-    }
-
-    CitationCheck {
-        ok: reasons.is_empty(),
-        reasons,
-        stripped_line_numbers: stripped,
     }
 }
 
-/// Find where an exact quote really occurs in a file, for a downgrade hint.
-fn relocation_hint(file: &crate::bundle::SourceFile, quote: &str) -> Option<String> {
-    let lines = file.lines();
-    let span = quote.lines().count().max(1);
-    let wanted = normalize_whitespace(quote);
-    let mut starts = Vec::new();
-    for start in 0..lines.len() {
-        let end = (start + span).min(lines.len());
-        let window = normalize_whitespace(&lines[start..end].join("\n"));
-        if contains_on_token_boundary(&window, &wanted) {
-            starts.push(start + 1);
-            if starts.len() > 3 {
-                break;
-            }
+/// Normalize a whole file the way [`normalize_whitespace`] would normalize its
+/// lines joined by newlines, and remember where each line starts.
+fn normalize_file(lines: &[&str]) -> NormalizedFile {
+    let mut text = String::new();
+    let mut line_starts = Vec::new();
+    for (line_index, line) in lines.iter().enumerate() {
+        let part = normalize_whitespace(line);
+        if part.is_empty() {
+            continue;
         }
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        line_starts.push((text.len(), line_index));
+        text.push_str(&part);
     }
-    match starts.as_slice() {
-        [] => Some(format!(
-            "hint: this quote does not appear anywhere in {}",
-            file.id
-        )),
-        [one] => Some(format!(
-            "hint: the exact quote does appear in {} at line {one} (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN",
-            file.id
-        )),
-        many => Some(format!(
-            "hint: the exact quote appears in {} at {} places (first at line {}); the verdict still stands as NOT RUN",
-            file.id,
-            if many.len() > 3 { "more than 3".to_string() } else { many.len().to_string() },
-            many[0]
-        )),
+    NormalizedFile { text, line_starts }
+}
+
+impl NormalizedFile {
+    /// The 0-based line holding byte `offset` of the normalized text.
+    fn line_of(&self, offset: usize) -> usize {
+        let position = self
+            .line_starts
+            .partition_point(|(start, _)| *start <= offset);
+        self.line_starts
+            .get(position.saturating_sub(1))
+            .map_or(0, |(_, line)| *line)
     }
 }
 
@@ -366,6 +541,7 @@ fn relocation_hint(file: &crate::bundle::SourceFile, quote: &str) -> Option<Stri
 pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
     let mut items = Vec::with_capacity(reply.items.len());
     let mut id_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut checker = CitationChecker::new(bundle);
 
     for (index, raw) in reply.items.iter().enumerate() {
         let id = raw
@@ -387,14 +563,14 @@ pub fn verify(bundle: &Bundle, reply: &RawReply, run_meta: &RunMeta) -> Report {
 
         let source = raw.source.as_ref().map(|citation| CheckedCitation {
             citation: citation.clone(),
-            check: check_citation(bundle, citation, Role::Claims),
+            check: checker.check(citation, Role::Claims),
         });
         let evidence: Vec<CheckedCitation> = raw
             .evidence
             .iter()
             .map(|citation| CheckedCitation {
                 citation: citation.clone(),
-                check: check_citation(bundle, citation, Role::Evidence),
+                check: checker.check(citation, Role::Evidence),
             })
             .collect();
 
@@ -782,6 +958,203 @@ mod tests {
                 (Role::Evidence, "ci.log".to_string(), evidence),
             ],
         )
+    }
+
+    fn evidence_bundle(text: &str) -> Bundle {
+        Bundle::new(
+            Mode::Transcript,
+            "nonce".to_string(),
+            vec![
+                (
+                    Role::Claims,
+                    "claims.md".to_string(),
+                    "claim line".to_string(),
+                ),
+                (Role::Evidence, "e.log".to_string(), text.to_string()),
+            ],
+        )
+    }
+
+    /// The R3 hint rule exactly as it was before R42: slide a window as tall
+    /// as the quote down every line. Kept here as the reference.
+    fn reference_hint(text: &str, quote: &str) -> Vec<usize> {
+        let lines: Vec<&str> = text.lines().collect();
+        let span = quote.lines().count().max(1);
+        let wanted = normalize_whitespace(quote);
+        let mut starts = Vec::new();
+        for start in 0..lines.len() {
+            let end = (start + span).min(lines.len());
+            let window = normalize_whitespace(&lines[start..end].join("\n"));
+            if contains_on_token_boundary(&window, &wanted) {
+                starts.push(start + 1);
+                if starts.len() > 3 {
+                    break;
+                }
+            }
+        }
+        starts
+    }
+
+    fn hint_text(starts: &[usize]) -> String {
+        match starts {
+            [] => "hint: this quote does not appear anywhere in F2".to_string(),
+            [one] => format!("hint: the exact quote does appear in F2 at line {one} (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"),
+            many => format!(
+                "hint: the exact quote appears in F2 at {} places (first at line {}); the verdict still stands as NOT RUN",
+                if many.len() > 3 { "more than 3".to_string() } else { many.len().to_string() },
+                many[0]
+            ),
+        }
+    }
+
+    #[test]
+    fn fast_hint_matches_the_sliding_window_rule() {
+        // Review fix R42: the hint search only tries windows around places
+        // where the normalized file holds the quote. It must give exactly the
+        // answer of the original rule, including quotes split across lines,
+        // blank lines, repeats, token boundaries and multi-byte text.
+        let texts = [
+            "alpha beta gamma\ndelta epsilon\n\nzeta eta theta\nalpha beta gamma",
+            "x\n  alpha   beta\n\tgamma delta\n\n\nalpha\nbeta gamma delta\nend",
+            "148 passed\n48 passed\n 48  passed \n48 passed; done\n48 passed",
+            "aaaa aaaa\naaaa aaaa\naaaa aaaa aaaa\naaaa\naaaa aaaa",
+            "naïve café über\nnaïve café\nüber naïve café über\n",
+            "one two three four\nfive six\nseven eight\nnine ten\none two three",
+            "\n\n\nlead space line\n   \n  lead space line  \ntrail",
+        ];
+        let quotes = [
+            "alpha beta gamma",
+            "beta gamma delta",
+            "alpha beta\ngamma delta",
+            "48 passed",
+            "aaaa aaaa",
+            "aaaa aaaa aaaa aaaa",
+            "naïve café über",
+            "café\nüber naïve",
+            "three four five six",
+            "four\nfive six\nseven",
+            "lead space line",
+            "not present at all",
+            "gamma delta epsilon",
+        ];
+        let mut compared = 0;
+        let mut found_somewhere = 0;
+        for text in texts {
+            // Quotes built from the file's own words, on one line and split
+            // across two, so most cases really relocate.
+            let words: Vec<&str> = text.split_whitespace().collect();
+            let mut generated: Vec<String> = Vec::new();
+            for first in 0..words.len() {
+                for count in 2..=5 {
+                    let Some(run) = words.get(first..first + count) else {
+                        continue;
+                    };
+                    generated.push(run.join(" "));
+                    let (head, tail) = run.split_at(count / 2);
+                    generated.push(format!("{}\n{}", head.join(" "), tail.join(" ")));
+                }
+            }
+            let all: Vec<&str> = quotes
+                .iter()
+                .copied()
+                .chain(generated.iter().map(String::as_str))
+                .collect();
+            for quote in all {
+                if quote.chars().count() < 8 {
+                    continue;
+                }
+                let bundle = evidence_bundle(text);
+                // Cite line 1..1 so the check fails and a hint is computed.
+                let check = check_citation(&bundle, &citation("F2", 1, 1, quote), Role::Evidence);
+                let hint = check
+                    .reasons
+                    .iter()
+                    .find(|reason| reason.starts_with("hint:"))
+                    .cloned();
+                let want = reference_hint(text, quote);
+                if check.ok {
+                    continue;
+                }
+                assert_eq!(
+                    hint.as_deref(),
+                    Some(hint_text(&want).as_str()),
+                    "text {text:?} quote {quote:?}"
+                );
+                compared += 1;
+                if !want.is_empty() {
+                    found_somewhere += 1;
+                }
+            }
+        }
+        assert!(compared >= 80, "only {compared} cases compared");
+        assert!(found_somewhere >= 15, "only {found_somewhere} relocations");
+    }
+
+    #[test]
+    fn oversized_quotes_and_ranges_are_refused_before_any_search() {
+        // Review fix R42.
+        let bundle = long_bundle();
+        let long_quote = "line 1 ".repeat(MAX_CITATION_QUOTE_CHARS);
+        let check = check_citation(&bundle, &citation("F2", 1, 1, &long_quote), Role::Evidence);
+        assert!(!check.ok);
+        assert!(check
+            .reasons
+            .iter()
+            .any(|reason| reason == "quote is longer than 4000 characters; not searched"));
+        assert!(!check
+            .reasons
+            .iter()
+            .any(|reason| reason.starts_with("hint:")));
+
+        let tall_quote = vec!["line 1"; MAX_CITATION_QUOTE_LINES + 1].join("\n");
+        let check = check_citation(&bundle, &citation("F2", 1, 1, &tall_quote), Role::Evidence);
+        assert!(check
+            .reasons
+            .iter()
+            .any(|reason| reason == "quote has more than 41 lines; not searched"));
+
+        // A range wider than 40 lines past its start is reported and not
+        // searched, even when the quote is inside it.
+        let check = check_citation(&bundle, &citation("F2", 1, 50, "line 49"), Role::Evidence);
+        assert!(check
+            .reasons
+            .iter()
+            .any(|reason| reason == "line span 1..50 covers 49 lines, more than 40"));
+        assert!(!check
+            .reasons
+            .iter()
+            .any(|reason| reason.starts_with("quote not found")));
+    }
+
+    #[test]
+    fn one_report_computes_at_most_the_hint_budget() {
+        // Review fix R42: every citation still fails on its own merits, but
+        // only the first MAX_RELOCATION_HINTS get a hint.
+        let bundle = long_bundle();
+        let evidence: Vec<RawCitation> = (0..MAX_RELOCATION_HINTS + 5)
+            .map(|_| citation("F2", 1, 1, "line 42 is here"))
+            .collect();
+        let report = verify(
+            &bundle,
+            &reply(item(
+                "VERIFIED",
+                Some(citation("F1", 1, 1, "claim line")),
+                evidence,
+            )),
+            &meta(),
+        );
+        let reasons = &report.items[0].downgrade_reasons;
+        let failed = reasons
+            .iter()
+            .filter(|reason| reason.contains("quote not found"))
+            .count();
+        let hints = reasons
+            .iter()
+            .filter(|reason| reason.contains("hint:"))
+            .count();
+        assert_eq!(failed, MAX_RELOCATION_HINTS + 5);
+        assert_eq!(hints, MAX_RELOCATION_HINTS);
+        assert_eq!(report.items[0].final_verdict, Verdict::NotRun);
     }
 
     #[test]
