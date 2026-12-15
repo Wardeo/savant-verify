@@ -15,7 +15,8 @@ use savant_verify_core::mode::Mode;
 use savant_verify_core::prompt::{build_messages, ChatMessage, PromptOptions};
 use savant_verify_core::render::{render_json, render_markdown, render_text};
 use savant_verify_core::repair::{build_repair_messages, merge_round, teachable, RepairOptions};
-use savant_verify_core::response::{parse_reply, RawReply};
+use savant_verify_core::replay::{completion_fields, replay_run};
+use savant_verify_core::response::parse_reply;
 use savant_verify_core::sanitize::{sanitize, SanitizeOpts};
 use savant_verify_core::verify::{verify, Report, RunMeta};
 use serde_json::{json, Value};
@@ -526,95 +527,31 @@ pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
     let response: Value = serde_json::from_str(&response_text)
         .map_err(|error| format!("cannot parse '{}': {error}", response_path.display()))?;
 
-    let meta = response.get("meta").cloned().unwrap_or(Value::Null);
-    let model = match meta.get("model").and_then(Value::as_str) {
-        Some(model) => model.to_string(),
-        None => "unknown".to_string(),
-    };
-    let skipped_note = meta
-        .get("skipped_notes")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-
-    let mut report = if let Some(error_value) = response.get("error") {
-        let error_text = match error_value.as_str() {
-            Some(text) => text.to_string(),
-            None => error_value.to_string(),
-        };
-        let run_meta = RunMeta {
-            model,
-            finish_reason: None,
-            usage: None,
-            call_error: None,
-        };
-        Report::failed(
-            &bundle,
-            &run_meta,
-            format!("Savant call failed: {}", sanitize_reason(&error_text)),
-        )
-    } else {
-        match completion_fields(&response) {
-            Ok((content, finish_reason)) => {
-                let run_meta = RunMeta {
-                    model,
-                    finish_reason,
-                    usage: response.get("usage").cloned(),
-                    call_error: None,
-                };
-                match parse_reply(&content) {
-                    Ok(reply) => verify(&bundle, &reply, &run_meta),
-                    Err(error) => Report::failed(
-                        &bundle,
-                        &run_meta,
-                        format!("could not parse Savant reply: {error}"),
-                    ),
-                }
-            }
-            Err(error) => {
-                let run_meta = RunMeta {
-                    model,
-                    finish_reason: None,
-                    usage: response.get("usage").cloned(),
-                    call_error: None,
-                };
-                Report::failed(&bundle, &run_meta, error)
-            }
-        }
-    };
-
-    if let Some(note) = &skipped_note {
-        if !note.is_empty() {
-            add_coverage_note(&mut report, note);
-        }
-    }
-
-    report = apply_saved_repairs(report, &bundle, dir)?;
-
-    Ok(ReplayOutcome { report })
-}
-
-fn apply_saved_repairs(mut report: Report, bundle: &Bundle, dir: &Path) -> Result<Report, String> {
+    let mut repairs = Vec::new();
     for (file_round, path) in repair_paths(dir)? {
         let text = fs::read_to_string(&path)
             .map_err(|error| format!("cannot read '{}': {error}", path.display()))?;
-        let document: Value = serde_json::from_str(&text)
+        let mut document: Value = serde_json::from_str(&text)
             .map_err(|error| format!("cannot parse '{}': {error}", path.display()))?;
-        let round = document
+        let has_round = document
             .get("round")
             .and_then(Value::as_u64)
             .and_then(|value| u32::try_from(value).ok())
-            .unwrap_or(file_round);
-        let meta_value = document.get("meta").cloned().unwrap_or(Value::Null);
-        let model = meta_value
-            .get("model")
-            .and_then(Value::as_str)
-            .unwrap_or("unknown")
-            .to_string();
-        let response = document.get("response").cloned().unwrap_or(Value::Null);
-        let (repair_reply, run_meta) = repair_reply_from_saved(&response, &meta_value, model);
-        report = merge_round(report, round, repair_reply, &run_meta, bundle);
+            .is_some();
+        if !has_round {
+            match document.as_object_mut() {
+                Some(object) => {
+                    object.insert("round".to_string(), json!(file_round));
+                }
+                None => document = json!({ "round": file_round }),
+            }
+        }
+        repairs.push(document);
     }
-    Ok(report)
+
+    Ok(ReplayOutcome {
+        report: replay_run(&bundle, &response, &repairs),
+    })
 }
 
 fn repair_paths(dir: &Path) -> Result<Vec<(u32, PathBuf)>, String> {
@@ -647,43 +584,6 @@ fn repair_paths(dir: &Path) -> Result<Vec<(u32, PathBuf)>, String> {
 
     repairs.sort_by_key(|(number, _)| *number);
     Ok(repairs)
-}
-
-fn repair_reply_from_saved(
-    response: &Value,
-    meta: &Value,
-    model: String,
-) -> (Result<RawReply, String>, RunMeta) {
-    let meta_usage = meta.get("usage").filter(|value| !value.is_null()).cloned();
-    let mut run_meta = RunMeta {
-        model,
-        finish_reason: meta
-            .get("finish_reason")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        usage: response.get("usage").cloned().or(meta_usage),
-        call_error: None,
-    };
-
-    if let Some(error_value) = response.get("error") {
-        let error_text = match error_value.as_str() {
-            Some(text) => text.to_string(),
-            None => error_value.to_string(),
-        };
-        return (Err(error_text), run_meta);
-    }
-
-    match completion_fields(response) {
-        Ok((content, finish_reason)) => {
-            if let Some(reason) = finish_reason {
-                run_meta.finish_reason = Some(reason);
-            }
-            let parsed = parse_reply(&content)
-                .map_err(|error| format!("could not parse Savant reply: {error}"));
-            (parsed, run_meta)
-        }
-        Err(error) => (Err(error), run_meta),
-    }
 }
 
 fn add_coverage_note(report: &mut Report, note: &str) {
@@ -1189,30 +1089,6 @@ fn call_error(message: String, http_status: Option<u16>, elapsed_secs: f64) -> C
         elapsed_secs,
         error: Some(message),
     }
-}
-
-fn completion_fields(value: &Value) -> Result<(String, Option<String>), String> {
-    let choices = value
-        .get("choices")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "Savant response has no choices".to_string())?;
-    let first = choices
-        .first()
-        .ok_or_else(|| "Savant response has no choices".to_string())?;
-    let object = first
-        .as_object()
-        .ok_or_else(|| "Savant response choice is not an object".to_string())?;
-    let content = object
-        .get("message")
-        .and_then(|message| message.get("content"))
-        .and_then(Value::as_str)
-        .ok_or_else(|| "Savant response choice has no message content".to_string())?;
-    let finish_reason = object
-        .get("finish_reason")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-
-    Ok((content.to_string(), finish_reason))
 }
 
 fn read_body_capped<R: Read>(reader: R) -> Result<Vec<u8>, String> {

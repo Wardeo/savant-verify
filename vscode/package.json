@@ -68,6 +68,13 @@
           "default": 3600000,
           "description": "Input token budget. The estimate is deliberately pessimistic: ceil(chars / 2)."
         },
+        "savantVerify.repairRounds": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Repair rounds after the first audit (0 disables)."
+        },
         "savantVerify.baseUrl": {
           "type": "string",
           "default": "https://api.subq.ai/v1",

@@ -239,7 +239,9 @@ pub fn merge_round(
 
         // Review fix R6 (docs/REVIEW-LOG.md): a repair may move a citation to
         // the right line, but it may not swap in a different claim under the
-        // same id. The source quote must stay the same words.
+        // same id. One source quote must contain the other: live runs showed
+        // Savant widening quotes to add the speaker prefix, which is the same
+        // claim; an unrelated quote is not.
         let old_quote = old.source.as_ref().map(|s| {
             s.citation
                 .quote
@@ -255,7 +257,10 @@ pub fn merge_round(
                 .join(" ")
         });
         if let (Some(old_q), Some(new_q)) = (&old_quote, &new_quote) {
-            if !old_q.is_empty() && old_q != new_q {
+            if !old_q.is_empty()
+                && !old_q.contains(new_q.as_str())
+                && !new_q.contains(old_q.as_str())
+            {
                 append_note(
                     &mut report,
                     format!(
@@ -592,5 +597,48 @@ mod tests {
             notes.contains("changed the source quote of item C1"),
             "notes were: {notes}"
         );
+    }
+
+    // R6 (refined after live runs): widening the same quote is the same claim.
+    #[test]
+    fn repair_that_widens_the_same_source_quote_is_accepted() {
+        let bundle = Bundle::new(
+            Mode::Transcript,
+            "nonce".to_string(),
+            vec![
+                (
+                    Role::Claims,
+                    "claims.md".to_string(),
+                    "agent says done\n**builder-7:** All 48 tests pass".to_string(),
+                ),
+                (
+                    Role::Evidence,
+                    "ci.log".to_string(),
+                    "test result: FAILED. 46 passed; 2 failed\nbuild ok".to_string(),
+                ),
+            ],
+        );
+        let report = verify(
+            &bundle,
+            &raw_reply(vec![raw_item(
+                "C1",
+                "CONTRADICTED",
+                Some(citation("F1", 1, 1, "All 48 tests pass")),
+                vec![good_evidence()],
+                None,
+            )]),
+            &meta(),
+        );
+        assert_eq!(report.items[0].final_verdict, Verdict::NotRun);
+        let repair = raw_reply(vec![raw_item(
+            "C1",
+            "CONTRADICTED",
+            Some(citation("F1", 2, 2, "**builder-7:** All 48 tests pass")),
+            vec![good_evidence()],
+            None,
+        )]);
+        let merged = merge_round(report, 2, Ok(repair), &meta(), &bundle);
+        assert_eq!(merged.items[0].final_verdict, Verdict::Contradicted);
+        assert_eq!(merged.totals.repaired, 1);
     }
 }

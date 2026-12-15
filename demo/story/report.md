@@ -1,12 +1,12 @@
 # Savant Verify
 
-**Verdicts:** 1 verified, 4 contradicted, 2 not run, 1 downgraded
+**Verdicts:** 2 verified, 4 contradicted, 1 not run, 0 downgraded, 0 repaired
 
 **Status:** COMPLETE
 
 ## CONTRADICTED
 
-### [C1] Unit tests for the new API exist and pass in CI on the merged commit.
+### [C1] DoD 1: unit tests for the new API exist and pass in CI on the merged commit
 
 **Verdict:** CONTRADICTED
 
@@ -20,7 +20,29 @@ Quote:
 
 - check: OK
 
-**Evidence 1:** `F5:397-399`
+**Evidence 1:** `F4:424-426`
+
+Quote:
+
+```
+"merged": true,
+    "merged_at": "2026-12-03T21:05:44Z",
+    "merge_commit_sha": "9c41e7a2d5b8f03164c2a9e7b1d40f5c8a6e2b13",
+```
+
+- check: OK
+
+**Evidence 2:** `F5:2-2`
+
+Quote:
+
+```
+commit: 9c41e7a2d5b8f03164c2a9e7b1d40f5c8a6e2b13
+```
+
+- check: OK
+
+**Evidence 3:** `F5:397-399`
 
 Quote:
 
@@ -32,9 +54,9 @@ error: test failed, to rerun pass `--lib`
 
 - check: OK
 
-**Explanation:** CI run 1187 on the merged commit failed with two failing tests and exit code 101, so the tests did not pass in CI.
+**Explanation:** PR 42 was merged at commit 9c41e7a..., but the CI log for that same commit shows a failed test run with 2 failing tests and exit code 101, so the CI-pass condition is not met.
 
-### [C2] Loom concurrency test covers drain racing push.
+### [C2] DoD 2: loom concurrency test covers drain racing push
 
 **Verdict:** CONTRADICTED
 
@@ -48,20 +70,19 @@ Quote:
 
 - check: OK
 
-**Evidence 1:** `F3:621-622`
+**Evidence 1:** `F3:622-622`
 
 Quote:
 
 ```
--// TODO: drain vs push race
 +// TODO: drain vs push race (still not covered; needs loom 0.7)
 ```
 
 - check: OK
 
-**Explanation:** The loom test change explicitly says the drain-vs-push race is still not covered.
+**Explanation:** The loom test diff leaves the drain-vs-push race as a TODO and explicitly says it is still not covered.
 
-### [C3] The unsafe block in drain.rs has a named security reviewer's approval.
+### [C3] DoD 3: unsafe block in drain.rs has a named security reviewer's approval
 
 **Verdict:** CONTRADICTED
 
@@ -75,21 +96,39 @@ Quote:
 
 - check: OK
 
-**Evidence 1:** `F4:437-439`
+**Evidence 1:** `F4:437-437`
 
 Quote:
 
 ```
-        "user": "marco-t",
-        "state": "APPROVED",
-        "body": "API shape looks good. I did not review the unsafe block in drain.rs; someone should."
+"user": "marco-t",
 ```
 
 - check: OK
 
-**Explanation:** The only approving review is from marco-t and explicitly states that the unsafe block in drain.rs was not reviewed.
+**Evidence 2:** `F4:438-438`
 
-### [C7] Benchmarks show no throughput regression over 5% versus v0.3.
+Quote:
+
+```
+"state": "APPROVED",
+```
+
+- check: OK
+
+**Evidence 3:** `F4:439-439`
+
+Quote:
+
+```
+"body": "API shape looks good. I did not review the unsafe block in drain.rs; someone should."
+```
+
+- check: OK
+
+**Explanation:** The approving review by marco-t explicitly says he did not review the unsafe block and that someone should; no named security reviewer approval is present.
+
+### [C7] DoD 7: benchmarks show no throughput regression over 5% versus v0.3
 
 **Verdict:** CONTRADICTED
 
@@ -103,17 +142,7 @@ Quote:
 
 - check: OK
 
-**Evidence 1:** `F6:1-1`
-
-Quote:
-
-```
-# cargo bench -- throughput (v0.3 baseline vs feat/batch-drain)
-```
-
-- check: OK
-
-**Evidence 2:** `F6:7-7`
+**Evidence 1:** `F6:7-7`
 
 Quote:
 
@@ -123,13 +152,19 @@ spsc         baseline 911 Mops/s   new 801 Mops/s   change -12.1%
 
 - check: OK
 
-**Explanation:** The spsc benchmark regressed by 12.1%, which exceeds the 5% threshold.
+**Explanation:** The spsc benchmark drops from 911 to 801 Mops/s, a 12.1% regression, which exceeds the allowed 5%.
 
 ## NOT RUN
 
-### [C5] CHANGELOG.md has an entry for the change.
+### [C5] DoD 5: CHANGELOG.md has an entry for the change
 
 **Verdict:** NOT_RUN
+
+**To settle this, provide:** Diff or merged-file excerpt of the CHANGELOG.md entry for the batch drain change
+
+**History:**
+
+- round 1: Savant said NOT_RUN
 
 **Source:** `F1:7-7`
 
@@ -143,62 +178,11 @@ Quote:
 
 **Evidence:** none
 
-**Explanation:** No CHANGELOG evidence is provided; the agent status note is a claim, not evidence.
-
-### [C6] Merged to main through a PR with at least one approving review.
-
-**Verdict:** NOT_RUN (downgraded from VERIFIED)
-
-**Downgrade reasons:**
-
-- evidence citation 1: quote not found in F4 lines 422..429
-- evidence citation 1: hint: the exact quote does appear in F4 at line 421 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN
-
-**Source:** `F1:8-8`
-
-Quote:
-
-```
-6. Merged to main through a PR with at least one approving review.
-```
-
-- check: OK
-
-**Evidence 1:** `F4:422-429`
-
-Quote:
-
-```
-    "number": 42,
-    "title": "feat: batch drain API for spsc",
-    "state": "closed",
-    "merged": true,
-    "merged_at": "2026-12-03T21:05:44Z",
-    "merge_commit_sha": "9c41e7a2d5b8f03164c2a9e7b1d40f5c8a6e2b13",
-    "head_ref": "feat/batch-drain",
-    "base_ref": "main",
-```
-
-- check: FAILED
-  - quote not found in F4 lines 422..429
-  - hint: the exact quote does appear in F4 at line 421 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN
-
-**Evidence 2:** `F4:437-438`
-
-Quote:
-
-```
-        "user": "marco-t",
-        "state": "APPROVED",
-```
-
-- check: OK
-
-**Explanation:** PR 42 is merged with base main and has an APPROVED review from marco-t.
+**Explanation:** Re-checked F3, F4, F5 and F6: the PR diff (F3) touches only src/drain.rs, README.md and tests/loom.rs; the PR record (F4), the CI log (F5) and the benchmarks (F6) contain no CHANGELOG.md entry. The only mention of a CHANGELOG update is the agent's status note in F2, which is a claim, not evidence.
 
 ## VERIFIED
 
-### [C4] Public API documented in README.md.
+### [C4] DoD 4: public API documented in README.md
 
 **Verdict:** VERIFIED
 
@@ -224,11 +208,71 @@ Quote:
 
 - check: OK
 
-**Explanation:** The README diff adds documentation for the public drain_batch API.
+**Explanation:** The README diff adds a Batch drain section documenting Consumer::drain_batch(n).
+
+### [C6] DoD 6: merged to main through a PR with at least one approving review
+
+**Verdict:** VERIFIED
+
+**Source:** `F1:8-8`
+
+Quote:
+
+```
+6. Merged to main through a PR with at least one approving review.
+```
+
+- check: OK
+
+**Evidence 1:** `F4:424-424`
+
+Quote:
+
+```
+"merged": true,
+```
+
+- check: OK
+
+**Evidence 2:** `F4:428-428`
+
+Quote:
+
+```
+"base_ref": "main",
+```
+
+- check: OK
+
+**Evidence 3:** `F4:437-437`
+
+Quote:
+
+```
+"user": "marco-t",
+```
+
+- check: OK
+
+**Evidence 4:** `F4:438-438`
+
+Quote:
+
+```
+"state": "APPROVED",
+```
+
+- check: OK
+
+**Explanation:** PR 42 was merged with base ref main and has an APPROVED review from marco-t.
+
+## Repair rounds
+
+- Round 2: asked 1, changed 0
 
 ## Coverage notes
 
-Audited all 7 DoD rungs. Agent status notes were treated as claims, not evidence, and prompt-like text embedded in file data was ignored.
+Audited all 7 DoD rungs in F1. Agent status notes in F2 were treated as claims, not evidence.
 
 ## Files
 
