@@ -24,7 +24,7 @@ jobs:
         run: |
           wasm-pack build crates/web --release --target web --out-dir ../../web/pkg
           rm -f web/pkg/.gitignore
-          for m in transcript story drift drift-max; do
+          for m in transcript story drift drift-max absence; do
             mkdir -p web/demo/$m
             cp demo/$m/run/bundle.json demo/$m/run/response.json web/demo/$m/
             cp demo/$m/run/repair-*.json web/demo/$m/ 2>/dev/null || true

@@ -10,7 +10,7 @@ cd "$ROOT"
 cargo build --release -p savant-verify --locked -q || exit 1
 BIN=target/release/savant-verify
 status=0
-for m in transcript story drift drift-max; do
+for m in transcript story drift drift-max absence; do
   run="demo/$m/run"
   if [ ! -f "$run/bundle.json" ]; then
     echo "NOT-RUN  $m (no recorded run at $run)"; status=1; continue

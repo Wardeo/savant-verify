@@ -74,10 +74,15 @@ fn mode_instructions(mode: Mode) -> &'static str {
         Mode::Story => {
             "The claims files include the Definition of Done. Emit exactly one item per DoD rung, with `source` citing the rung's line. Agents' status notes are claims, not evidence."
         }
+        // Absence runs build their own prompt (absence::build_absence_messages)
+        // and never reach this item-audit prompt.
+        Mode::Absence => {
+            "Absence claims are audited with their own prompt; this item-audit prompt does not apply."
+        }
     }
 }
 
-fn user_message(bundle: &Bundle) -> String {
+pub(crate) fn user_message(bundle: &Bundle) -> String {
     let mut out = String::from("Files:\n");
 
     for file in &bundle.files {

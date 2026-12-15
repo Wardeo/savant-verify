@@ -3,6 +3,8 @@
 //! This crate is deliberately pure: no filesystem, network, threads, clocks or
 //! randomness. The same code runs in the native CLI and in WebAssembly.
 
+pub mod absence;
+pub mod absence_render;
 pub mod bundle;
 pub mod mode;
 pub mod prompt;

@@ -27,6 +27,7 @@ $ savant-verify transcript --claims session.md --evidence git-log.txt \
 | **Story** | Definition of Done, status notes, a diff, PRs, CI and benchmarks: 75,340 tokens | all 7 rungs match the answers written down before the audit (2 verified, 4 contradicted, 1 not run) |
 | **Drift** | all of ripgrep 14.1.1, 91 files: **509,362 tokens** | 20 verified, 4 contradicted, 1 not run; 9 citations fixed by repair, 1 downgraded |
 | **Drift-max** | ripgrep plus regex, regex-automata, regex-syntax and walkdir, 235 files: **2,226,392 tokens** | 29 verified, 3 contradicted, 3 not run; 6 fixed by repair, 2 downgraded |
+| **Absence** | all of ripgrep 14.1.1's docs and code, 101 files: **537,455 tokens** | 4 negative claims: 1 proven absent (all 30 places its terms occur read and explained), 1 found, 1 contested, 1 not run |
 
 Two of the drift contradictions, checked by hand against ripgrep 14.1.1's
 source (both are in the committed reports, with their quotes):
@@ -39,13 +40,40 @@ source (both are in the committed reports, with their quotes):
   code, `--no-encoding` resets the mode to `EncodingMode::Auto`. Turning
   decoding off takes `--encoding none`.
 
+### Absence: proving that something is *not* there
+
+Most security and compliance claims are negative: no public ingress, no doc
+still calls an old ADR "proposed", nothing binds to `0.0.0.0`. Today the proof
+is a search that came back empty, and an empty search can't tell "it isn't
+there" from "we searched for the wrong words".
+
+`savant-verify absence` makes that proof checkable. Each claim names the words
+that would appear if it were false. Rust finds **every** place those words
+occur in the whole record. Savant reads the record in one request and must
+explain each place with a quote (*asserts*, *denies* or *unrelated*). Code
+then accounts for every place: one that no checked quote explains makes the
+claim **NOT RUN**, never a pass. Savant may also report mentions the words
+missed, which a keyword search could never find.
+
+```
+$ savant-verify absence --claims demo/absence/claims.md --evidence ripgrep/ --ext md,rs,txt
+PROVEN ABSENT  A4  Nothing says ripgrep searches hidden files by default
+All 30 places where its terms occur, in 10 files, were read and explained. None asserts it.
+CONTESTED  A1  No document says --no-encoding turns off text decoding
+The claim is false, and the record disagrees with itself: 2 places assert it
+(rg/FAQ.md:594 (F4), …) and 2 deny it (rg/crates/core/flags/defs.rs:1597-1600 (F25), …).
+```
+
+A1 is the drift demo's `--no-encoding` finding, reached from the other side.
+Details: [`docs/ABSENCE.md`](docs/ABSENCE.md).
+
 Three ways to run it, one engine:
 
 | Surface | How |
 |---|---|
 | **Terminal** | `savant-verify` (native Rust binary) |
 | **Browser** | [Wardeo.github.io/savant-verify](https://wardeo.github.io/savant-verify/): bring your own SubQ key, or replay the recorded demos with no key at all |
-| **VS Code** | The `savant-verify.vsix` from CI. Click **Savant Verify** in the status bar. Verdicts show up as squiggles on the lines that made the claims, with the evidence in the hover. It works in untrusted folders, because it never runs workspace code. CI runs the packaged extension in a real VS Code and checks every demo's findings against the CLI's report. |
+| **VS Code** | The `savant-verify.vsix` from CI. Click **Savant Verify** in the status bar. Verdicts show up as squiggles on the lines that made the claims, with the evidence in the hover. It works in untrusted folders, because it never runs workspace code. CI runs the packaged extension in a real VS Code and checks every demo's findings against the CLI's report. Absence mode is in the terminal and browser only, for now. |
 
 The browser app and the VS Code extension run the same Rust core compiled to
 WebAssembly, so the trust rules exist in exactly one place.
@@ -81,6 +109,7 @@ no retrieval and no summarizing first. That's the point, not a convenience:
 | Drift | 1.6 M chars | 91 | 509,362 | 498 s + 100 s |
 | Transcript | 2.1 M chars | 5 | 869,200 | 142 s + 193 s |
 | Drift-max | 6.5 M chars | 235 | 2,226,392 | 740 s + 174 s |
+| Absence | 1.7 M chars | 101 | 537,455 | 263 s + 201 s + 92 s |
 
 ### More evidence, better answers, and the check keeps them honest
 
@@ -111,8 +140,9 @@ can't be settled come back with `missing_evidence`: what Savant would need to
 see.
 
 Because the conversation prefix is unchanged, SubQ's prompt cache serves it.
-The drift-max repair round reused **2,226,304 cached tokens**, and the
-transcript round reused 869,120. Re-reading 2.2 million tokens costs almost
+The drift-max repair round reused **2,226,304 cached tokens**, the
+transcript round reused 869,120, and the absence demo's two repair rounds
+reused 537,344 and 543,360. Re-reading 2.2 million tokens costs almost
 nothing.
 
 Savant's 4M-token window is what makes "send everything" possible. Inputs
@@ -129,12 +159,18 @@ sent. Claude Code reviewed, compiled, tested and fixed the output. Every hand
 fix is listed in [`docs/REVIEW-LOG.md`](docs/REVIEW-LOG.md), so you can see
 exactly which lines Savant wrote and which were changed in review.
 
-Five build calls produced it: the core crate, the CLI, the browser and VS Code
-surfaces, and the repair loop (twice: call 006 was cut off mid-reply, and its
-unfinished last file was rewritten by hand, as the review log records). The
-four complete calls returned 243,156 output tokens in about 57 minutes of
-Savant time. The CLI and the browser/VS Code code compiled and passed their
-tests with no edits.
+Five build calls produced the first three modes: the core crate, the CLI, the
+browser and VS Code surfaces, and the repair loop (twice: call 006 was cut off
+mid-reply, and its unfinished last file was rewritten by hand, as the review
+log records). The four complete calls returned 243,156 output tokens in about
+57 minutes of Savant time. The CLI and the browser/VS Code code compiled and
+passed their tests with no edits.
+
+Absence mode took three more: 008 (the core), 009 (CLI, reports, tests, docs)
+and 010 (the browser), 197,551 output tokens in 43 minutes. Each was held to a
+security and UX review before it shipped; rows R11 to R40 of the review log
+list every finding and fix, including five found only by running the real
+demo.
 
 ## Why it's built this way
 
@@ -234,6 +270,10 @@ demo/drift/fetch-ripgrep.sh /tmp/ripgrep
 savant-verify drift --docs /tmp/ripgrep/README.md --docs /tmp/ripgrep/GUIDE.md \
   --docs /tmp/ripgrep/FAQ.md --code /tmp/ripgrep/crates --ext rs
 
+# Absence: negative claims proven over the whole record (try --dry-run first, no key needed)
+savant-verify absence --claims demo/absence/claims.md --evidence /tmp/ripgrep \
+  --ext md,rs,txt --exclude /tests/ --exclude /benchsuite/ --exclude HomebrewFormula
+
 # Story: Definition of Done rungs against PR, review, CI and benchmark records
 savant-verify story --dod demo/story/inputs/definition-of-done.md \
   --notes demo/story/inputs/status-notes.md \
@@ -252,7 +292,7 @@ The transcript and story demos are fiction, generated by
 [`demo/staged/generate.py`](demo/staged/generate.py), with the planted answers
 written down beforehand in [`demo/staged/EXPECTED.md`](demo/staged/EXPECTED.md).
 The drift demo uses [ripgrep](https://github.com/BurntSushi/ripgrep) by Andrew
-Gallant (MIT / Unlicense), pinned to tag 14.1.1. No private code, real
+Gallant (MIT / Unlicense), pinned to tag 14.1.1, and so does the absence demo. No private code, real
 transcripts or secrets were sent to SubQ.
 
 ## License

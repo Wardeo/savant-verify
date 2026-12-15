@@ -3,6 +3,8 @@
 //! The library holds everything except argument parsing and process exit, so
 //! replay and report handling can be tested without a network or a terminal.
 
+mod absence;
+
 use std::env;
 use std::fs;
 use std::io::Read;
@@ -10,7 +12,12 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use savant_verify_core::bundle::{Bundle, Currency, CurrencyOverride, Role};
+use savant_verify_core::absence::DEFAULT_MAX_OCCURRENCES;
+use savant_verify_core::absence_render::{
+    render_absence_json, render_absence_markdown_with, render_absence_text_with,
+    AbsenceRenderOptions,
+};
+use savant_verify_core::bundle::{Bundle, Currency, CurrencyOverride, Role, SkipCause};
 use savant_verify_core::mode::Mode;
 use savant_verify_core::prompt::{build_messages, ChatMessage, PromptOptions};
 use savant_verify_core::render::{render_json, render_markdown, render_text};
@@ -20,6 +27,8 @@ use savant_verify_core::response::parse_reply;
 use savant_verify_core::sanitize::{sanitize, SanitizeOpts};
 use savant_verify_core::verify::{verify, Report, RunMeta};
 use serde_json::{json, Value};
+
+pub use absence::replay_absence_from_dir;
 
 const DEFAULT_MODEL: &str = "subq-savant-1.4";
 const DEFAULT_BASE_URL: &str = "https://api.subq.ai/v1";
@@ -48,6 +57,9 @@ pub enum Command {
     Drift(DriftArgs),
     /// Audit Definition of Done rungs and status notes.
     Story(StoryArgs),
+    /// Prove negative claims over a whole record.
+    #[command(after_help = ABSENCE_EXAMPLES)]
+    Absence(AbsenceArgs),
     /// Re-run a saved run without any network call.
     Replay(ReplayArgs),
 }
@@ -77,6 +89,105 @@ pub struct StoryArgs {
     pub inputs: StoryInputs,
     #[command(flatten)]
     pub common: CommonRunArgs,
+}
+
+const ABSENCE_EXAMPLES: &str = "\
+Examples:
+  Check the claims and where their terms occur (no API key needed):
+    savant-verify absence --claims claims.md --evidence docs/ --ext md --dry-run
+
+  Run the proof and keep the full report:
+    export SUBQ_API_KEY=...
+    savant-verify absence --claims claims.md --evidence docs/ --ext md \\
+      --out absence.md --json absence.json
+
+Exit codes: 0 every claim PROVEN ABSENT; 1 any FOUND, CONTESTED or NOT RUN;
+2 INCOMPLETE, refused or an error.";
+
+/// Arguments for absence mode. Absence has its own flag set: it takes no
+/// `--max-items` (it audits the claims file, not a list of items).
+#[derive(Debug, Args)]
+pub struct AbsenceArgs {
+    /// The claims Markdown file: `## A1 <statement>` headings, each followed
+    /// by a `terms: a | b` line. Exactly one file.
+    #[arg(long, value_name = "FILE.md")]
+    pub claims: Vec<PathBuf>,
+    /// Files or directories to search: the whole record the claims are
+    /// about. Repeatable.
+    #[arg(long, value_name = "PATH")]
+    pub evidence: Vec<PathBuf>,
+    /// Only take files with these extensions from directories.
+    #[arg(long, value_delimiter = ',', value_name = "EXT")]
+    pub ext: Vec<String>,
+    /// Skip paths containing this substring while walking directories.
+    #[arg(long, value_name = "SUBSTR")]
+    pub exclude: Vec<String>,
+    /// Model name sent to the API.
+    #[arg(long, default_value = DEFAULT_MODEL)]
+    pub model: String,
+    /// Reasoning effort sent to the API.
+    #[arg(long, value_enum, default_value = "high")]
+    pub effort: Effort,
+    /// Maximum estimated input tokens.
+    #[arg(long, default_value_t = 3_600_000)]
+    pub max_input_tokens: usize,
+    /// Absence never cuts evidence (a cut record proves nothing); with this
+    /// flag an over-budget run is refused with a clear message.
+    #[arg(long)]
+    pub allow_truncate: bool,
+    /// Extra repair rounds after the first audit (0 disables).
+    #[arg(long, default_value_t = 1)]
+    pub repair_rounds: usize,
+    /// Write the Markdown report here.
+    #[arg(long, value_name = "FILE.md")]
+    pub out: Option<PathBuf>,
+    /// Write the JSON report here.
+    #[arg(long, value_name = "FILE.json")]
+    pub json: Option<PathBuf>,
+    /// Save `bundle.json`, `response.json` and `repair-<n>.json` here. They
+    /// hold the evidence text in clear.
+    #[arg(long, value_name = "DIR")]
+    pub save_run: Option<PathBuf>,
+    /// Check the claims and scan the evidence without calling Savant: where
+    /// each claim's terms occur, warnings and the token budget. No API key
+    /// needed.
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Mark files whose path contains this substring as superseded (history).
+    #[arg(long, value_name = "PATH_SUBSTR")]
+    pub superseded: Vec<String>,
+    /// Mark files whose path contains this substring as current.
+    #[arg(long, value_name = "PATH_SUBSTR")]
+    pub current: Vec<String>,
+    /// Most lines one claim's terms may occur on before the claim is NOT RUN.
+    /// Prefer narrower terms to raising this.
+    #[arg(long, default_value_t = DEFAULT_MAX_OCCURRENCES)]
+    pub max_occurrences: usize,
+    /// With --dry-run, also list every input file and every skipped path.
+    #[arg(long)]
+    pub verbose: bool,
+}
+
+impl AbsenceArgs {
+    /// The options shared with the other modes' run code.
+    pub(crate) fn common(&self) -> CommonRunArgs {
+        CommonRunArgs {
+            ext: self.ext.clone(),
+            exclude: self.exclude.clone(),
+            model: self.model.clone(),
+            effort: self.effort,
+            max_input_tokens: self.max_input_tokens,
+            allow_truncate: self.allow_truncate,
+            max_items: 60,
+            repair_rounds: self.repair_rounds,
+            out: self.out.clone(),
+            json: self.json.clone(),
+            save_run: self.save_run.clone(),
+            dry_run: self.dry_run,
+            superseded: self.superseded.clone(),
+            current: self.current.clone(),
+        }
+    }
 }
 
 /// Replay arguments.
@@ -132,7 +243,7 @@ pub struct StoryInputs {
     pub notes: Vec<PathBuf>,
 }
 
-/// Options shared by the three audit subcommands.
+/// Options shared by the audit subcommands.
 #[derive(Debug, Args)]
 pub struct CommonRunArgs {
     /// Only take files with these extensions from directories.
@@ -242,7 +353,26 @@ pub fn run_cli(cli: Cli) -> Result<i32, String> {
             claims.extend(args.inputs.notes);
             run_mode(Mode::Story, claims, args.inputs.evidence, args.common)
         }
+        Command::Absence(args) => absence::run_absence(args),
         Command::Replay(args) => {
+            if saved_bundle_mode(&args.dir)? == Mode::Absence {
+                let outcome = absence::replay_absence_from_dir(&args.dir)?;
+                let options = AbsenceRenderOptions {
+                    json_path: args.json.as_deref().map(|path| path.display().to_string()),
+                };
+                if let Some(path) = args.out.as_deref() {
+                    write_text_file(
+                        path,
+                        &render_absence_markdown_with(&outcome.report, &options),
+                    )?;
+                }
+                if let Some(path) = args.json.as_deref() {
+                    write_text_file(path, &render_absence_json(&outcome.report))?;
+                }
+                print!("{}", render_absence_text_with(&outcome.report, &options));
+                return Ok(outcome.report.exit_code());
+            }
+
             let outcome = replay_from_dir(&args.dir)?;
             let report = outcome.report;
             if let Some(path) = args.out.as_deref() {
@@ -255,6 +385,15 @@ pub fn run_cli(cli: Cli) -> Result<i32, String> {
             Ok(report.exit_code())
         }
     }
+}
+
+fn saved_bundle_mode(dir: &Path) -> Result<Mode, String> {
+    let bundle_path = dir.join("bundle.json");
+    let bundle_text = fs::read_to_string(&bundle_path)
+        .map_err(|error| format!("cannot read '{}': {error}", bundle_path.display()))?;
+    let bundle: Bundle = serde_json::from_str(&bundle_text)
+        .map_err(|error| format!("cannot parse '{}': {error}", bundle_path.display()))?;
+    Ok(bundle.mode)
 }
 
 fn run_mode(
@@ -358,13 +497,7 @@ fn run_mode(
         _ => return Err("SUBQ_API_KEY is not set; no Savant call was made.".to_string()),
     };
 
-    let configured_base =
-        env::var("SUBQ_BASE_URL").unwrap_or_else(|_| DEFAULT_BASE_URL.to_string());
-    let base_url = if configured_base.trim().is_empty() {
-        DEFAULT_BASE_URL.to_string()
-    } else {
-        configured_base
-    };
+    let base_url = savant_base_url()?;
 
     let messages = build_messages(
         &bundle,
@@ -518,18 +651,64 @@ fn run_mode(
     Ok(report.exit_code())
 }
 
+/// `SUBQ_BASE_URL`, or the default when unset or blank.
+///
+/// Review fix M7: the bearer token must never travel in clear, so the URL has
+/// to be `https://`, except plain `http://` to this machine (localhost,
+/// 127.0.0.1 or [::1]) for a local test server.
+pub(crate) fn savant_base_url() -> Result<String, String> {
+    let configured = env::var("SUBQ_BASE_URL").unwrap_or_default();
+    if configured.trim().is_empty() {
+        return Ok(DEFAULT_BASE_URL.to_string());
+    }
+    check_base_url(configured.trim())?;
+    Ok(configured)
+}
+
+pub(crate) fn check_base_url(url: &str) -> Result<(), String> {
+    let lower = url.to_ascii_lowercase();
+    if lower.starts_with("https://") {
+        return Ok(());
+    }
+    if let Some(rest) = lower.strip_prefix("http://") {
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+        let host_port = authority.rsplit('@').next().unwrap_or("");
+        let host = if host_port.starts_with('[') {
+            match host_port.find(']') {
+                Some(end) => host_port.get(..=end).unwrap_or(""),
+                None => "",
+            }
+        } else {
+            host_port.split(':').next().unwrap_or("")
+        };
+        if matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
+            return Ok(());
+        }
+    }
+    Err(format!(
+        "SUBQ_BASE_URL must start with https:// (got '{}'). Plain http:// is allowed only for localhost, 127.0.0.1 or [::1], so the API key is never sent unencrypted.",
+        sanitize(
+            url,
+            SanitizeOpts {
+                single_line: true,
+                max_chars: 200,
+            }
+        )
+    ))
+}
+
 fn claims_hint(mode: Mode) -> &'static str {
     match mode {
         Mode::Drift => "--claims or --docs",
         Mode::Story => "--claims, --dod or --notes",
-        Mode::Transcript => "--claims",
+        Mode::Transcript | Mode::Absence => "--claims",
     }
 }
 
 fn evidence_hint(mode: Mode) -> &'static str {
     match mode {
         Mode::Drift => "--evidence or --code",
-        Mode::Story | Mode::Transcript => "--evidence",
+        Mode::Story | Mode::Transcript | Mode::Absence => "--evidence",
     }
 }
 
@@ -550,9 +729,15 @@ pub struct ReplayOutcome {
     pub report: Report,
 }
 
-/// Load `bundle.json` and `response.json` from `dir`, then parse, verify and
-/// render with no network call. Saved repair rounds are applied in order.
-pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
+/// A saved run loaded from disk.
+pub(crate) struct SavedRun {
+    pub(crate) bundle: Bundle,
+    pub(crate) response: Value,
+    pub(crate) repairs: Vec<Value>,
+}
+
+/// Load `bundle.json`, `response.json` and every `repair-<n>.json` from `dir`.
+pub(crate) fn load_saved_run(dir: &Path) -> Result<SavedRun, String> {
     let bundle_path = dir.join("bundle.json");
     let response_path = dir.join("response.json");
 
@@ -588,8 +773,18 @@ pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
         repairs.push(document);
     }
 
+    Ok(SavedRun {
+        bundle,
+        response,
+        repairs,
+    })
+}
+
+/// Load a saved run and produce its report with no network call.
+pub fn replay_from_dir(dir: &Path) -> Result<ReplayOutcome, String> {
+    let saved = load_saved_run(dir)?;
     Ok(ReplayOutcome {
-        report: replay_run(&bundle, &response, &repairs),
+        report: replay_run(&saved.bundle, &saved.response, &saved.repairs),
     })
 }
 
@@ -633,7 +828,7 @@ fn add_coverage_note(report: &mut Report, note: &str) {
     };
 }
 
-fn normalize_extensions(values: &[String]) -> Vec<String> {
+pub(crate) fn normalize_extensions(values: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for value in values {
         for part in value.split(',') {
@@ -659,17 +854,18 @@ fn extension_allowed(path: &Path, extensions: &[String]) -> bool {
     }
 }
 
-struct CollectOptions<'a> {
-    extensions: &'a [String],
-    excludes: &'a [String],
+pub(crate) struct CollectOptions<'a> {
+    pub(crate) extensions: &'a [String],
+    pub(crate) excludes: &'a [String],
 }
 
-struct Skip {
-    path: String,
-    reason: String,
+pub(crate) struct Skip {
+    pub(crate) path: String,
+    pub(crate) reason: String,
+    pub(crate) cause: SkipCause,
 }
 
-fn collect_role(
+pub(crate) fn collect_role(
     paths: &[PathBuf],
     role: Role,
     options: &CollectOptions<'_>,
@@ -760,6 +956,7 @@ fn walk_inner(
             skips.push(Skip {
                 path: bundle_path,
                 reason: "excluded".to_string(),
+                cause: SkipCause::Exclude,
             });
             continue;
         }
@@ -770,6 +967,7 @@ fn walk_inner(
                 skips.push(Skip {
                     path: bundle_path,
                     reason: format!("unreadable metadata: {error}"),
+                    cause: SkipCause::Metadata,
                 });
                 continue;
             }
@@ -779,6 +977,7 @@ fn walk_inner(
             skips.push(Skip {
                 path: bundle_path,
                 reason: "symlink".to_string(),
+                cause: SkipCause::Symlink,
             });
             continue;
         }
@@ -788,6 +987,7 @@ fn walk_inner(
                 skips.push(Skip {
                     path: bundle_path,
                     reason: format!("directory '{name_text}'"),
+                    cause: SkipCause::DefaultDir,
                 });
                 continue;
             }
@@ -797,6 +997,7 @@ fn walk_inner(
                 skips.push(Skip {
                     path: bundle_path,
                     reason: "extension not in --ext list".to_string(),
+                    cause: SkipCause::Ext,
                 });
                 continue;
             }
@@ -805,6 +1006,7 @@ fn walk_inner(
                 skips.push(Skip {
                     path: bundle_path,
                     reason: format!("larger than 4 MiB ({} bytes)", metadata.len()),
+                    cause: SkipCause::TooLarge,
                 });
                 continue;
             }
@@ -814,6 +1016,7 @@ fn walk_inner(
                     skips.push(Skip {
                         path: bundle_path,
                         reason: "contains a NUL byte in the first 8 KiB".to_string(),
+                        cause: SkipCause::NulByte,
                     });
                     continue;
                 }
@@ -822,6 +1025,7 @@ fn walk_inner(
                     skips.push(Skip {
                         path: bundle_path,
                         reason: format!("unreadable: {error}"),
+                        cause: SkipCause::Unreadable,
                     });
                     continue;
                 }
@@ -832,12 +1036,14 @@ fn walk_inner(
                 Err(error) => skips.push(Skip {
                     path: bundle_path,
                     reason: format!("unreadable as UTF-8: {error}"),
+                    cause: SkipCause::NotUtf8,
                 }),
             }
         } else {
             skips.push(Skip {
                 path: bundle_path,
                 reason: "not a regular file".to_string(),
+                cause: SkipCause::NotRegular,
             });
         }
     }
@@ -878,7 +1084,7 @@ fn bundle_path_for(root: &Path, root_name: &str, path: &Path) -> String {
     }
 }
 
-fn build_skipped_note(skips: &[Skip]) -> Option<String> {
+pub(crate) fn build_skipped_note(skips: &[Skip]) -> Option<String> {
     if skips.is_empty() {
         return None;
     }
@@ -906,7 +1112,7 @@ fn build_skipped_note(skips: &[Skip]) -> Option<String> {
     Some(out)
 }
 
-fn print_bundle_index(bundle: &Bundle) {
+pub(crate) fn print_bundle_index(bundle: &Bundle) {
     println!("Files ({}):", bundle.files.len());
     for file in &bundle.files {
         println!(
@@ -926,7 +1132,7 @@ fn print_bundle_index(bundle: &Bundle) {
     }
 }
 
-fn print_truncations(bundle: &Bundle) {
+pub(crate) fn print_truncations(bundle: &Bundle) {
     if bundle.truncations.is_empty() {
         return;
     }
@@ -948,7 +1154,7 @@ fn print_truncations(bundle: &Bundle) {
     }
 }
 
-fn budget_decision(
+pub(crate) fn budget_decision(
     bundle: &mut Bundle,
     max_tokens: usize,
     allow_truncate: bool,
@@ -975,17 +1181,17 @@ fn budget_decision(
 }
 
 #[derive(Debug, Default)]
-struct CallResult {
-    raw: Option<Value>,
-    content: Option<String>,
-    finish_reason: Option<String>,
-    usage: Option<Value>,
-    http_status: Option<u16>,
-    elapsed_secs: f64,
-    error: Option<String>,
+pub(crate) struct CallResult {
+    pub(crate) raw: Option<Value>,
+    pub(crate) content: Option<String>,
+    pub(crate) finish_reason: Option<String>,
+    pub(crate) usage: Option<Value>,
+    pub(crate) http_status: Option<u16>,
+    pub(crate) elapsed_secs: f64,
+    pub(crate) error: Option<String>,
 }
 
-fn call_savant_messages(
+pub(crate) fn call_savant_messages(
     messages: &[ChatMessage],
     model: &str,
     effort: Effort,
@@ -1169,7 +1375,7 @@ fn sanitize_reason(text: &str) -> String {
     )
 }
 
-fn usage_line(usage: &Value) -> String {
+pub(crate) fn usage_line(usage: &Value) -> String {
     let cached = usage
         .get("cached_tokens")
         .or_else(|| usage.pointer("/prompt_tokens_details/cached_tokens"))
@@ -1186,7 +1392,7 @@ fn usage_line(usage: &Value) -> String {
     format!("{text} (cached_tokens: {cached})")
 }
 
-fn run_meta_json(
+pub(crate) fn run_meta_json(
     model: &str,
     effort: Effort,
     http_status: Option<u16>,
@@ -1210,7 +1416,7 @@ fn run_meta_json(
     meta
 }
 
-fn response_document(call: &CallResult, meta: Value) -> Value {
+pub(crate) fn response_document(call: &CallResult, meta: Value) -> Value {
     match &call.raw {
         Some(Value::Object(object)) => {
             let mut object = object.clone();
@@ -1228,7 +1434,7 @@ fn response_document(call: &CallResult, meta: Value) -> Value {
     }
 }
 
-fn repair_document(
+pub(crate) fn repair_document(
     round: u32,
     feedback: Option<&ChatMessage>,
     call: &CallResult,
@@ -1299,7 +1505,7 @@ fn write_requested_outputs(
     Ok(())
 }
 
-fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
+pub(crate) fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|error| {
@@ -1308,4 +1514,34 @@ fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
         }
     }
     fs::write(path, text).map_err(|error| format!("cannot write '{}': {error}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base_url_must_be_https_unless_it_is_this_machine() {
+        // Review fix M7.
+        for ok in [
+            "https://api.subq.ai/v1",
+            "HTTPS://example.com",
+            "http://localhost:8080/v1",
+            "http://127.0.0.1/v1",
+            "http://[::1]:9000",
+        ] {
+            assert!(check_base_url(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://api.subq.ai/v1",
+            "http://localhost@evil.example/v1",
+            "http://localhost.evil.example",
+            "ftp://localhost",
+            "api.subq.ai",
+            "http://127.0.0.1.evil.example",
+        ] {
+            let error = check_base_url(bad).expect_err(bad);
+            assert!(error.contains("https://"), "{error}");
+        }
+    }
 }

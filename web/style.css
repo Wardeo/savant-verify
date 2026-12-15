@@ -103,6 +103,11 @@ footer {
   margin: 0.6rem 0;
 }
 
+/* The hidden attribute must win over any display rule below (R40). */
+[hidden] {
+  display: none !important;
+}
+
 .field.checkbox {
   flex-direction: row;
   align-items: flex-start;
@@ -119,7 +124,9 @@ label {
 
 input[type="file"],
 input[type="password"],
-select {
+input[type="number"],
+select,
+textarea {
   font: inherit;
   padding: 0.4rem 0.5rem;
   border: 1px solid var(--line);
@@ -133,8 +140,15 @@ input[type="file"] {
   padding: 0.35rem;
 }
 
+textarea {
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+}
+
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 button:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--accent);
@@ -204,6 +218,14 @@ button:disabled {
 #cancel {
   background: transparent;
   color: var(--accent);
+}
+
+.run-reason {
+  min-height: 1.2em;
+  margin: 0.35rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--notrun);
 }
 
 .progress {
@@ -426,4 +448,312 @@ code {
   background: var(--code-bg);
   padding: 0.05rem 0.3rem;
   border-radius: 4px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Absence mode                                                        */
+/* ------------------------------------------------------------------ */
+
+.absence-claims {
+  border-top: 1px dashed var(--line);
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.example {
+  background: var(--code-bg);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.5rem 0;
+}
+
+.absence-preview {
+  border-top: 2px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.absence-preview-claim {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.8rem;
+  margin: 0.6rem 0;
+}
+
+.claim-heading {
+  margin: 0.1rem 0 0.3rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.claim-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.terms {
+  margin: 0.3rem 0;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.occurrence-count {
+  margin: 0.3rem 0;
+  font-weight: 600;
+}
+
+.file-counts {
+  margin: 0.2rem 0 0.4rem;
+  padding-left: 1.2rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.file-counts .more,
+.more {
+  list-style: none;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.warning {
+  color: var(--notrun);
+  font-weight: 600;
+  margin: 0.35rem 0;
+}
+
+.claims-errors-title {
+  color: var(--contradicted);
+  font-weight: 700;
+  margin: 0.6rem 0 0.2rem;
+}
+
+.claims-errors {
+  color: var(--contradicted);
+  margin: 0.2rem 0 0.5rem;
+  padding-left: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.absence-card {
+  border-left: 5px solid var(--line);
+  padding: 0.25rem 0 0.6rem 0.9rem;
+  margin: 1.4rem 0;
+  overflow-wrap: anywhere;
+}
+
+.absence-card.verdict-proven-absent {
+  border-left-color: var(--verified);
+}
+
+.absence-card.verdict-found {
+  border-left-color: var(--contradicted);
+}
+
+.absence-card.verdict-contested {
+  border-left-color: var(--notrun);
+}
+
+.absence-card.verdict-not-run {
+  border-left-color: var(--muted);
+}
+
+.absence-heading {
+  margin: 0.1rem 0 0.4rem;
+  font-size: 1.02rem;
+  line-height: 1.45;
+}
+
+.absence-sentence {
+  font-weight: 600;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.absence-card h4 {
+  margin: 0.9rem 0 0.35rem;
+  font-size: 0.98rem;
+}
+
+/* Verdict chips: each verdict also differs in shape, never color alone. */
+.verdict-chip {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 0.05rem 0.5rem;
+  vertical-align: 0.1em;
+  border: 2px solid currentColor;
+}
+
+.chip-proven-absent {
+  color: var(--verified);
+  border-radius: 999px;
+}
+
+.chip-found {
+  color: var(--contradicted);
+  border-radius: 2px;
+  border-width: 4px;
+}
+
+.chip-contested {
+  color: var(--notrun);
+  border-radius: 2px;
+  border-style: double;
+  border-width: 4px;
+}
+
+.chip-not-run {
+  color: var(--muted);
+  border-radius: 2px;
+  border-style: dashed;
+}
+
+.accounting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0.75rem;
+  max-width: 34rem;
+}
+
+.accounting-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.accounting progress {
+  width: 100%;
+  height: 1rem;
+  accent-color: var(--verified);
+}
+
+.verdict-found progress,
+.verdict-contested progress,
+.verdict-not-run progress {
+  accent-color: var(--notrun);
+}
+
+.absence-quotes {
+  margin: 0.5rem 0;
+}
+
+.absence-quote {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.7rem;
+  border-left: 4px solid var(--line);
+  background: var(--code-bg);
+  border-radius: 0 6px 6px 0;
+  max-width: 100%;
+}
+
+.absence-quote .where {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.absence-quote pre.quote {
+  margin: 0.3rem 0;
+  padding: 0;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+  max-width: 100%;
+  font-size: 0.85rem;
+}
+
+.mention-note {
+  margin: 0.2rem 0;
+  font-size: 0.9rem;
+}
+
+.not-counted {
+  color: var(--contradicted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 0.2rem 0;
+}
+
+.absence-beyond {
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.5rem 0.8rem;
+  margin: 0.9rem 0;
+}
+
+.absence-beyond h4 {
+  margin-top: 0.2rem;
+  color: var(--accent);
+}
+
+.absence-beyond .absence-quote {
+  border-left-color: var(--accent);
+}
+
+.absence-unrelated summary {
+  padding: 0.2rem 0;
+}
+
+.absence-unaccounted ul {
+  padding-left: 1.2rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.absence-reasons {
+  padding-left: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.caveat {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-style: italic;
+  margin: 0.75rem 0 0.2rem;
+}
+
+.searched-for {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 0.92rem;
+}
+
+.weakest {
+  border: 1px dashed var(--notrun);
+  border-radius: 6px;
+  padding: 0.4rem 0.7rem;
+}
+
+.absence-notes h3 {
+  font-size: 1rem;
+}
+
+@media (max-width: 480px) {
+  .site-header,
+  main,
+  footer {
+    padding: 0 0.7rem;
+  }
+
+  .panel {
+    padding: 0.75rem 0.8rem 1rem;
+  }
+
+  .absence-card {
+    padding-left: 0.6rem;
+  }
+
+  .verdict-chip {
+    font-size: 0.72rem;
+  }
 }

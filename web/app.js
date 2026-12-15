@@ -13,6 +13,13 @@ import init, {
   render_markdown,
   exit_code,
   version,
+  absence_prepare,
+  absence_finish,
+  absence_repair_messages,
+  absence_merge_round,
+  absence_replay_run,
+  absence_render_markdown,
+  absence_view,
 } from "./pkg/savant_verify_web.js";
 
 const API_URL = "https://api.subq.ai/v1/chat/completions";
@@ -20,12 +27,36 @@ const MODEL = "subq-savant-1.4";
 const MAX_INPUT_TOKENS = 3_600_000;
 const MAX_ITEMS = 60;
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const DEFAULT_MAX_OCCURRENCES = 300;
+
+// Lists are capped so a hostile or huge report never freezes the tab. Every
+// cap says how many were left out; the JSON download has them all.
+const QUOTE_CAP = 50;
+const UNRELATED_CAP = 100;
+const UNACCOUNTED_CAP = 50;
+const REASON_CAP = 100;
 
 const MODE_HELP = {
   transcript: "Claims: the agent session transcript. Evidence: git log, PR records, CI logs.",
   drift: "Claims: design docs, ADRs, README. Evidence: the repository's source code.",
   story:
     "Claims: Definition of Done rungs and agents' status notes. Evidence: PR diffs, review comments, CI logs.",
+  absence:
+    "Claims: one claims file (or pasted claims text). Evidence: the whole record to prove the claims absent from.",
+};
+
+const GENERIC_CLAIMS_HELP =
+  "The things to audit: the agent transcript, design docs and ADRs, or the Definition of Done and agents' status notes.";
+
+const ABSENCE_CLAIMS_HELP =
+  "One claims file (or pasted claims text): the negative claims to prove, each with the terms that would appear if it were false.";
+
+const DEMO_BASE = {
+  transcript: "./demo/transcript",
+  story: "./demo/story",
+  drift: "./demo/drift",
+  "drift-max": "./demo/drift-max",
+  absence: "./demo/absence",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -34,8 +65,11 @@ const ui = {
   version: $("version"),
   mode: $("mode"),
   modeHelp: $("mode-help"),
+  claimsHelp: $("claims-help"),
   claimsFiles: $("claims-files"),
   claimsFolder: $("claims-folder"),
+  claimsText: $("claims-text"),
+  absenceClaimsPanel: $("absence-claims-panel"),
   evidenceFiles: $("evidence-files"),
   evidenceFolder: $("evidence-folder"),
   claimsCount: $("claims-count"),
@@ -45,9 +79,13 @@ const ui = {
   apiKey: $("api-key"),
   estimate: $("estimate"),
   allowTruncate: $("allow-truncate"),
+  absencePreview: $("absence-preview"),
+  absenceRunOptions: $("absence-run-options"),
+  maxOccurrences: $("max-occurrences"),
   repairRounds: $("repair-rounds"),
   run: $("run"),
   cancel: $("cancel"),
+  runReason: $("run-reason"),
   progress: $("progress"),
   summary: $("report-summary"),
   groups: $("report-groups"),
@@ -70,6 +108,9 @@ const state = {
   markdown: "",
   controller: null,
   running: false,
+  claimsBlocked: false,
+  // [{id, path}] from the bundle of the current run or demo, for path:line.
+  fileIndex: [],
 };
 
 const skippedLog = { claims: [], evidence: [] };
@@ -138,6 +179,17 @@ function visible(input, maxChars = 400, singleLine = true) {
   return `${kept}…[+${total - keptChars} chars]`;
 }
 
+// Bound the work before `visible` walks a string: a model can return a
+// multi-megabyte quote, and only its head is ever shown.
+function head(input, maxCodeUnits) {
+  if (typeof input !== "string") return "";
+  if (input.length <= maxCodeUnits) return input;
+  let cut = input.slice(0, maxCodeUnits);
+  const last = cut.charCodeAt(cut.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1);
+  return cut;
+}
+
 // ---------------------------------------------------------------------------
 // Small helpers
 
@@ -152,6 +204,12 @@ function setProgress(message) {
   ui.progress.textContent = message;
 }
 
+function errorReason(error) {
+  if (!error) return "unknown error";
+  if (typeof error === "string") return error;
+  return error.message || String(error);
+}
+
 function formatBytes(bytes) {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
@@ -160,6 +218,12 @@ function formatBytes(bytes) {
 
 function formatNumber(value) {
   return Number(value || 0).toLocaleString("en-US");
+}
+
+// "1 file", "2 files": no "file(s)" anywhere on the page.
+function countOf(count, one, many) {
+  const number = Number(count) || 0;
+  return `${formatNumber(number)} ${number === 1 ? one : many}`;
 }
 
 function safeLine(value) {
@@ -198,6 +262,12 @@ function repairRoundsValue() {
   return Math.max(0, Math.min(3, number));
 }
 
+function maxOccurrencesValue() {
+  const number = Math.trunc(Number(ui.maxOccurrences.value));
+  if (!Number.isFinite(number) || number < 1) return DEFAULT_MAX_OCCURRENCES;
+  return Math.min(number, 1_000_000);
+}
+
 function completionContent(completion) {
   const choice = completion && completion.choices && completion.choices[0];
   const message = choice && choice.message;
@@ -229,18 +299,22 @@ async function readFiles(fileList) {
   for (const file of Array.from(fileList)) {
     const path = file.webkitRelativePath || file.name;
     if (file.size > MAX_FILE_BYTES) {
-      skipped.push({ path, reason: `larger than 4 MiB (${formatBytes(file.size)})` });
+      skipped.push({
+        path,
+        reason: `larger than 4 MiB (${formatBytes(file.size)})`,
+        cause: "too-large",
+      });
       continue;
     }
     let text;
     try {
       text = await file.text();
     } catch (error) {
-      skipped.push({ path, reason: `could not be read (${error.message})` });
+      skipped.push({ path, reason: `could not be read (${error.message})`, cause: "unreadable" });
       continue;
     }
     if (text.includes("\u0000")) {
-      skipped.push({ path, reason: "contains a NUL byte (looks binary)" });
+      skipped.push({ path, reason: "contains a NUL byte (looks binary)", cause: "nul-byte" });
       continue;
     }
     kept.push({ path, text });
@@ -280,30 +354,51 @@ function renderFileCounts() {
   ui.claimsCount.textContent =
     state.claims.length === 0
       ? "No claims files loaded."
-      : `${state.claims.length} claims file(s) loaded.`;
+      : `${countOf(state.claims.length, "claims file", "claims files")} loaded.`;
   ui.evidenceCount.textContent =
     state.evidence.length === 0
       ? "No evidence files loaded."
-      : `${state.evidence.length} evidence file(s) loaded.`;
+      : `${countOf(state.evidence.length, "evidence file", "evidence files")} loaded.`;
 }
 
 function inputsJson() {
+  const claims = [...state.claims];
+  if (state.mode === "absence") {
+    const pasted = ui.claimsText.value;
+    if (pasted.trim() !== "") claims.push({ path: "claims.md", text: pasted });
+  }
   return JSON.stringify([
-    ...state.claims.map((file) => ({ role: "claims", path: file.path, text: file.text })),
+    ...claims.map((file) => ({ role: "claims", path: file.path, text: file.text })),
     ...state.evidence.map((file) => ({ role: "evidence", path: file.path, text: file.text })),
   ]);
 }
 
+// Files the page could not read. In absence mode they go into the bundle, so
+// the run is INCOMPLETE exactly as in the CLI (review fix H1/R12).
+function skippedJson() {
+  return JSON.stringify(
+    [...skippedLog.claims, ...skippedLog.evidence].map((entry) => ({
+      path: entry.path,
+      reason: entry.reason,
+      cause: entry.cause || "unreadable",
+    }))
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Budget estimate
+// Budget estimate and the live absence check
 
 function refreshEstimate() {
   if (estimateTimer) clearTimeout(estimateTimer);
-  estimateTimer = setTimeout(computeEstimate, 150);
+  estimateTimer = setTimeout(computeEstimate, 200);
 }
 
 function computeEstimate() {
   if (!coreReady) return;
+  if (state.mode === "absence") {
+    computeAbsencePreview();
+    return;
+  }
   if (state.claims.length === 0 && state.evidence.length === 0) {
     ui.estimate.textContent = "Load files to see the token estimate.";
     return;
@@ -319,13 +414,286 @@ function computeEstimate() {
     );
     const prepared = JSON.parse(raw);
     const cuts = (prepared.bundle.truncations || []).length;
-    const suffix = cuts > 0 ? ` ${cuts} evidence file(s) would be truncated.` : "";
+    const suffix =
+      cuts > 0
+        ? ` ${countOf(cuts, "evidence file", "evidence files")} would be truncated.`
+        : "";
     ui.estimate.textContent = `Estimated input: ${formatNumber(
       prepared.estimated_tokens
     )} tokens of ${formatNumber(MAX_INPUT_TOKENS)}.${suffix}`;
   } catch (error) {
-    ui.estimate.textContent = `Cannot prepare this run: ${error.message}`;
+    ui.estimate.textContent = `Cannot prepare this run: ${errorReason(error)}`;
   }
+}
+
+function computeAbsencePreview() {
+  const box = ui.absencePreview;
+  box.textContent = "";
+  if (state.claims.length === 0 && ui.claimsText.value.trim() === "") {
+    box.append(
+      el(
+        "p",
+        "help",
+        "Add one claims file or paste claims text to see the claims check. No API key is needed."
+      )
+    );
+    setClaimsBlocked(false, "");
+    return;
+  }
+
+  const maxOccurrences = maxOccurrencesValue();
+  let prepared;
+  let budgetError = "";
+  try {
+    prepared = JSON.parse(
+      absence_prepare(
+        inputsJson(),
+        skippedJson(),
+        ensureNonce(),
+        MAX_INPUT_TOKENS,
+        ui.allowTruncate.checked,
+        maxOccurrences
+      )
+    );
+  } catch (error) {
+    // Over budget: the claims check is still worth showing, so retry without
+    // a budget and keep the budget problem beside it.
+    try {
+      prepared = JSON.parse(
+        absence_prepare(
+          inputsJson(),
+          skippedJson(),
+          ensureNonce(),
+          Number.MAX_SAFE_INTEGER,
+          false,
+          maxOccurrences
+        )
+      );
+    } catch (secondError) {
+      box.append(el("p", "warning", `Cannot check these claims: ${visible(errorReason(secondError), 300)}`));
+      setClaimsBlocked(true, "Fix the problem above before running.");
+      return;
+    }
+    budgetError = errorReason(error);
+  }
+  renderAbsencePreview(prepared, maxOccurrences, budgetError);
+}
+
+function renderAbsencePreview(prepared, maxOccurrences, budgetError) {
+  const box = ui.absencePreview;
+  box.textContent = "";
+  const frag = document.createDocumentFragment();
+  const errors = Array.isArray(prepared.claims_errors) ? prepared.claims_errors : [];
+
+  frag.append(
+    el(
+      "p",
+      "estimate",
+      `Estimated input: ${formatNumber(prepared.estimated_tokens)} tokens of ${formatNumber(
+        MAX_INPUT_TOKENS
+      )}.`
+    )
+  );
+
+  if (budgetError) {
+    frag.append(
+      el(
+        "p",
+        "warning",
+        `Over the input budget: ${visible(budgetError, 300)} An absence proof needs the whole record, so load fewer or smaller files.`
+      )
+    );
+  }
+
+  const truncations = (prepared.bundle && prepared.bundle.truncations) || [];
+  if (truncations.length > 0) {
+    frag.append(
+      el(
+        "p",
+        "warning",
+        `${countOf(
+          truncations.length,
+          "evidence file",
+          "evidence files"
+        )} would be truncated. Every claim would be NOT RUN, because an absence proof needs the whole record.`
+      )
+    );
+  }
+
+  const notRead = ((prepared.bundle && prepared.bundle.skipped) || []).filter(
+    (skip) => skip.kind === "involuntary"
+  );
+  if (notRead.length > 0) {
+    frag.append(
+      el(
+        "p",
+        "warning",
+        `${countOf(
+          notRead.length,
+          "path",
+          "paths"
+        )} could not be read, so the whole record was not read and every claim would be NOT RUN. To prove absence over the rest, reload the page and leave ${
+          notRead.length === 1 ? "it" : "them"
+        } out:`
+      )
+    );
+    const list = el("ul", "skipped-list");
+    for (const skip of notRead) {
+      list.append(el("li", null, `${visible(skip.path, 160)} (${visible(skip.reason, 160)})`));
+    }
+    frag.append(list);
+  }
+
+  if (errors.length > 0) {
+    frag.append(
+      el(
+        "p",
+        "claims-errors-title",
+        errors.length === 1 ? "1 claims error" : `${errors.length} claims errors`
+      )
+    );
+    const list = el("ul", "claims-errors");
+    for (const error of errors) {
+      const line = safeLine(error.line);
+      const prefix = line > 0 ? `line ${line}: ` : "";
+      list.append(el("li", null, `${prefix}${visible(error.message, 400)}`));
+    }
+    frag.append(list);
+  }
+
+  const claims = Array.isArray(prepared.claims) ? prepared.claims : [];
+  const scans = Array.isArray(prepared.scans) ? prepared.scans : [];
+  const bundleFiles = (prepared.bundle && prepared.bundle.files) || [];
+  const pathById = new Map(bundleFiles.map((file) => [file.id, file.path]));
+
+  if (errors.length === 0 && claims.length > 0) {
+    if (state.evidence.length === 0) {
+      frag.append(
+        el(
+          "p",
+          "warning",
+          "No evidence files loaded. With none, every claim would be PROVEN ABSENT on the weakest grounds."
+        )
+      );
+    }
+    for (const claim of claims) {
+      frag.append(renderAbsencePreviewClaim(claim, scans, pathById, maxOccurrences));
+    }
+  }
+
+  box.append(frag);
+
+  if (errors.length > 0) {
+    setClaimsBlocked(
+      true,
+      `Fix the ${errors.length === 1 ? "claims error" : `${errors.length} claims errors`} above before running.`
+    );
+  } else if (budgetError || truncations.length > 0) {
+    // Review fix R40: as in the CLI (R32), a cut record can only give NOT
+    // RUN, so the page does not spend a call on it.
+    setClaimsBlocked(true, "Over the input budget. Savant was not called: load fewer or smaller files.");
+  } else if (notRead.length > 0) {
+    // Review fix R40: as in the CLI (R38), unreadable files make every
+    // claim NOT RUN, so the page does not spend a call on them.
+    setClaimsBlocked(
+      true,
+      `${countOf(notRead.length, "file", "files")} could not be read. Savant was not called: reload the page and leave ${notRead.length === 1 ? "it" : "them"} out.`
+    );
+  } else {
+    setClaimsBlocked(false, "");
+  }
+}
+
+function renderAbsencePreviewClaim(claim, scans, pathById, maxOccurrences) {
+  const wrap = el("div", "absence-preview-claim");
+
+  const heading = el("p", "claim-heading");
+  heading.append(el("span", "claim-id", visible(claim.id, 80)));
+  heading.append(document.createTextNode(` ${visible(claim.statement, 300)}`));
+  wrap.append(heading);
+
+  const terms = el("p", "terms");
+  terms.append(el("strong", null, "Terms: "));
+  (claim.terms || []).forEach((term, index) => {
+    if (index > 0) terms.append(document.createTextNode(", "));
+    terms.append(el("code", null, visible(term, 80)));
+  });
+  wrap.append(terms);
+
+  const scan = scans.find((entry) => entry.claim_id === claim.id);
+  const occurrences = scan && Array.isArray(scan.occurrences) ? scan.occurrences : [];
+  const perFile = new Map();
+  for (const occurrence of occurrences) {
+    perFile.set(occurrence.file, (perFile.get(occurrence.file) || 0) + 1);
+  }
+  const entries = [...perFile.entries()].sort(
+    (left, right) => right[1] - left[1] || left[0].localeCompare(right[0])
+  );
+
+  wrap.append(
+    el(
+      "p",
+      "occurrence-count",
+      `${occurrences.length} ${occurrences.length === 1 ? "occurrence" : "occurrences"} in ${
+        entries.length
+      } ${entries.length === 1 ? "file" : "files"}.`
+    )
+  );
+
+  if (entries.length > 0) {
+    const list = el("ul", "file-counts");
+    for (const [id, count] of entries.slice(0, 10)) {
+      list.append(el("li", null, `${visible(pathById.get(id) || id, 160)}: ${count}`));
+    }
+    if (entries.length > 10) {
+      list.append(el("li", "more", `… and ${entries.length - 10} more files`));
+    }
+    wrap.append(list);
+  }
+
+  if (occurrences.length === 0) {
+    wrap.append(
+      el(
+        "p",
+        "warning",
+        "Its terms appear nowhere in the evidence. If Savant finds no paraphrase either, it will be PROVEN ABSENT on the weakest grounds. Consider adding terms."
+      )
+    );
+  }
+  // Near-misses: a term inside a longer word. They never change a verdict;
+  // the same line as the CLI dry run.
+  const stats = scan && Array.isArray(scan.term_stats) ? scan.term_stats : [];
+  for (const stat of stats) {
+    const inside = safeLine(stat.inside_words);
+    if (inside === 0) continue;
+    const forms = (Array.isArray(stat.examples) ? stat.examples : [])
+      .slice(0, 3)
+      .map((form) => `"${visible(form, 80)}"`)
+      .join(", ");
+    wrap.append(
+      el(
+        "p",
+        "warning near-miss",
+        `${visible(claim.id, 80)} term "${visible(stat.term, 80)}": ${countOf(
+          safeLine(stat.whole_word),
+          "whole-word match",
+          "whole-word matches"
+        )}; ${formatNumber(inside)} more inside longer words (${forms}). Add those forms as terms if they should count.`
+      )
+    );
+  }
+  if (occurrences.length > maxOccurrences) {
+    wrap.append(
+      el(
+        "p",
+        "warning",
+        `${countOf(occurrences.length, "occurrence", "occurrences")}, more than the cap of ${formatNumber(
+          maxOccurrences
+        )}. It will be NOT RUN. Use narrower terms.`
+      )
+    );
+  }
+  return wrap;
 }
 
 // ---------------------------------------------------------------------------
@@ -450,16 +818,26 @@ async function streamCompletion(messages, signal, label = "") {
     };
   } catch (error) {
     if (error && error.name === "AbortError") return null;
-    return { error: error.message || String(error) };
+    return { error: errorReason(error) };
   } finally {
     clearInterval(timer);
   }
 }
 
+function updateRunButton() {
+  ui.run.disabled = state.running || state.claimsBlocked;
+  ui.cancel.disabled = !state.running;
+}
+
 function setRunning(running) {
   state.running = running;
-  ui.run.disabled = running;
-  ui.cancel.disabled = !running;
+  updateRunButton();
+}
+
+function setClaimsBlocked(blocked, reason) {
+  state.claimsBlocked = blocked;
+  ui.runReason.textContent = reason || "";
+  updateRunButton();
 }
 
 function cancelRun() {
@@ -473,8 +851,12 @@ async function runAudit() {
     ui.apiKey.focus();
     return;
   }
-  if (state.claims.length === 0) {
-    setProgress("Add at least one claims file.");
+
+  const isAbsence = state.mode === "absence";
+  const hasClaims =
+    state.claims.length > 0 || (isAbsence && ui.claimsText.value.trim() !== "");
+  if (!hasClaims) {
+    setProgress(isAbsence ? "Add one claims file or paste claims text." : "Add at least one claims file.");
     return;
   }
   if (state.evidence.length === 0) {
@@ -482,24 +864,44 @@ async function runAudit() {
     return;
   }
 
+  const maxOccurrences = maxOccurrencesValue();
   let prepared;
   try {
-    prepared = JSON.parse(
-      prepare(
-        state.mode,
-        inputsJson(),
-        ensureNonce(),
-        MAX_INPUT_TOKENS,
-        ui.allowTruncate.checked,
-        MAX_ITEMS
-      )
-    );
+    prepared = isAbsence
+      ? JSON.parse(
+          absence_prepare(
+            inputsJson(),
+            skippedJson(),
+            ensureNonce(),
+            MAX_INPUT_TOKENS,
+            ui.allowTruncate.checked,
+            maxOccurrences
+          )
+        )
+      : JSON.parse(
+          prepare(
+            state.mode,
+            inputsJson(),
+            ensureNonce(),
+            MAX_INPUT_TOKENS,
+            ui.allowTruncate.checked,
+            MAX_ITEMS
+          )
+        );
   } catch (error) {
-    setProgress(`Cannot prepare this run: ${error.message}`);
+    setProgress(`Cannot prepare this run: ${errorReason(error)}`);
     return;
   }
 
+  if (isAbsence && (prepared.claims_errors || []).length > 0) {
+    setProgress("Fix the claims errors first.");
+    computeAbsencePreview();
+    return;
+  }
+
+  state.fileIndex = (prepared.bundle && prepared.bundle.files) || [];
   const bundleJson = JSON.stringify(prepared.bundle);
+  const kind = isAbsence ? "absence" : "audit";
   state.controller = new AbortController();
   setRunning(true);
   setProgress("Calling Savant…");
@@ -510,6 +912,33 @@ async function runAudit() {
   let cancelled = false;
   let endedEarly = false;
 
+  const finishReport = (apiResponse) =>
+    isAbsence
+      ? absence_finish(bundleJson, JSON.stringify(apiResponse), maxOccurrences)
+      : finish(bundleJson, JSON.stringify(apiResponse));
+
+  const repairMessages = (prior, report) =>
+    isAbsence
+      ? absence_repair_messages(
+          bundleJson,
+          JSON.stringify(prior),
+          priorReplyContent,
+          report,
+          maxOccurrences,
+        )
+      : repair_request(bundleJson, JSON.stringify(prior), priorReplyContent, report, MAX_ITEMS);
+
+  const mergeRound = (report, round, apiResponse) =>
+    isAbsence
+      ? absence_merge_round(
+          bundleJson,
+          report,
+          round,
+          JSON.stringify(apiResponse),
+          maxOccurrences
+        )
+      : merge_repair(bundleJson, report, round, JSON.stringify(apiResponse));
+
   try {
     const outcome = await streamCompletion(messages, state.controller.signal);
     if (outcome === null) {
@@ -517,14 +946,14 @@ async function runAudit() {
     } else {
       const apiResponse = outcome.error ? { error: outcome.error } : outcome.completion;
       try {
-        reportJson = finish(bundleJson, JSON.stringify(apiResponse));
+        reportJson = finishReport(apiResponse);
       } catch (error) {
-        setProgress(`Could not build the report: ${error.message}`);
+        setProgress(`Could not build the report: ${errorReason(error)}`);
         endedEarly = true;
       }
 
       if (reportJson) {
-        showReport(reportJson);
+        showReport(reportJson, kind);
         if (outcome.error) {
           setProgress(`The call failed: ${outcome.error}`);
           endedEarly = true;
@@ -535,17 +964,9 @@ async function runAudit() {
             const round = offset + 2;
             let request;
             try {
-              request = JSON.parse(
-                repair_request(
-                  bundleJson,
-                  JSON.stringify(messages),
-                  priorReplyContent,
-                  reportJson,
-                  MAX_ITEMS
-                )
-              );
+              request = JSON.parse(repairMessages(messages, reportJson));
             } catch (error) {
-              setProgress(`Repair round ${round}: ${error.message}`);
+              setProgress(`Repair round ${round}: ${errorReason(error)}`);
               endedEarly = true;
               break;
             }
@@ -567,18 +988,13 @@ async function runAudit() {
               ? { error: repairOutcome.error }
               : repairOutcome.completion;
             try {
-              reportJson = merge_repair(
-                bundleJson,
-                reportJson,
-                round,
-                JSON.stringify(repairApiResponse)
-              );
+              reportJson = mergeRound(reportJson, round, repairApiResponse);
             } catch (error) {
-              setProgress(`Repair round ${round}: ${error.message}`);
+              setProgress(`Repair round ${round}: ${errorReason(error)}`);
               endedEarly = true;
               break;
             }
-            showReport(reportJson);
+            showReport(reportJson, kind);
 
             if (repairOutcome.error) {
               setProgress(`Repair round ${round} failed: ${repairOutcome.error}`);
@@ -607,32 +1023,50 @@ async function runAudit() {
 // ---------------------------------------------------------------------------
 // Report rendering (DOM APIs and textContent only)
 
-function showReport(reportJson) {
+function showReport(reportJson, kind = "audit") {
   let report;
   try {
     report = JSON.parse(reportJson);
   } catch (error) {
-    setProgress(`The report was not valid JSON: ${error.message}`);
+    setProgress(`The report was not valid JSON: ${errorReason(error)}`);
     return;
   }
 
   state.report = report;
   state.reportJson = reportJson;
+  state.markdown = "";
   try {
-    state.markdown = render_markdown(reportJson);
+    state.markdown =
+      kind === "absence" ? absence_render_markdown(reportJson) : render_markdown(reportJson);
   } catch {
     state.markdown = "";
   }
 
-  renderSummary(report, reportJson);
-  renderGroups(report);
-  renderNotes(report);
+  if (kind === "absence") {
+    let view;
+    try {
+      view = JSON.parse(absence_view(reportJson, "the JSON download"));
+    } catch (error) {
+      setProgress(`Could not render the absence report: ${errorReason(error)}`);
+      return;
+    }
+    renderAbsenceSummary(view);
+    renderAbsenceClaims(view);
+    renderAbsenceNotes(view);
+  } else {
+    renderSummary(report, reportJson);
+    renderGroups(report);
+    renderNotes(report);
+  }
 
   ui.downloadMd.disabled = state.markdown === "";
   ui.downloadJson.disabled = false;
   if (state.markdown) {
     ui.markdownOutput.textContent = state.markdown;
     ui.markdownDetails.hidden = false;
+  } else if (kind === "absence") {
+    ui.markdownOutput.textContent = "";
+    ui.markdownDetails.hidden = true;
   }
 }
 
@@ -870,6 +1304,286 @@ function renderNotes(report) {
 }
 
 // ---------------------------------------------------------------------------
+// Absence report rendering
+//
+// Every sentence comes from the core's view model (`absence_view`), built by
+// the same Rust code as the text and Markdown reports, so the page cannot
+// disagree with them. This section only lays the view out: every string is
+// inserted with textContent and passed through `visible` as a second layer,
+// and long lists are capped.
+
+function viewText(value, maxChars = 600, singleLine = true) {
+  return visible(head(typeof value === "string" ? value : "", maxChars * 4), maxChars, singleLine);
+}
+
+function viewList(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function renderAbsenceSummary(view) {
+  ui.summary.textContent = "";
+  const bar = el("div", "summary absence-summary");
+  bar.append(el("p", "counts", viewText(view.summary, 400)));
+
+  const complete = view.complete === true;
+  bar.append(
+    el(
+      "p",
+      `status status-${complete ? "complete" : "incomplete"}`,
+      `Run status: ${viewText(view.status, 20)}`
+    )
+  );
+
+  if (!complete) {
+    const banner = el("div", "banner");
+    banner.setAttribute("role", "alert");
+    banner.append(el("p", "banner-title", "INCOMPLETE"));
+    const list = el("ul");
+    for (const reason of viewList(view.incomplete_reasons).slice(0, REASON_CAP)) {
+      list.append(el("li", null, viewText(reason, 500)));
+    }
+    appendMore(list, "li", viewList(view.incomplete_reasons).length, REASON_CAP, view);
+    banner.append(list);
+    bar.append(banner);
+  }
+
+  if (view.scope) bar.append(el("p", "help", viewText(view.scope, 600)));
+  if (view.beyond_terms) bar.append(el("p", "help", viewText(view.beyond_terms, 300)));
+
+  ui.summary.append(bar);
+}
+
+// "… and 12 more (see the JSON download for all)".
+function appendMore(parent, tag, total, cap, view) {
+  if (total <= cap) return;
+  parent.append(
+    el(tag, "more", `… and ${formatNumber(total - cap)} more (${viewText(view.see_all, 200)})`)
+  );
+}
+
+function renderAbsenceClaims(view) {
+  ui.groups.textContent = "";
+  const claims = viewList(view.claims);
+  if (claims.length === 0) {
+    ui.groups.append(el("p", "help", "No claims in this report."));
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  claims.forEach((claim, index) => frag.append(renderAbsenceClaim(claim, index, view)));
+  ui.groups.append(frag);
+}
+
+const VERDICT_CLASSES = {
+  PROVEN_ABSENT: "proven-absent",
+  FOUND: "found",
+  CONTESTED: "contested",
+  NOT_RUN: "not-run",
+};
+
+function absenceVerdictClass(verdict) {
+  return VERDICT_CLASSES[verdict] || "not-run";
+}
+
+function verdictChip(claim) {
+  return el(
+    "span",
+    `verdict-chip chip-${absenceVerdictClass(claim.verdict)}`,
+    viewText(claim.verdict_label, 20)
+  );
+}
+
+function renderAbsenceClaim(claim, index, view) {
+  const card = el("article", `item absence-card verdict-${absenceVerdictClass(claim.verdict)}`);
+
+  const heading = el("h3", "absence-heading");
+  heading.append(verdictChip(claim));
+  if (claim.id) heading.append(el("span", "claim-id", ` [${viewText(claim.id, 80)}]`));
+  heading.append(document.createTextNode(` ${viewText(claim.statement, 300)}`));
+  card.append(heading);
+
+  card.append(el("p", "absence-sentence", viewText(claim.headline, 2000)));
+  if (claim.warning) card.append(el("p", "warning weakest", viewText(claim.warning, 300)));
+
+  card.append(renderAccounting(claim, index));
+
+  const terms = el("p", "terms");
+  terms.append(el("strong", null, "Terms: "));
+  viewList(claim.terms).forEach((term, termIndex) => {
+    if (termIndex > 0) terms.append(document.createTextNode(", "));
+    terms.append(el("code", null, viewText(term, 80)));
+  });
+  card.append(terms);
+
+  const reasons = viewList(claim.reasons);
+  if (reasons.length > 0) {
+    const box = el("section", "absence-reasons-box");
+    box.append(el("h4", null, "Why it is NOT RUN"));
+    const list = el("ul", "absence-reasons");
+    for (const reason of reasons.slice(0, REASON_CAP)) {
+      list.append(el("li", null, viewText(reason, 2000)));
+    }
+    appendMore(list, "li", reasons.length, REASON_CAP, view);
+    box.append(list);
+    card.append(box);
+  }
+
+  for (const group of viewList(claim.groups)) {
+    card.append(renderQuoteGroup(group, view));
+  }
+  card.append(renderUnaccountedPlaces(claim, view));
+
+  if (claim.searched_for) card.append(el("p", "searched-for", viewText(claim.searched_for, 500)));
+  if (claim.explanation) card.append(el("p", "explanation", viewText(claim.explanation, 500)));
+
+  const history = viewList(claim.history);
+  if (history.length > 0) {
+    const details = el("details", "absence-history");
+    details.append(el("summary", null, `History (${countOf(history.length, "round", "rounds")})`));
+    const list = el("ul");
+    for (const line of history.slice(0, REASON_CAP)) list.append(el("li", null, viewText(line, 600)));
+    details.append(list);
+    card.append(details);
+  }
+
+  if (claim.caveat) card.append(el("p", "caveat", viewText(claim.caveat, 200)));
+  return card;
+}
+
+function renderAccounting(claim, index) {
+  const total = Math.max(0, safeLine(claim.occurrences));
+  const accounted = Math.max(0, Math.min(safeLine(claim.accounted), total));
+  const wrap = el("div", "accounting");
+  const id = `accounting-${index}`;
+  const label = el("label", "accounting-label", viewText(claim.accounting, 120));
+  label.setAttribute("for", id);
+  const bar = el("progress");
+  bar.id = id;
+  bar.max = Math.max(total, 1);
+  bar.value = accounted;
+  bar.textContent = `${accounted} of ${total}`;
+  wrap.append(label, bar);
+  return wrap;
+}
+
+function renderQuote(item, extraClass, showStance) {
+  const quote = el("blockquote", `absence-quote${extraClass ? ` ${extraClass}` : ""}`);
+  const where =
+    showStance && item.stance
+      ? `${viewText(item.stance, 40)} ${viewText(item.place, 240)}`
+      : viewText(item.place, 240);
+  quote.append(el("p", "where", where));
+  if (item.note) quote.append(el("p", "mention-note", viewText(item.note, 400)));
+  if (item.quote) {
+    const pre = el("pre", "quote");
+    pre.textContent = viewText(item.quote, 600, false);
+    quote.append(pre);
+  }
+  const problems = viewList(item.problems);
+  if (problems.length > 0) {
+    const list = el("ul", "check-reasons");
+    for (const problem of problems) list.append(el("li", null, viewText(problem, 600)));
+    quote.append(list);
+  }
+  return quote;
+}
+
+const GROUP_CLASSES = {
+  asserting: { section: "absence-quotes", quote: "" },
+  denying: { section: "absence-quotes", quote: "" },
+  beyond_terms: { section: "absence-beyond", quote: "beyond" },
+  unrelated: { section: "absence-unrelated", quote: "" },
+  did_not_check_out: { section: "absence-quotes absence-failed", quote: "not-counted-quote" },
+};
+
+function renderQuoteGroup(group, view) {
+  const items = viewList(group.items);
+  if (items.length === 0) return document.createDocumentFragment();
+  const classes = GROUP_CLASSES[group.key] || { section: "absence-quotes", quote: "" };
+  const title = `${viewText(group.title, 80)} (${formatNumber(items.length)})`;
+  const cap = group.key === "unrelated" ? UNRELATED_CAP : QUOTE_CAP;
+
+  const frag = document.createDocumentFragment();
+  const showStance = group.key === "beyond_terms" || group.key === "did_not_check_out";
+  for (const item of items.slice(0, cap)) frag.append(renderQuote(item, classes.quote, showStance));
+  appendMore(frag, "p", items.length, cap, view);
+
+  if (group.key === "unrelated") {
+    const details = el("details", classes.section);
+    details.append(el("summary", null, title));
+    details.append(frag);
+    return details;
+  }
+  const section = el("section", classes.section);
+  section.append(el("h4", null, title));
+  if (group.key === "beyond_terms") {
+    section.append(el("p", "help", "These are what a keyword search cannot find."));
+  }
+  section.append(frag);
+  return section;
+}
+
+function renderUnaccountedPlaces(claim, view) {
+  const items = viewList(claim.unaccounted);
+  if (items.length === 0) return document.createDocumentFragment();
+
+  const section = el("section", "absence-unaccounted");
+  section.append(
+    el("h4", null, `Places not explained by a checked quote (${formatNumber(items.length)})`)
+  );
+  const list = el("ul");
+  const frag = document.createDocumentFragment();
+  for (const item of items.slice(0, UNACCOUNTED_CAP)) frag.append(el("li", null, viewText(item, 240)));
+  appendMore(frag, "li", items.length, UNACCOUNTED_CAP, view);
+  list.append(frag);
+  section.append(list);
+  return section;
+}
+
+function renderAbsenceNotes(view) {
+  ui.notes.textContent = "";
+  const box = el("div", "notes absence-notes");
+
+  const passes = viewList(view.passes);
+  if (passes.length > 0) {
+    box.append(el("h3", null, "Repair passes"));
+    const list = el("ul");
+    for (const line of passes) list.append(el("li", null, viewText(line, 600)));
+    box.append(list);
+  }
+
+  if (view.coverage_notes) box.append(el("p", "coverage-notes", viewText(view.coverage_notes, 500)));
+
+  const runNotes = viewList(view.run_notes);
+  if (runNotes.length > 0) {
+    box.append(el("h3", null, "Run notes"));
+    const list = el("ul");
+    for (const note of runNotes.slice(0, UNRELATED_CAP)) list.append(el("li", null, viewText(note, 500)));
+    appendMore(list, "li", runNotes.length, UNRELATED_CAP, view);
+    box.append(list);
+  }
+
+  const skipped = viewList(view.skipped);
+  if (skipped.length > 0) {
+    const details = el("details", "absence-skipped");
+    details.append(el("summary", null, `Skipped paths (${formatNumber(skipped.length)})`));
+    const list = el("ul");
+    const frag = document.createDocumentFragment();
+    for (const line of skipped.slice(0, UNRELATED_CAP)) frag.append(el("li", null, viewText(line, 400)));
+    appendMore(frag, "li", skipped.length, UNRELATED_CAP, view);
+    list.append(frag);
+    details.append(list);
+    box.append(details);
+  }
+
+  if (view.what_this_proves) {
+    box.append(el("h3", null, "What this proves"));
+    box.append(el("p", null, viewText(view.what_this_proves, 1000)));
+  }
+
+  ui.notes.append(box);
+}
+
+// ---------------------------------------------------------------------------
 // Downloads and demos
 
 function download(text, filename, type) {
@@ -903,23 +1617,48 @@ async function loadDemo() {
   if (!name) return;
   setProgress(`Loading the ${name} demo…`);
   try {
+    const base = DEMO_BASE[name] || `./demo/${name}`;
     const [bundleText, responseText] = await Promise.all([
-      fetchText(`./demo/${name}/bundle.json`),
-      fetchText(`./demo/${name}/response.json`),
+      fetchText(`${base}/bundle.json`),
+      fetchText(`${base}/response.json`),
     ]);
     const repairs = [];
     // Round 1 is the original audit (response.json); saved repair rounds are
     // numbered from 2, as the CLI writes them. Review fix R7: starting at 1
     // hit a 404 and silently replayed without any repair round.
     for (let number = 2; ; number += 1) {
-      const text = await fetchOptionalText(`./demo/${name}/repair-${number}.json`);
+      const text = await fetchOptionalText(`${base}/repair-${number}.json`);
       if (text === null) break;
       repairs.push(JSON.parse(text));
     }
-    showReport(replay_run(bundleText, responseText, JSON.stringify(repairs)));
+
+    if (name === "absence") {
+      try {
+        const bundle = JSON.parse(bundleText);
+        state.fileIndex = Array.isArray(bundle.files) ? bundle.files : [];
+      } catch {
+        state.fileIndex = [];
+      }
+      let maxOccurrences = DEFAULT_MAX_OCCURRENCES;
+      try {
+        const saved = JSON.parse(responseText);
+        const value = saved && saved.meta ? saved.meta.max_occurrences : undefined;
+        if (Number.isFinite(Number(value)) && Number(value) >= 1) {
+          maxOccurrences = Math.trunc(Number(value));
+        }
+      } catch {
+        // The core reports a bad saved response; the default cap is fine.
+      }
+      showReport(
+        absence_replay_run(bundleText, responseText, JSON.stringify(repairs), maxOccurrences),
+        "absence"
+      );
+    } else {
+      showReport(replay_run(bundleText, responseText, JSON.stringify(repairs)), "audit");
+    }
     setProgress(`Demo "${name}" replayed. No API call was made.`);
   } catch (error) {
-    setProgress(`Could not load the ${name} demo: ${error.message}`);
+    setProgress(`Could not load the ${name} demo: ${errorReason(error)}`);
   }
 }
 
@@ -930,10 +1669,28 @@ function updateModeHelp() {
   ui.modeHelp.textContent = MODE_HELP[state.mode] || "";
 }
 
+function applyModeUi() {
+  const isAbsence = state.mode === "absence";
+  ui.absenceClaimsPanel.hidden = !isAbsence;
+  ui.absencePreview.hidden = !isAbsence;
+  ui.absenceRunOptions.hidden = !isAbsence;
+  // Review fix R40: absence never truncates, so it offers no such option.
+  ui.allowTruncate.closest(".field").hidden = isAbsence;
+  if (isAbsence) ui.allowTruncate.checked = false;
+  ui.estimate.hidden = isAbsence;
+  ui.claimsHelp.textContent = isAbsence ? ABSENCE_CLAIMS_HELP : GENERIC_CLAIMS_HELP;
+  ui.run.textContent = isAbsence ? "Prove absence with Savant" : "Audit with Savant";
+  if (!isAbsence) {
+    ui.absencePreview.textContent = "";
+    setClaimsBlocked(false, "");
+  }
+  updateModeHelp();
+}
+
 function wireEvents() {
   ui.mode.addEventListener("change", () => {
     state.mode = ui.mode.value;
-    updateModeHelp();
+    applyModeUi();
     regenerateNonce();
     refreshEstimate();
   });
@@ -942,12 +1699,15 @@ function wireEvents() {
   ui.claimsFolder.addEventListener("change", () => importFiles("claims", ui.claimsFolder));
   ui.evidenceFiles.addEventListener("change", () => importFiles("evidence", ui.evidenceFiles));
   ui.evidenceFolder.addEventListener("change", () => importFiles("evidence", ui.evidenceFolder));
+  ui.claimsText.addEventListener("input", refreshEstimate);
 
   ui.apiKey.addEventListener("input", () => {
     state.apiKey = ui.apiKey.value.trim();
   });
 
   ui.allowTruncate.addEventListener("change", refreshEstimate);
+  ui.maxOccurrences.addEventListener("change", refreshEstimate);
+  ui.maxOccurrences.addEventListener("input", refreshEstimate);
   ui.repairRounds.addEventListener("change", () => {
     ui.repairRounds.value = String(repairRoundsValue());
   });
@@ -966,7 +1726,7 @@ function wireEvents() {
 
 async function main() {
   wireEvents();
-  updateModeHelp();
+  applyModeUi();
   renderFileCounts();
 
   try {
@@ -976,7 +1736,7 @@ async function main() {
     refreshEstimate();
   } catch (error) {
     setProgress(
-      `Could not load the WebAssembly core: ${error.message}. ` +
+      `Could not load the WebAssembly core: ${errorReason(error)}. ` +
         "Build it with: wasm-pack build crates/web --target web --out-dir ../../web/pkg"
     );
   }

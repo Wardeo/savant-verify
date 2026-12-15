@@ -5,13 +5,14 @@ evidence in one request and gives every claim a verdict with a quoted citation.
 Then deterministic Rust code, with no model in the loop, checks every citation
 against the input. Savant never gets the last word.
 
-## Three modes, one engine
+## Four modes, one engine
 
 | Mode | Claims (things to audit) | Evidence (things that can prove or disprove) |
 |---|---|---|
 | `transcript` | An agent session transcript | git log, PR records, CI logs |
 | `drift` | Design docs, ADRs, README | The repo's source code |
 | `story` | Definition of Done rungs + agents' status notes | PR diffs, review comments, CI logs |
+| `absence` | Negative claims, each with the terms that would appear if it were false | The whole record. Every occurrence must be explained; see [ABSENCE.md](ABSENCE.md) |
 
 Every input file gets a **role**: `claims` or `evidence`. Words in a claims file
 never prove anything. That rule is enforced in code, not just requested in the
