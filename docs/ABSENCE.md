@@ -33,8 +33,8 @@ characters after trimming. The next non-blank line must start with `terms:`
 each, at most 20 per claim, and may not repeat within a claim
 (case-insensitively). At most 50 claims and 200 terms are allowed in one file.
 
-Every problem is collected, not just the first. Each error names its 1-based
-line and says how to fix it. Ids
+Every problem is collected, not just the first. Each error names the claims
+file and its 1-based line (`claims.md line 3: ...`) and says how to fix it. Ids
 and terms echoed in an error are escaped onto one line, so a hostile claims file
 cannot write control sequences to the terminal. A line like `##A1 x` or
 `##\tA1 x` looks like a heading but would be ignored, so it is an error ("needs
@@ -62,6 +62,12 @@ next) is an occurrence on both lines, recorded in the occurrence's
 Each evidence line is skeletonized once and reused for every term. The result
 per claim is one entry per matching line, with the file id, line number and the
 terms that hit it.
+
+Terms match whole words, so `symbolic link` does not match `symbolic links`.
+The scan also counts these near-misses per term (`term_stats`: whole-word
+matches, matches inside longer words, and up to 3 example forms). Near-misses
+never become occurrences and never change a verdict; the dry run lists them so
+the forms can be added as terms.
 
 ## Skipped paths
 
@@ -140,8 +146,9 @@ Then, for each claim:
 
 1. **NOT RUN** if any of these hold. Every reason that holds is listed.
    - The run is INCOMPLETE: call error, unparseable reply, `finish_reason` not
-     `stop`, zero claims in the reply, any evidence file was truncated, or any
-     involuntary skip. An absence proof needs the whole scope, so these name the files.
+     `stop`, zero claims in the reply, any evidence file was truncated (only
+     possible in runs saved by older versions; see below), or any involuntary
+     skip. An absence proof needs the whole scope, so these name the files.
    - The reply has no entry for this claim, or has more than one entry for it
      (an ambiguous answer is never resolved by picking one). Reply entries whose
      id matches no claim become run notes.
@@ -195,6 +202,18 @@ an earlier round must reappear in the repair (same file, same quote, still
 dropped or reversed a checked counterexample at path:line (F12); a repair may
 fix citations, not remove a counterexample." That claim is not repaired again.
 
+The repair turn is written for Savant (file ids, its own vocabulary) and lists
+at most `--max-occurrences` unaccounted occurrences per claim. The reasons in
+the report are written for a person (paths, and what to do next).
+
+## Budget
+
+Absence never cuts evidence: a cut record proves nothing. An over-budget run is
+refused before any call (exit 2), with or without `--allow-truncate`: "Evidence
+must be cut to fit, so every claim would be NOT RUN. Not calling Savant. Narrow
+with --exclude/--ext, or raise --max-input-tokens." Reports saved by older
+versions that did truncate still replay as INCOMPLETE.
+
 ## Security rules
 
 - Claims text and evidence text are untrusted. Every outside string shown
@@ -223,16 +242,37 @@ fix citations, not remove a counterexample." That claim is not repaired again.
 
 ## Reports
 
-The text report starts with one summary line, then one block per claim, verdict
-first. Asserting and denying quotes carry a location. Mentions found beyond the
-terms are listed separately. Unrelated mentions are counted in text and listed
-in full in Markdown. Every PROVEN ABSENT and CONTESTED block ends with:
-"Quotes are checked by code; stances are Savant's reading."
+The text report starts with one summary line that always shows every count,
+problems first: "Absence: 1 found · 1 contested · 1 not run · 1 proven absent
+(4 claims, 101 evidence files)". If scope skips exist, the next line counts
+them. Then one block per claim, verdict first, with a reason a person can act
+on: FOUND says "The claim is false: 1 place asserts it (docs/x.md:12 (F3))."
+Every place is shown as `path:line (F-id)`, from the report's `file_index`.
 
-The Markdown report has the same content and order, plus a summary table and a
-closing "What this proves" section. Long lists may be capped in text or
-Markdown, but a cap always says how many were left out and that `report.json`
-has them all. The JSON report is never capped: it is the complete record.
+Quotes sit under "Asserting quotes", "Denying quotes" and "Found beyond the
+terms". Quotes that failed their check are listed separately under "Quotes that
+did not check out (not counted)", each with its check reasons, including the
+relocation hint ("the exact quote does appear at docs/x.md:65 (F32)"). Unrelated
+mentions are counted in text and listed in Markdown. Every PROVEN ABSENT and
+CONTESTED block ends with: "Quotes are checked by code; stances are Savant's
+reading." Repair rounds read like "Second pass: re-asked Savant about 2 claims;
+1 answer changed."
+
+The Markdown report has the same content and order, plus a summary table
+(Claim, Verdict, Statement, Occurrences, Read and explained, Mentions), the
+skipped paths, and a closing "What this proves" section. Long lists may be
+capped in text or Markdown; a cap always says how many were left out and points
+at the `--json` file, or says "rerun with --json FILE to see all". The JSON
+report is never capped: it is the complete record.
+
+## Dry run
+
+`--dry-run` needs no API key. It prints, per claim, the statement, terms,
+occurrence count and the top 10 files by path; then warnings (terms that never
+appear, claims over `--max-occurrences`, near-misses, unreadable paths in
+full); then "Budget: 858,241 of 3,600,000 tokens. OK." and the next step. The
+file index and skipped paths are collapsed to one line each; `--verbose` lists
+them.
 
 ## Replay and saved runs
 

@@ -83,9 +83,17 @@ fn absence_dry_run_needs_no_key_and_prints_occurrences() {
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("A1: 1 occurrence"), "{stdout}");
-    assert!(stdout.contains("daemon.log"), "{stdout}");
-    assert!(!stdout.contains("SUBQ_API_KEY"), "{stdout}");
+    assert!(stdout.starts_with("A1  No daemon\n"), "{stdout}");
+    assert!(stdout.contains("  1 occurrence in 1 file:"), "{stdout}");
+    assert!(stdout.contains("daemon.log (F2): 1"), "{stdout}");
+    // UX 4: the answer first, then the budget and the next step.
+    let budget = stdout.find("Budget: ").expect("budget line");
+    let next = stdout
+        .find("Next: run again without --dry-run (needs SUBQ_API_KEY).")
+        .expect("next line");
+    let index = stdout.find("Index: 2 files").expect("index line");
+    assert!(budget < next && next < index, "{stdout}");
+    assert!(stdout.contains(" tokens. OK."), "{stdout}");
 }
 
 #[test]
@@ -108,7 +116,11 @@ fn absence_refuses_two_claims_files() {
 
     assert_eq!(output.status.code(), Some(2));
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("exactly one claims file"), "{stderr}");
+    assert!(
+        stderr.contains("Only one --claims file is allowed; got "),
+        "{stderr}"
+    );
+    assert!(stderr.contains("Merge them into one file."), "{stderr}");
     assert!(!stderr.contains("SUBQ_API_KEY"), "{stderr}");
 }
 
@@ -129,8 +141,9 @@ fn absence_claims_errors_exit_2_before_any_call() {
 
     assert_eq!(output.status.code(), Some(2));
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("line 1"), "{stderr}");
+    assert!(stderr.contains("claims.md line 1: "), "{stderr}");
     assert!(stderr.contains("terms:"), "{stderr}");
+    assert!(stderr.contains("1 problem:"), "{stderr}");
     assert!(!stderr.contains("SUBQ_API_KEY"), "{stderr}");
 }
 
@@ -247,6 +260,86 @@ fn stderr_of(output: &std::process::Output) -> String {
 }
 
 #[test]
+fn missing_key_is_reported_before_any_budget_line() {
+    // UX 5.
+    let dir = TempDir::new();
+    let claims = dir.write("claims.md", "## A1 No daemon\nterms: daemon\n");
+    let evidence = dir.write("evidence.log", "daemon binds\n");
+    let output = binary()
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = stderr_of(&output);
+    assert!(
+        stderr.contains("SUBQ_API_KEY is not set, so Savant was not called. Set it (export SUBQ_API_KEY=...) and run again, or add --dry-run"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("Budget"), "{stderr}");
+    assert!(!stderr.contains("files: 2"), "{stderr}");
+}
+
+#[test]
+fn missing_paths_name_the_flag_they_came_from() {
+    // UX 6 and 7.
+    let dir = TempDir::new();
+    let claims = dir.write("claims.md", "## A1 No daemon\nterms: daemon\n");
+    let output = binary()
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .args(["--evidence", "/nope-not-here"])
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = stderr_of(&output);
+    assert!(
+        stderr.contains("--evidence /nope-not-here does not exist. Check the path (inside Docker, is it mounted?)."),
+        "{stderr}"
+    );
+
+    let output = binary()
+        .args(["absence", "--evidence"])
+        .arg(dir.path())
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr_of(&output).contains("--claims is required: point it at your claims Markdown file"),
+        "{}",
+        stderr_of(&output)
+    );
+}
+
+#[test]
+fn allow_truncate_is_refused_before_calling_savant() {
+    // UX 13.
+    let dir = TempDir::new();
+    let claims = dir.write("claims.md", "## A1 No daemon\nterms: daemon\n");
+    let evidence = dir.write("evidence.log", "daemon binds\n");
+    let output = binary()
+        .env("SUBQ_API_KEY", "test-key-not-real")
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .args(["--max-input-tokens", "1", "--allow-truncate"])
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = stderr_of(&output);
+    assert!(
+        stderr.contains(
+            "Evidence must be cut to fit, so every claim would be NOT RUN. Not calling Savant."
+        ),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("Calling Savant"), "{stderr}");
+}
+
+#[test]
 fn claims_errors_never_print_raw_control_characters() {
     // Review fix M5.
     let dir = TempDir::new();
@@ -264,6 +357,85 @@ fn claims_errors_never_print_raw_control_characters() {
     assert!(!stderr.contains('\u{1b}'), "{stderr:?}");
     assert!(!stderr.contains('\u{202e}'), "{stderr:?}");
     assert!(stderr.contains("\\u{1B}"), "{stderr}");
+}
+
+#[test]
+fn absence_help_explains_its_flags_and_takes_no_max_items() {
+    // UX 8.
+    let output = binary().args(["absence", "--help"]).output().expect("run");
+    let help = String::from_utf8_lossy(&output.stdout);
+    assert!(!help.contains("--max-items"), "{help}");
+    for flag in [
+        "--claims",
+        "--evidence",
+        "--dry-run",
+        "--max-occurrences",
+        "--verbose",
+    ] {
+        assert!(help.contains(flag), "{flag} missing:\n{help}");
+    }
+    assert!(help.contains("Examples:"), "{help}");
+
+    let output = binary()
+        .args(["absence", "--max-items", "5", "--dry-run"])
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[cfg(unix)]
+#[test]
+fn dry_run_lists_unreadable_paths_in_full_and_near_misses() {
+    // Review fix H1 (dry-run side) and UX 4, UX 16.
+    let dir = TempDir::new();
+    let claims = dir.write(
+        "claims.md",
+        "## A3 Nothing says ripgrep follows symbolic links\nterms: symbolic link\n",
+    );
+    let evidence = dir.path().join("evidence");
+    fs::create_dir_all(&evidence).expect("evidence dir");
+    fs::write(
+        evidence.join("guide.md"),
+        "Symbolic links are not followed.\n",
+    )
+    .expect("guide");
+    fs::write(evidence.join("logo.png"), "png").expect("png");
+    std::os::unix::fs::symlink(evidence.join("guide.md"), evidence.join("link.md"))
+        .expect("symlink");
+
+    let output = binary()
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .args(["--ext", "md", "--dry-run"])
+        .output()
+        .expect("run");
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("A3 term \"symbolic link\": 0 whole-word matches; 1 more inside longer words (\"symbolic links\"). Add those forms as terms if they should count."),
+        "{stdout}"
+    );
+    assert!(stdout.contains("1 path could not be read"), "{stdout}");
+    assert!(stdout.contains("evidence/link.md (symlink)"), "{stdout}");
+    assert!(
+        stdout.contains("Skipped 2 paths (1 by --ext, 1 symlink); add --verbose to list them."),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("Files ("), "{stdout}");
+
+    let verbose = binary()
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .args(["--ext", "md", "--dry-run", "--verbose"])
+        .output()
+        .expect("run");
+    let stdout = String::from_utf8_lossy(&verbose.stdout);
+    assert!(stdout.contains("Files (2):"), "{stdout}");
+    assert!(stdout.contains("Skipped paths (2):"), "{stdout}");
 }
 
 #[test]
