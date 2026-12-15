@@ -16,6 +16,7 @@
     "Other"
   ],
   "activationEvents": [
+    "onStartupFinished",
     "onCommand:savantVerify.setKey",
     "onCommand:savantVerify.audit",
     "onCommand:savantVerify.replay",
@@ -34,15 +35,19 @@
       },
       {
         "command": "savantVerify.audit",
-        "title": "Savant Verify: Audit…"
+        "title": "Savant Verify: Audit\u2026"
       },
       {
         "command": "savantVerify.replay",
-        "title": "Savant Verify: Open Saved Run…"
+        "title": "Savant Verify: Open Saved Run\u2026"
       },
       {
         "command": "savantVerify.clear",
         "title": "Savant Verify: Clear Findings"
+      },
+      {
+        "command": "savantVerify.menu",
+        "title": "Savant Verify: Menu"
       }
     ],
     "configuration": {
@@ -82,5 +87,11 @@
         }
       }
     }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
   }
 }

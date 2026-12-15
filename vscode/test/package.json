@@ -1,0 +1,8 @@
+{
+  "name": "savant-verify-vscode-e2e",
+  "private": true,
+  "description": "Runs the packaged extension in a real VS Code and checks its findings against the CLI's reports.",
+  "dependencies": {
+    "@vscode/test-electron": "2.5.2"
+  }
+}

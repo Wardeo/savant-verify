@@ -1,0 +1,10 @@
+# End-to-end test image for the VS Code extension: a real VS Code (downloaded
+# by @vscode/test-electron) under a virtual X display, plus ffmpeg and xdotool
+# for screenshots and screen recording.
+FROM savant-verify-dev
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      xvfb xdotool ffmpeg unzip xterm \
+      libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgbm1 \
+      libgtk-3-0 libasound2 libxss1 libxkbfile1 libsecret-1-0 libxshmfence1 \
+      fonts-dejavu fonts-noto-core \
+    && rm -rf /var/lib/apt/lists/*
