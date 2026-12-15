@@ -103,6 +103,11 @@ footer {
   margin: 0.6rem 0;
 }
 
+/* The hidden attribute must win over any display rule below (R40). */
+[hidden] {
+  display: none !important;
+}
+
 .field.checkbox {
   flex-direction: row;
   align-items: flex-start;

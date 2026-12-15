@@ -500,7 +500,7 @@ function renderAbsencePreview(prepared, maxOccurrences, budgetError) {
       el(
         "p",
         "warning",
-        `Over the input budget: ${visible(budgetError, 300)} Check "Allow truncation" or load fewer or smaller files.`
+        `Over the input budget: ${visible(budgetError, 300)} An absence proof needs the whole record, so load fewer or smaller files.`
       )
     );
   }
@@ -588,8 +588,17 @@ function renderAbsencePreview(prepared, maxOccurrences, budgetError) {
       true,
       `Fix the ${errors.length === 1 ? "claims error" : `${errors.length} claims errors`} above before running.`
     );
-  } else if (budgetError && !ui.allowTruncate.checked) {
-    setClaimsBlocked(true, "Over the input budget: allow truncation or load fewer files.");
+  } else if (budgetError || truncations.length > 0) {
+    // Review fix R40: as in the CLI (R32), a cut record can only give NOT
+    // RUN, so the page does not spend a call on it.
+    setClaimsBlocked(true, "Over the input budget. Savant was not called: load fewer or smaller files.");
+  } else if (notRead.length > 0) {
+    // Review fix R40: as in the CLI (R38), unreadable files make every
+    // claim NOT RUN, so the page does not spend a call on them.
+    setClaimsBlocked(
+      true,
+      `${countOf(notRead.length, "file", "files")} could not be read. Savant was not called: reload the page and leave ${notRead.length === 1 ? "it" : "them"} out.`
+    );
   } else {
     setClaimsBlocked(false, "");
   }
@@ -1665,6 +1674,9 @@ function applyModeUi() {
   ui.absenceClaimsPanel.hidden = !isAbsence;
   ui.absencePreview.hidden = !isAbsence;
   ui.absenceRunOptions.hidden = !isAbsence;
+  // Review fix R40: absence never truncates, so it offers no such option.
+  ui.allowTruncate.closest(".field").hidden = isAbsence;
+  if (isAbsence) ui.allowTruncate.checked = false;
   ui.estimate.hidden = isAbsence;
   ui.claimsHelp.textContent = isAbsence ? ABSENCE_CLAIMS_HELP : GENERIC_CLAIMS_HELP;
   ui.run.textContent = isAbsence ? "Prove absence with Savant" : "Audit with Savant";
