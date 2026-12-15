@@ -4,15 +4,161 @@
   "status": "COMPLETE",
   "incomplete_reasons": [],
   "totals": {
-    "verified": 8,
-    "contradicted": 6,
-    "not_run": 2,
-    "downgraded": 2
+    "verified": 20,
+    "contradicted": 4,
+    "not_run": 1,
+    "downgraded": 1,
+    "repaired": 9
   },
   "items": [
     {
       "id": "C1",
-      "subject": "GUIDE's example output for `rg --type-list | rg '^make:'` matches the built-in make type globs",
+      "subject": "`-uuu` disables all automatic filtering",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 4,
+          "line_end": 6,
+          "quote": "By default, ripgrep will respect gitignore rules\nand automatically skip hidden files/directories and binary files. (To disable\nall automatic filtering by default, use `rg -uuu`.)"
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 7140,
+            "line_end": 7143,
+            "quote": "The only filtering ripgrep still does when \\fB-uuu\\fP is given is to skip\nsymbolic links and to avoid printing matches from binary files. Symbolic links\ncan be followed via the \\flag{follow} flag, and binary files can be treated as\ntext files via the \\flag{text} flag."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The README says `-uuu` disables all automatic filtering. The flag documentation says `-uuu` still skips symbolic links and suppresses binary matches unless `--follow` or `--text` is also given. This is drift in the documented scope of `-uuu`.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C2",
+      "subject": "`-w/--word-regexp` is equivalent to `\\b(?:pattern)\\b`",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 1005,
+          "line_end": 1007,
+          "quote": "* `-w/--word-regexp`: Require that all matches of the pattern be surrounded\n  by word boundaries. That is, given `pattern`, the `--word-regexp` flag will\n  cause ripgrep to behave as if `pattern` were actually `\\b(?:pattern)\\b`."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F73",
+            "line_start": 316,
+            "line_end": 331,
+            "quote": "    pub(crate) fn into_word(self) -> ConfiguredHIR {\n        let hir = Hir::concat(vec![\n            Hir::look(if self.config.unicode {\n                hir::Look::WordStartHalfUnicode\n            } else {\n                hir::Look::WordStartHalfAscii\n            }),\n            self.hir,\n            Hir::look(if self.config.unicode {\n                hir::Look::WordEndHalfUnicode\n            } else {\n                hir::Look::WordEndHalfAscii\n            }),\n        ]);\n        ConfiguredHIR { config: self.config, hir }\n    }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The guide promises full word-boundary wrapping (`\\b(?:pattern)\\b`), but the implementation wraps patterns with half word boundaries (`WordStartHalf`/`WordEndHalf`). The behavior differs for patterns that begin or end with non-word characters.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C3",
+      "subject": "`--no-encoding` prevents automatic UTF-8 decoding",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 594,
+          "line_end": 595,
+          "quote": "ripgrep's `--no-encoding` flag, which prevents the automatic UTF-8 decoding,\nbut will enable PCRE2's own UTF-8 validity checking."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 1597,
+            "line_end": 1600,
+            "quote": "            FlagValue::Switch(false) => {\n                args.encoding = EncodingMode::Auto;\n                return Ok(());\n            }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 1603,
+            "line_end": 1607,
+            "quote": "        args.encoding = match label {\n            \"auto\" => EncodingMode::Auto,\n            \"none\" => EncodingMode::Disabled,\n            _ => EncodingMode::Some(grep::searcher::Encoding::new(label)?),\n        };"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The FAQ says `--no-encoding` prevents automatic decoding, but the flag is a negation that restores `EncodingMode::Auto` (BOM sniffing). Disabling encoding is done with `--encoding none`, which sets `EncodingMode::Disabled`.",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "CONTRADICTED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "source citation: quote not found in F3 lines 593..594",
+            "source citation: hint: the exact quote does appear in F3 at line 594 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN",
+            "evidence citation 2: quote not found in F18 lines 1603..1606",
+            "evidence citation 2: hint: the exact quote does appear in F18 at line 1603 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "subject": "Example `--type-list` output for the `make` type",
       "original_verdict": "CONTRADICTED",
       "final_verdict": "CONTRADICTED",
       "downgraded": false,
@@ -45,110 +191,24 @@
           }
         }
       ],
-      "explanation": "The documented output expands the makefile globs to names like GNUmakefile/Makefile and omits .am/.in globs. The code stores bracket globs plus makefile.am and makefile.in, and --type-list prints the stored globs (sorted), so the example output is stale."
+      "explanation": "The guide's example shows expanded literal names and omits the `.am`/`.in` patterns. The actual built-in `make` type uses bracketed case globs and includes more patterns, so the documented example output is stale.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
     },
     {
-      "id": "C2",
-      "subject": "`-w/--word-regexp` is equivalent to wrapping the pattern in `\\b` assertions",
-      "original_verdict": "CONTRADICTED",
-      "final_verdict": "CONTRADICTED",
+      "id": "C5",
+      "subject": "PCRE2 can be selected with `-P/--pcre2`, `--auto-hybrid-regex` or `--engine`",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
       "downgraded": false,
       "downgrade_reasons": [],
       "source": {
         "citation": {
-          "file": "F2",
-          "line_start": 1007,
-          "line_end": 1007,
-          "quote": "  cause ripgrep to behave as if `pattern` were actually `\\b(?:pattern)\\b`."
-        },
-        "check": {
-          "ok": true,
-          "reasons": [],
-          "stripped_line_numbers": false
-        }
-      },
-      "evidence": [
-        {
-          "citation": {
-            "file": "F73",
-            "line_start": 316,
-            "line_end": 331,
-            "quote": "    pub(crate) fn into_word(self) -> ConfiguredHIR {\n        let hir = Hir::concat(vec![\n            Hir::look(if self.config.unicode {\n                hir::Look::WordStartHalfUnicode\n            } else {\n                hir::Look::WordStartHalfAscii\n            }),\n            self.hir,\n            Hir::look(if self.config.unicode {\n                hir::Look::WordEndHalfUnicode\n            } else {\n                hir::Look::WordEndHalfAscii\n            }),\n        ]);\n        ConfiguredHIR { config: self.config, hir }\n    }"
-          },
-          "check": {
-            "ok": true,
-            "reasons": [],
-            "stripped_line_numbers": false
-          }
-        }
-      ],
-      "explanation": "The implementation wraps patterns with half word boundaries (WordStartHalf/WordEndHalf), not `\\b(?:pattern)\\b`. These differ for patterns beginning or ending with non-word characters, e.g. `-2`."
-    },
-    {
-      "id": "C3",
-      "subject": "The documented default regex size-limit error reports 10485760 bytes",
-      "original_verdict": "CONTRADICTED",
-      "final_verdict": "CONTRADICTED",
-      "downgraded": false,
-      "downgrade_reasons": [],
-      "source": {
-        "citation": {
-          "file": "F3",
-          "line_start": 375,
-          "line_end": 375,
-          "quote": "Compiled regex exceeds size limit of 10485760 bytes."
-        },
-        "check": {
-          "ok": true,
-          "reasons": [],
-          "stripped_line_numbers": false
-        }
-      },
-      "evidence": [
-        {
-          "citation": {
-            "file": "F73",
-            "line_start": 58,
-            "line_end": 58,
-            "quote": "            size_limit: 100 * (1 << 20),"
-          },
-          "check": {
-            "ok": true,
-            "reasons": [],
-            "stripped_line_numbers": false
-          }
-        },
-        {
-          "citation": {
-            "file": "F74",
-            "line_start": 18,
-            "line_end": 20,
-            "quote": "            let kind = ErrorKind::Regex(format!(\n                \"compiled regex exceeds size limit of {size_limit}\",\n            ));"
-          },
-          "check": {
-            "ok": true,
-            "reasons": [],
-            "stripped_line_numbers": false
-          }
-        }
-      ],
-      "explanation": "The default size limit is 100 MiB (104857600), not 10485760. The actual error also starts with lowercase `compiled` and interpolates the configured limit."
-    },
-    {
-      "id": "C4",
-      "subject": "`-uuu` searches binary files",
-      "original_verdict": "CONTRADICTED",
-      "final_verdict": "NOT_RUN",
-      "downgraded": true,
-      "downgrade_reasons": [
-        "evidence citation 2: quote not found in F24 lines 242..251"
-      ],
-      "source": {
-        "citation": {
-          "file": "F2",
-          "line_start": 204,
-          "line_end": 208,
-          "quote": "As a special convenience, ripgrep also provides a flag called `--unrestricted`\n(`-u` for short). Repeated uses of this flag will cause ripgrep to disable\nmore and more of its filtering. That is, `-u` will disable `.gitignore`\nhandling, `-uu` will search hidden files and directories and `-uuu` will search\nbinary files."
+          "file": "F1",
+          "line_start": 136,
+          "line_end": 141,
+          "quote": "* ripgrep has optional support for switching its regex engine to use PCRE2.\n  Among other things, this makes it possible to use look-around and\n  backreferences in your patterns, which are not supported in ripgrep's default\n  regex engine. PCRE2 support can be enabled with `-P/--pcre2` (use PCRE2\n  always) or `--auto-hybrid-regex` (use PCRE2 only if needed). An alternative\n  syntax is provided via the `--engine (default|pcre2|auto)` option."
         },
         "check": {
           "ok": true,
@@ -160,47 +220,45 @@
         {
           "citation": {
             "file": "F18",
-            "line_start": 7154,
-            "line_end": 7161,
-            "quote": "        if args.unrestricted == 1 {\n            NoIgnore.update(FlagValue::Switch(true), args)?;\n        } else if args.unrestricted == 2 {\n            Hidden.update(FlagValue::Switch(true), args)?;\n        } else {\n            assert_eq!(args.unrestricted, 3);\n            Binary.update(FlagValue::Switch(true), args)?;\n        }"
+            "line_start": 5256,
+            "line_end": 5264,
+            "quote": "When this flag is present, ripgrep will use the PCRE2 regex engine instead of\nits default regex engine.\n.sp\nThis is generally useful when you want to use features such as look-around\nor backreferences.\n.sp\nUsing this flag is the same as passing \\fB\\-\\-engine=pcre2\\fP. Users may\ninstead elect to use \\fB\\-\\-engine=auto\\fP to ask ripgrep to automatically\nselect the right regex engine based on the patterns given. This flag and the"
           },
           "check": {
             "ok": true,
             "reasons": [],
             "stripped_line_numbers": false
           }
-        },
-        {
-          "citation": {
-            "file": "F24",
-            "line_start": 242,
-            "line_end": 251,
-            "quote": "    /// Search files even when they have binary data, but if a match is found,\n    /// suppress it and emit a warning.\n    ///\n    /// In this mode, `NUL` bytes are replaced with line terminators. This is\n    /// a heuristic meant to reduce heap memory usage, since true binary data\n    /// isn't line oriented. If one attempts to treat such data as line\n    /// oriented, then one may wind up with impractically large lines. For\n    /// example, many binary files contain very long runs of NUL bytes.\n    SearchAndSuppress,"
-          },
-          "check": {
-            "ok": false,
-            "reasons": [
-              "quote not found in F24 lines 242..251"
-            ],
-            "stripped_line_numbers": false
-          }
         }
       ],
-      "explanation": "A third `-u` invokes `--binary`, which sets SearchAndSuppress: binary matches are suppressed with a warning. It does not enable `--text` or print binary matches, so `-uuu` does not fully search binary files."
+      "explanation": "The PCRE2 flag documentation confirms the same engine-selection behavior and accepted `--engine` values.",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "evidence citation 1: quote not found in F18 lines 5254..5263",
+            "evidence citation 1: hint: the exact quote does appear in F18 at line 5256 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+          ]
+        }
+      ]
     },
     {
-      "id": "C5",
-      "subject": "`*.tar.gz` files are skipped because archives are not searched",
-      "original_verdict": "CONTRADICTED",
-      "final_verdict": "CONTRADICTED",
+      "id": "C6",
+      "subject": "`-z/--search-zip` supports brotli, bzip2, gzip, lz4, lzma, xz and zstd",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
       "downgraded": false,
       "downgrade_reasons": [],
       "source": {
         "citation": {
-          "file": "F3",
-          "line_start": 173,
-          "line_end": 174,
-          "quote": "ripgrep currently does not search archive formats, so `*.tar.gz` files, for\nexample, are skipped."
+          "file": "F1",
+          "line_start": 148,
+          "line_end": 149,
+          "quote": "* ripgrep supports searching files compressed in a common format (brotli,\n  bzip2, gzip, lz4, lzma, xz, or zstandard) with the `-z/--search-zip` flag."
         },
         "check": {
           "ok": true,
@@ -212,9 +270,9 @@
         {
           "citation": {
             "file": "F4",
-            "line_start": 517,
-            "line_end": 518,
-            "quote": "    add(\"*.gz\", ARGS_GZIP, &mut cmds);\n    add(\"*.tgz\", ARGS_GZIP, &mut cmds);"
+            "line_start": 489,
+            "line_end": 495,
+            "quote": "    const ARGS_GZIP: &[&str] = &[\"gzip\", \"-d\", \"-c\"];\n    const ARGS_BZIP: &[&str] = &[\"bzip2\", \"-d\", \"-c\"];\n    const ARGS_XZ: &[&str] = &[\"xz\", \"-d\", \"-c\"];\n    const ARGS_LZ4: &[&str] = &[\"lz4\", \"-d\", \"-c\"];\n    const ARGS_LZMA: &[&str] = &[\"xz\", \"--format=lzma\", \"-d\", \"-c\"];\n    const ARGS_BROTLI: &[&str] = &[\"brotli\", \"-d\", \"-c\"];\n    const ARGS_ZSTD: &[&str] = &[\"zstd\", \"-q\", \"-d\", \"-c\"];"
           },
           "check": {
             "ok": true,
@@ -223,152 +281,14 @@
           }
         }
       ],
-      "explanation": "A path like `foo.tar.gz` matches the default `*.gz` decompression rule, so with `-z` it is handed to gzip and searched as a decompressed stream. It is not skipped by the archive/compression matcher (though its contents may later be filtered as binary)."
-    },
-    {
-      "id": "C6",
-      "subject": "`rg foo` is equivalent to `rg foo ./`",
-      "original_verdict": "CONTRADICTED",
-      "final_verdict": "CONTRADICTED",
-      "downgraded": false,
-      "downgrade_reasons": [],
-      "source": {
-        "citation": {
-          "file": "F2",
-          "line_start": 153,
-          "line_end": 155,
-          "quote": "In this example, we didn't specify a file at all. Instead, ripgrep defaulted\nto searching your current directory in the absence of a path. In general,\n`rg foo` is equivalent to `rg foo ./`."
-        },
-        "check": {
-          "ok": true,
-          "reasons": [],
-          "stripped_line_numbers": false
-        }
-      },
-      "evidence": [
-        {
-          "citation": {
-            "file": "F23",
-            "line_start": 1104,
-            "line_end": 1107,
-            "quote": "        let is_readable_stdin = grep::cli::is_readable_stdin();\n        let use_cwd = !is_readable_stdin\n            || state.stdin_consumed\n            || !matches!(low.mode, Mode::Search(_));"
-          },
-          "check": {
-            "ok": true,
-            "reasons": [],
-            "stripped_line_numbers": false
-          }
-        },
-        {
-          "citation": {
-            "file": "F23",
-            "line_start": 1117,
-            "line_end": 1123,
-            "quote": "        let (path, is_one_file) = if use_cwd {\n            log::debug!(\"heuristic chose to search ./\");\n            (PathBuf::from(\"./\"), false)\n        } else {\n            log::debug!(\"heuristic chose to search stdin\");\n            (PathBuf::from(\"-\"), true)\n        };"
-          },
-          "check": {
-            "ok": true,
-            "reasons": [],
-            "stripped_line_numbers": false
-          }
-        }
-      ],
-      "explanation": "When stdin is readable and wasn't already consumed, `rg foo` chooses `-` and searches stdin. `rg foo ./` forces the current directory, so the two commands are not equivalent in that case."
+      "explanation": "The decompression command table contains commands for every format named in the README (and also `uncompress` for `.Z`).",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
     },
     {
       "id": "C7",
-      "subject": "The exact error text for a forbidden `\\n` literal",
-      "original_verdict": "CONTRADICTED",
-      "final_verdict": "CONTRADICTED",
-      "downgraded": false,
-      "downgrade_reasons": [],
-      "source": {
-        "citation": {
-          "file": "F3",
-          "line_start": 489,
-          "line_end": 489,
-          "quote": "the literal '\"\\n\"' is not allowed in a regex"
-        },
-        "check": {
-          "ok": true,
-          "reasons": [],
-          "stripped_line_numbers": false
-        }
-      },
-      "evidence": [
-        {
-          "citation": {
-            "file": "F74",
-            "line_start": 75,
-            "line_end": 77,
-            "quote": "            ErrorKind::NotAllowed(ref lit) => {\n                write!(f, \"the literal {:?} is not allowed in a regex\", lit)\n            }"
-          },
-          "check": {
-            "ok": true,
-            "reasons": [],
-            "stripped_line_numbers": false
-          }
-        }
-      ],
-      "explanation": "The code formats the literal with Debug and does not add the outer single quotes, so the displayed message is `the literal \"\\n\" is not allowed in a regex` rather than the quoted form in the FAQ."
-    },
-    {
-      "id": "C8",
-      "subject": "Reversing `-g '!*.toml' -g '*.toml'` matches nothing, while later globs override earlier ones",
-      "original_verdict": "VERIFIED",
-      "final_verdict": "NOT_RUN",
-      "downgraded": true,
-      "downgrade_reasons": [
-        "evidence citation 2: quote not found in F43 lines 257..264"
-      ],
-      "source": {
-        "citation": {
-          "file": "F2",
-          "line_start": 318,
-          "line_end": 322,
-          "quote": "Interestingly, reversing the order of the globs in this case will match\nnothing, since the presence of at least one non-blacklist glob will institute a\nrequirement that every file searched must match at least one glob. In this\ncase, the blacklist glob takes precedence over the previous glob and prevents\nany file from being searched at all!"
-        },
-        "check": {
-          "ok": true,
-          "reasons": [],
-          "stripped_line_numbers": false
-        }
-      },
-      "evidence": [
-        {
-          "citation": {
-            "file": "F45",
-            "line_start": 104,
-            "line_end": 108,
-            "quote": "        let mat = self.0.matched(path, is_dir).invert();\n        if mat.is_none() && self.num_whitelists() > 0 && !is_dir {\n            return Match::Ignore(Glob::unmatched());\n        }\n        mat.map(move |giglob| Glob(GlobInner::Matched(giglob)))"
-          },
-          "check": {
-            "ok": true,
-            "reasons": [],
-            "stripped_line_numbers": false
-          }
-        },
-        {
-          "citation": {
-            "file": "F43",
-            "line_start": 257,
-            "line_end": 264,
-            "quote": "        for &i in matches.iter().rev() {\n            let glob = &self.globs[i];\n            if !glob.is_only_dir() || is_dir {\n                return if glob.is_whitelist() {\n                    Match::Whitelist(glob)\n                } else {\n                    Match::Ignore(glob)\n                };\n            }\n        }"
-          },
-          "check": {
-            "ok": false,
-            "reasons": [
-              "quote not found in F43 lines 257..264"
-            ],
-            "stripped_line_numbers": false
-          }
-        }
-      ],
-      "explanation": "Overrides invert gitignore matches, unmatched non-directories are ignored when a whitelist exists, and gitignore resolves the last matching glob first. This matches the documented ordering behavior."
-    },
-    {
-      "id": "C9",
-      "subject": "Config-file lines are trimmed, comments skipped, and each line is one argument with no escaping",
+      "subject": "Ignore precedence: `.rgignore` over `.ignore` over `.gitignore`",
       "original_verdict": "VERIFIED",
       "final_verdict": "VERIFIED",
       "downgraded": false,
@@ -376,9 +296,62 @@
       "source": {
         "citation": {
           "file": "F2",
-          "line_start": 554,
+          "line_start": 184,
+          "line_end": 189,
+          "quote": "      2. `.ignore` globs, which take precedence over all gitignore globs\n         when there's a conflict. This includes `.ignore` files in parent\n         directories.\n      3. `.rgignore` globs, which take precedence over all `.ignore` globs\n         when there's a conflict. This includes `.rgignore` files in parent\n         directories."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F42",
+            "line_start": 526,
+            "line_end": 531,
+            "quote": "        m_custom_ignore\n            .or(m_ignore)\n            .or(m_gi)\n            .or(m_gi_exclude)\n            .or(m_global)\n            .or(m_explicit)"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F23",
+            "line_start": 897,
+            "line_end": 899,
+            "quote": "        if !self.no_ignore_dot {\n            builder.add_custom_ignore_filename(\".rgignore\");\n        }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "Custom ignore files (`.rgignore`) are checked before `.ignore`, which is checked before `.gitignore`, matching the guide's precedence order.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C8",
+      "subject": "Config file format: one shell argument per line, trimmed, `#` comments, no escaping",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 551,
           "line_end": 559,
-          "quote": "1. Every line is a shell argument, after trimming whitespace.\n2. Lines starting with `#` (optionally preceded by any amount of whitespace)\nare ignored.\n\nIn particular, there is no escaping. Each line is given to ripgrep as a single\ncommand line argument verbatim."
+          "quote": "There are only two rules for\ndescribing the format of the config file:\n\n1. Every line is a shell argument, after trimming whitespace.\n2. Lines starting with `#` (optionally preceded by any amount of whitespace)\nare ignored.\n\nIn particular, there is no escaping. Each line is given to ripgrep as a single\ncommand line argument verbatim."
         },
         "check": {
           "ok": true,
@@ -391,8 +364,8 @@
           "citation": {
             "file": "F17",
             "line_start": 87,
-            "line_end": 93,
-            "quote": "        let line = line.trim();\n        if line.is_empty() || line[0] == b'#' {\n            return Ok(true);\n        }\n        match line.to_os_str() {\n            Ok(osstr) => {\n                args.push(osstr.to_os_string());"
+            "line_end": 94,
+            "quote": "        let line = line.trim();\n        if line.is_empty() || line[0] == b'#' {\n            return Ok(true);\n        }\n        match line.to_os_str() {\n            Ok(osstr) => {\n                args.push(osstr.to_os_string());\n            }"
           },
           "check": {
             "ok": true,
@@ -401,11 +374,124 @@
           }
         }
       ],
-      "explanation": "The parser trims each line, skips empty/comment lines, and pushes the whole line as one OsString without splitting or unescaping."
+      "explanation": "The parser trims each line, skips empty/comment lines, and pushes each remaining line as one OS string argument without any escaping.",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "evidence citation 1: quote not found in F17 lines 84..93",
+            "evidence citation 1: hint: the exact quote does appear in F17 at line 84 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C9",
+      "subject": "Config file arguments are prepended to CLI arguments",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 610,
+          "line_end": 612,
+          "quote": "setting. This works because ripgrep's configuration file is *prepended* to the\nexplicit arguments you give it on the command line. Since flags given later\noverride flags given earlier, everything works as expected."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F26",
+            "line_start": 100,
+            "line_end": 103,
+            "quote": "    // The final arguments are just the arguments from the CLI appending to\n    // the end of the config arguments.\n    let mut final_args = config_args;\n    final_args.extend(std::env::args_os().skip(1));"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The parser builds the final argument list by starting with config arguments and appending CLI arguments, so config arguments come first and are overridden by later CLI flags.",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "evidence citation 1: quote not found in F17 lines 100..103",
+            "evidence citation 1: hint: this quote does not appear anywhere in F17"
+          ]
+        }
+      ]
     },
     {
       "id": "C10",
-      "subject": "`--pre` runs the command with the file path as its argument and file contents on stdin",
+      "subject": "`--no-config` always prevents reading configuration files",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 621,
+          "line_end": 625,
+          "quote": "Finally, if you want to make absolutely sure that ripgrep *isn't* reading a\nconfiguration file, then you can pass the `--no-config` flag, which will always\nprevent ripgrep from reading extraneous configuration from the environment,\nregardless of what other methods of configuration are added to ripgrep in the\nfuture."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F26",
+            "line_start": 87,
+            "line_end": 91,
+            "quote": "    // If the end user says no config, then respect it.\n    if low.no_config {\n        log::debug!(\"not reading config files because --no-config is present\");\n        return ParseResult::Ok(low);\n    }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "`--no-config` short-circuits before the config file is read.",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "evidence citation 1: quote not found in F17 lines 87..91",
+            "evidence citation 1: hint: this quote does not appear anywhere in F17"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C11",
+      "subject": "Preprocessor gets the file path as its only argument and file contents on stdin",
       "original_verdict": "VERIFIED",
       "final_verdict": "VERIFIED",
       "downgraded": false,
@@ -415,7 +501,7 @@
           "file": "F2",
           "line_start": 826,
           "line_end": 829,
-          "quote": "feature to search the PDF. ripgrep's `--pre` flag works by taking a single\ncommand name and then executing that command for every file that it searches.\nripgrep passes the file path as the first and only argument to the command and\nalso sends the contents of the file to stdin."
+          "quote": "ripgrep's `--pre` flag works by taking a single\ncommand name and then executing that command for every file that it searches.\nripgrep passes the file path as the first and only argument to the command and\nalso sends the contents of the file to stdin."
         },
         "check": {
           "ok": true,
@@ -428,7 +514,7 @@
           "citation": {
             "file": "F31",
             "line_start": 302,
-            "line_end": 305,
+            "line_end": 304,
             "quote": "        let bin = self.config.preprocessor.as_ref().unwrap();\n        let mut cmd = std::process::Command::new(bin);\n        cmd.arg(path).stdin(Stdio::from(File::open(path)?));"
           },
           "check": {
@@ -438,21 +524,84 @@
           }
         }
       ],
-      "explanation": "The search worker passes the path as the command argument and opens that same path as stdin, matching the documented preprocessor interface."
+      "explanation": "The preprocessor command is spawned with the path as an argument and the file opened as stdin.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
     },
     {
-      "id": "C11",
-      "subject": "`--sort path` disables parallelism",
+      "id": "C12",
+      "subject": "`--pre-glob` limits which paths go through the preprocessor",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "NOT_RUN",
+      "downgraded": true,
+      "downgrade_reasons": [
+        "source citation: quote not found in F2 lines 955..957",
+        "source citation: hint: this quote does not appear anywhere in F2",
+        "evidence citation 1: quote not found in F31 lines 284..291",
+        "evidence citation 1: hint: the exact quote does appear in F31 at line 284 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+      ],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 955,
+          "line_end": 957,
+          "quote": "speed down searches because of the overhead of launching new processors. You\ncan avoid this by telling ripgrep to only invoke the preprocessor when the file\npath matches a glob."
+        },
+        "check": {
+          "ok": false,
+          "reasons": [
+            "quote not found in F2 lines 955..957",
+            "hint: this quote does not appear anywhere in F2"
+          ],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F31",
+            "line_start": 284,
+            "line_end": 291,
+            "quote": "    fn should_preprocess(&self, path: &Path) -> bool {\n        if !self.config.preprocessor.is_some() {\n            return false;\n        }\n        if self.config.preprocessor_globs.is_empty() {\n            return true;\n        }\n        !self.config.preprocessor_globs.matched(path, false).is_ignore()\n    }"
+          },
+          "check": {
+            "ok": false,
+            "reasons": [
+              "quote not found in F31 lines 284..291",
+              "hint: the exact quote does appear in F31 at line 284 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+            ],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "When preprocessor globs are configured, preprocessing is limited to matching paths.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": [
+        {
+          "round": 2,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "repair round 2 did not return this item; kept earlier version"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C13",
+      "subject": "`--type-add` is not persisted",
       "original_verdict": "VERIFIED",
       "final_verdict": "VERIFIED",
       "downgraded": false,
       "downgrade_reasons": [],
       "source": {
         "citation": {
-          "file": "F3",
-          "line_start": 147,
-          "line_end": 150,
-          "quote": "The only way to make the order of results consistent is to ask ripgrep to\nsort the output. Currently, this will disable all parallelism. (On smaller\nrepositories, you might not notice much of a performance difference!) You\ncan achieve this with the `--sort path` flag."
+          "file": "F2",
+          "line_start": 412,
+          "line_end": 414,
+          "quote": "It is important to stress here that the `--type-add` flag only applies to the\ncurrent command. It does not add a new file type and save it somewhere in a\npersistent form."
         },
         "check": {
           "ok": true,
@@ -463,10 +612,10 @@
       "evidence": [
         {
           "citation": {
-            "file": "F23",
-            "line_start": 167,
-            "line_end": 173,
-            "quote": "        let threads = if low.sort.is_some() || paths.is_one_file {\n            1\n        } else if let Some(threads) = low.threads {\n            threads\n        } else {\n            std::thread::available_parallelism().map_or(1, |n| n.get()).min(12)\n        };"
+            "file": "F18",
+            "line_start": 6864,
+            "line_end": 6865,
+            "quote": "Note that this must be passed to every invocation of ripgrep. Type settings are\nnot persisted. See \\fBCONFIGURATION FILES\\fP for a workaround."
           },
           "check": {
             "ok": true,
@@ -475,11 +624,64 @@
           }
         }
       ],
-      "explanation": "Any sort mode forces the thread count to 1, and ripgrep dispatches to the single-threaded search path when threads == 1."
+      "explanation": "The flag documentation says the same: type settings are not persisted across invocations.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
     },
     {
-      "id": "C12",
-      "subject": "`--replace` only changes output and never modifies files",
+      "id": "C14",
+      "subject": "`--type all` includes types added with `--type-add`",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 426,
+          "line_end": 430,
+          "quote": "A special option supported by the `--type` flag is `all`. `--type all` looks\nfor a match in any of the supported file types listed by `--type-list`,\nincluding those added on the command line using `--type-add`. It's equivalent\nto the command `rg --type agda --type asciidoc --type asm ...`, where `...`\nstands for a list of `--type` flags for the rest of the types in `--type-list`."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F47",
+            "line_start": 381,
+            "line_end": 390,
+            "quote": "    pub fn select(&mut self, name: &str) -> &mut TypesBuilder {\n        if name == \"all\" {\n            for name in self.types.keys() {\n                self.selections.push(Selection::Select(name.to_string(), ()));\n            }\n        } else {\n            self.selections.push(Selection::Select(name.to_string(), ()));\n        }\n        self\n    }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "Selecting `all` iterates over the builder's current type keys, so types added earlier in the invocation are included.",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "evidence citation 1: quote not found in F47 lines 381..388",
+            "evidence citation 1: hint: the exact quote does appear in F47 at line 381 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C15",
+      "subject": "Replacement never modifies files",
       "original_verdict": "VERIFIED",
       "final_verdict": "VERIFIED",
       "downgraded": false,
@@ -512,21 +714,24 @@
           }
         }
       ],
-      "explanation": "Replacement is applied by the printer to its output buffer; the code explicitly documents that no ripgrep flag modifies files."
+      "explanation": "The `--replace` documentation explicitly says no ripgrep flag modifies files.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
     },
     {
-      "id": "C13",
-      "subject": "Using `-P/--pcre2` in a build without PCRE2 reports `PCRE2 is not available in this build of ripgrep`",
+      "id": "C16",
+      "subject": "Default binary mode applies only to recursive traversal; explicit files search in binary mode",
       "original_verdict": "VERIFIED",
       "final_verdict": "VERIFIED",
       "downgraded": false,
       "downgrade_reasons": [],
       "source": {
         "citation": {
-          "file": "F3",
-          "line_start": 213,
-          "line_end": 213,
-          "quote": "PCRE2 is not available in this build of ripgrep"
+          "file": "F2",
+          "line_start": 738,
+          "line_end": 748,
+          "quote": "1. The default mode is to attempt to remove binary files from a search\n   completely. This is meant to mirror how ripgrep removes hidden files and\n   files in your `.gitignore` automatically. That is, as soon as a file is\n   detected as binary, searching stops. If a match was already printed (because\n   it was detected long before a `NUL` byte), then ripgrep will print a warning\n   message indicating that the search stopped prematurely. This default mode\n   **only applies to files searched by ripgrep as a result of recursive\n   directory traversal**, which is consistent with ripgrep's other automatic\n   filtering. For example, `rg foo .file` will search `.file` even though it\n   is hidden. Similarly, `rg foo binary-file` will search `binary-file` in\n   \"binary\" mode automatically."
         },
         "check": {
           "ok": true,
@@ -538,9 +743,35 @@
         {
           "citation": {
             "file": "F23",
-            "line_start": 447,
-            "line_end": 452,
-            "quote": "        #[cfg(not(feature = \"pcre2\"))]\n        {\n            Err(anyhow::anyhow!(\n                \"PCRE2 is not available in this build of ripgrep\"\n            ))\n        }"
+            "line_start": 1150,
+            "line_end": 1157,
+            "quote": "    fn from_low_args(_: &State, low: &LowArgs) -> BinaryDetection {\n        let none = matches!(low.binary, BinaryMode::AsText) || low.null_data;\n        let convert = matches!(low.binary, BinaryMode::SearchAndSuppress);\n        let explicit = if none {\n            grep::searcher::BinaryDetection::none()\n        } else {\n            grep::searcher::BinaryDetection::convert(b'\\x00')\n        };"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F23",
+            "line_start": 1158,
+            "line_end": 1164,
+            "quote": "        let implicit = if none {\n            grep::searcher::BinaryDetection::none()\n        } else if convert {\n            grep::searcher::BinaryDetection::convert(b'\\x00')\n        } else {\n            grep::searcher::BinaryDetection::quit(b'\\x00')\n        };"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F31",
+            "line_start": 248,
+            "line_end": 252,
+            "quote": "        let bin = if haystack.is_explicit() {\n            self.config.binary_explicit.clone()\n        } else {\n            self.config.binary_implicit.clone()\n        };"
           },
           "check": {
             "ok": true,
@@ -549,11 +780,327 @@
           }
         }
       ],
-      "explanation": "When the pcre2 feature is disabled, the PCRE2 matcher constructor returns exactly this error message."
+      "explanation": "Explicitly provided paths use the `explicit` detection (convert), while recursively found paths use `implicit` (quit by default).",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "evidence citation 1: quote not found in F23 lines 1150..1165",
+            "evidence citation 1: hint: the exact quote does appear in F23 at line 1150 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+          ]
+        }
+      ]
     },
     {
-      "id": "C14",
-      "subject": "`-E/--encoding none` disables encoding logic, including BOM sniffing",
+      "id": "C17",
+      "subject": "Repeated `-u` flags progressively disable filtering",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 204,
+          "line_end": 208,
+          "quote": "As a special convenience, ripgrep also provides a flag called `--unrestricted`\n(`-u` for short). Repeated uses of this flag will cause ripgrep to disable\nmore and more of its filtering. That is, `-u` will disable `.gitignore`\nhandling, `-uu` will search hidden files and directories and `-uuu` will search\nbinary files."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 7135,
+            "line_end": 7138,
+            "quote": "A single \\flag{unrestricted} flag is equivalent to \\flag{no-ignore}. Two\n\\flag{unrestricted} flags is equivalent to \\flag{no-ignore} \\flag{hidden}.\nThree \\flag{unrestricted} flags is equivalent to \\flag{no-ignore} \\flag{hidden}\n\\flag{binary}."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The flag documentation confirms the same one/two/three `-u` equivalences.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C18",
+      "subject": "`--color` accepts never, auto, always, ansi; auto is default",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 232,
+          "line_end": 235,
+          "quote": "The `--color` flag accepts one of the following possible values: `never`,\n`auto`, `always` or `ansi`. The `auto` value is the default and will cause\nripgrep to only enable colors when it is printing to a terminal. But if you\npipe ripgrep to a file or some other process, then it will suppress colors."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 759,
+            "line_end": 761,
+            "quote": "    fn doc_choices(&self) -> &'static [&'static str] {\n        &[\"never\", \"auto\", \"always\", \"ansi\"]\n    }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F24",
+            "line_start": 338,
+            "line_end": 342,
+            "quote": "impl Default for ColorChoice {\n    fn default() -> ColorChoice {\n        ColorChoice::Auto\n    }\n}"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The accepted color choices and the `Auto` default match the FAQ.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C19",
+      "subject": "`--colors` format uses path/line/column/match and fg/bg/style",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 243,
+          "line_end": 248,
+          "quote": "* `{type}` should be one of `path`, `line`, `column` or `match`. Each of these\n  correspond to the four different types of things that ripgrep will add color\n  to in its output. Select the type whose color you want to change.\n* `{attribute}` should be one of `fg`, `bg` or `style`, corresponding to\n  foreground color, background color, or miscellaneous styling (such as whether\n  to bold the output or not)."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F58",
+            "line_start": 99,
+            "line_end": 105,
+            "quote": "/// The format of a `Spec` is a triple: `{type}:{attribute}:{value}`. Each\n/// component is defined as follows:\n///\n/// * `{type}` can be one of `path`, `line`, `column` or `match`.\n/// * `{attribute}` can be one of `fg`, `bg` or `style`. `{attribute}` may also\n///   be the special value `none`, in which case, `{value}` can be omitted.\n/// * `{value}` is either a color name (for `fg`/`bg`) or a style instruction."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The color-spec documentation and parser accept the same type and attribute names.",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "evidence citation 1: quote not found in F58 lines 99..105",
+            "evidence citation 1: hint: this quote does not appear anywhere in F58"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C20",
+      "subject": "Sorting results disables all parallelism",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 147,
+          "line_end": 150,
+          "quote": "The only way to make the order of results consistent is to ask ripgrep to\nsort the output. Currently, this will disable all parallelism. (On smaller\nrepositories, you might not notice much of a performance difference!) You\ncan achieve this with the `--sort path` flag."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F23",
+            "line_start": 167,
+            "line_end": 173,
+            "quote": "        let threads = if low.sort.is_some() || paths.is_one_file {\n            1\n        } else if let Some(threads) = low.threads {\n            threads\n        } else {\n            std::thread::available_parallelism().map_or(1, |n| n.get()).min(12)\n        };"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "When a sort mode is present, ripgrep forces the thread count to one.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C21",
+      "subject": "`-0/--null` emits NUL-delimited file paths for use with `xargs -0`",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F3",
+          "line_start": 889,
+          "line_end": 895,
+          "quote": "Finally, if any of your file paths contain whitespace in them, then you might\nneed to delimit your file paths with a NUL terminator. This requires telling\nripgrep to output NUL bytes between each path, and telling xargs to read paths\ndelimited by NUL bytes:\n\n```\nrg foo --files-with-matches -0 | xargs -0 sed -i 's/foo/bar/g'"
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 4886,
+            "line_end": 4889,
+            "quote": "Whenever a file path is printed, follow it with a \\fBNUL\\fP byte. This includes\nprinting file paths before matches, and when printing a list of matching files\nsuch as with \\flag{count}, \\flag{files-with-matches} and \\flag{files}. This\noption is useful for use with \\fBxargs\\fP."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The `--null` documentation confirms NUL termination after printed paths and the `xargs` use case.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C22",
+      "subject": "Binary detection differs with memory maps; `--no-mmap` makes it consistent",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 771,
+          "line_end": 780,
+          "quote": "* When ripgrep uses memory maps, then binary detection is only performed on the\n  first few kilobytes of the file in addition to every matching line.\n* When ripgrep doesn't use memory maps, then binary detection is performed on\n  all bytes searched.\n\nThis means that whether a file is detected as binary or not can change based\non the internal search strategy used by ripgrep. If you prefer to keep\nripgrep's binary file detection consistent, then you can disable memory maps\nvia the `--no-mmap` flag. (The cost will be a small performance regression when\nsearching very large files on some platforms.)"
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F88",
+            "line_start": 43,
+            "line_end": 53,
+            "quote": "/// Unfortunately, binary detection works differently depending on the type of\n/// search being executed:\n///\n/// 1. When performing a search using a fixed size buffer, binary detection is\n///    applied to the buffer's contents as it is filled. Binary detection must\n///    be applied to the buffer directly because binary files may not contain\n///    line terminators, which could result in exorbitant memory usage.\n/// 2. When performing a search using memory maps or by reading data off the\n///    heap, then binary detection is only guaranteed to be applied to the\n///    parts corresponding to a match. When `Quit` is enabled, then the first\n///    few KB of the data are searched for binary data."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The searcher documentation describes the mmap/slice strategy as checking only the first few KB plus match regions, while the reader strategy checks the whole buffer.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C23",
+      "subject": "By default, BOM sniffing handles UTF-16 and transcodes to UTF-8",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F2",
+          "line_start": 654,
+          "line_end": 661,
+          "quote": "* To handle the UTF-16 case, ripgrep will do something called \"BOM sniffing\"\n  by default. That is, the first three bytes of a file will be read, and if\n  they correspond to a UTF-16 BOM, then ripgrep will transcode the contents of\n  the file from UTF-16 to UTF-8, and then execute the search on the transcoded\n  version of the file. (This incurs a performance penalty since transcoding\n  is needed in addition to regex searching.) If the file contains invalid\n  UTF-16, then the Unicode replacement codepoint is substituted in place of\n  invalid code units."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F88",
+            "line_start": 538,
+            "line_end": 550,
+            "quote": "    /// Enable automatic transcoding based on BOM sniffing.\n    ///\n    /// When this is enabled and an explicit encoding is not set, then this\n    /// searcher will try to detect the encoding of the bytes being searched\n    /// by sniffing its byte-order mark (BOM). In particular, when this is\n    /// enabled, UTF-16 encoded files will be searched seamlessly.\n    ///\n    /// When this is disabled and if an explicit encoding is not set, then\n    /// the bytes from the source stream will be passed through unchanged,\n    /// including its BOM, if one is present.\n    ///\n    /// This is enabled by default."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The searcher's BOM-sniffing option is enabled by default and seamlessly searches UTF-16 input.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
+    },
+    {
+      "id": "C24",
+      "subject": "`-E/--encoding none` disables encoding logic including BOM sniffing",
       "original_verdict": "VERIFIED",
       "final_verdict": "VERIFIED",
       "downgraded": false,
@@ -562,7 +1109,7 @@
         "citation": {
           "file": "F2",
           "line_start": 677,
-          "line_end": 681,
+          "line_end": 680,
           "quote": "As a special case, the `-E/--encoding` flag supports the value `none`, which\nwill completely disable all encoding related logic, including BOM sniffing.\nWhen `-E/--encoding` is set to `none`, ripgrep will search the raw bytes of\nthe underlying file with no transcoding step."
         },
         "check": {
@@ -575,9 +1122,22 @@
         {
           "citation": {
             "file": "F23",
-            "line_start": 728,
-            "line_end": 736,
-            "quote": "        match self.encoding {\n            EncodingMode::Auto => {} // default for the searcher\n            EncodingMode::Some(ref enc) => {\n                builder.encoding(Some(enc.clone()));\n            }\n            EncodingMode::Disabled => {\n                builder.bom_sniffing(false);\n            }\n        }"
+            "line_start": 733,
+            "line_end": 735,
+            "quote": "            EncodingMode::Disabled => {\n                builder.bom_sniffing(false);\n            }"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F18",
+            "line_start": 1603,
+            "line_end": 1607,
+            "quote": "        args.encoding = match label {\n            \"auto\" => EncodingMode::Auto,\n            \"none\" => EncodingMode::Disabled,\n            _ => EncodingMode::Some(grep::searcher::Encoding::new(label)?),\n        };"
           },
           "check": {
             "ok": true,
@@ -586,11 +1146,24 @@
           }
         }
       ],
-      "explanation": "`none` maps to EncodingMode::Disabled, which disables BOM sniffing and leaves no explicit encoding configured, so raw bytes are searched."
+      "explanation": "`--encoding none` maps to `EncodingMode::Disabled`, and the searcher disables BOM sniffing in that mode.",
+      "missing_evidence": null,
+      "round": 2,
+      "history": [
+        {
+          "round": 1,
+          "original_verdict": "VERIFIED",
+          "final_verdict": "NOT_RUN",
+          "downgrade_reasons": [
+            "evidence citation 2: quote not found in F18 lines 1603..1606",
+            "evidence citation 2: hint: the exact quote does appear in F18 at line 1603 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+          ]
+        }
+      ]
     },
     {
-      "id": "C15",
-      "subject": "`-z/--search-zip` supports gzip, bzip2, lzma, xz, lz4, brotli and zstd",
+      "id": "C25",
+      "subject": "Symbolic links are not followed by default",
       "original_verdict": "VERIFIED",
       "final_verdict": "VERIFIED",
       "downgraded": false,
@@ -598,9 +1171,9 @@
       "source": {
         "citation": {
           "file": "F2",
-          "line_start": 1013,
-          "line_end": 1014,
-          "quote": "* `-z/--search-zip`: Search compressed files (gzip, bzip2, lzma, xz, lz4,\n  brotli, zstd). This is disabled by default."
+          "line_start": 192,
+          "line_end": 192,
+          "quote": "4. Symbolic links aren't followed."
         },
         "check": {
           "ok": true,
@@ -611,10 +1184,10 @@
       "evidence": [
         {
           "citation": {
-            "file": "F4",
-            "line_start": 489,
-            "line_end": 495,
-            "quote": "    const ARGS_GZIP: &[&str] = &[\"gzip\", \"-d\", \"-c\"];\n    const ARGS_BZIP: &[&str] = &[\"bzip2\", \"-d\", \"-c\"];\n    const ARGS_XZ: &[&str] = &[\"xz\", \"-d\", \"-c\"];\n    const ARGS_LZ4: &[&str] = &[\"lz4\", \"-d\", \"-c\"];\n    const ARGS_LZMA: &[&str] = &[\"xz\", \"--format=lzma\", \"-d\", \"-c\"];\n    const ARGS_BROTLI: &[&str] = &[\"brotli\", \"-d\", \"-c\"];\n    const ARGS_ZSTD: &[&str] = &[\"zstd\", \"-q\", \"-d\", \"-c\"];"
+            "file": "F18",
+            "line_start": 2317,
+            "line_end": 2318,
+            "quote": "This flag instructs ripgrep to follow symbolic links while traversing\ndirectories. This behavior is disabled by default."
           },
           "check": {
             "ok": true,
@@ -623,50 +1196,16 @@
           }
         }
       ],
-      "explanation": "The default decompression table has commands for gzip, bzip2, xz, lz4, lzma (via xz), brotli and zstd. The search-zip option is a boolean that defaults to false."
-    },
-    {
-      "id": "C16",
-      "subject": "`.rgignore` takes precedence over `.ignore`, which takes precedence over gitignore rules",
-      "original_verdict": "VERIFIED",
-      "final_verdict": "VERIFIED",
-      "downgraded": false,
-      "downgrade_reasons": [],
-      "source": {
-        "citation": {
-          "file": "F2",
-          "line_start": 184,
-          "line_end": 189,
-          "quote": "      2. `.ignore` globs, which take precedence over all gitignore globs\n         when there's a conflict. This includes `.ignore` files in parent\n         directories.\n      3. `.rgignore` globs, which take precedence over all `.ignore` globs\n         when there's a conflict. This includes `.rgignore` files in parent\n         directories."
-        },
-        "check": {
-          "ok": true,
-          "reasons": [],
-          "stripped_line_numbers": false
-        }
-      },
-      "evidence": [
-        {
-          "citation": {
-            "file": "F42",
-            "line_start": 526,
-            "line_end": 531,
-            "quote": "        m_custom_ignore\n            .or(m_ignore)\n            .or(m_gi)\n            .or(m_gi_exclude)\n            .or(m_global)\n            .or(m_explicit)"
-          },
-          "check": {
-            "ok": true,
-            "reasons": [],
-            "stripped_line_numbers": false
-          }
-        }
-      ],
-      "explanation": "The matcher checks custom ignore files (`.rgignore`) before `.ignore`, then `.gitignore`, `.git/info/exclude`, global gitignore and explicit ignore files, matching the documented precedence."
+      "explanation": "The `--follow` documentation states that following links is disabled by default.",
+      "missing_evidence": null,
+      "round": 1,
+      "history": []
     }
   ],
   "run_notes": {
     "truncations": [],
     "duplicate_ids": [],
-    "coverage_notes": "Audited 16 concrete, evidence-checkable promises from README.md, GUIDE.md and FAQ.md. Seven are contradicted by the supplied code/docs, including `-uuu` binary handling, the regex size-limit default, the make type-list example, `-w` semantics, `rg foo` stdin behavior, `.tar.gz` handling and the exact `\\n` error text. Other documentation claims (installation, MSRV, licensing, benchmarks, platform-specific terminal advice) were not run because no relevant evidence files were supplied.\nSkipped inputs (46):\n  - [extension not in --ext list] crates/cli/Cargo.toml\n  - [extension not in --ext list] crates/cli/LICENSE-MIT\n  - [extension not in --ext list] crates/cli/README.md\n  - [extension not in --ext list] crates/cli/UNLICENSE\n  - [extension not in --ext list] crates/core/README.md\n  - [extension not in --ext list] crates/core/flags/complete/encodings.sh\n  - [extension not in --ext list] crates/core/flags/complete/rg.zsh\n  - [extension not in --ext list] crates/core/flags/doc/template.long.help\n  - [extension not in --ext list] crates/core/flags/doc/template.rg.1\n  - [extension not in --ext list] crates/core/flags/doc/template.short.help\n  - [extension not in --ext list] crates/globset/COPYING\n  - [extension not in --ext list] crates/globset/Cargo.toml\n  - [extension not in --ext list] crates/globset/LICENSE-MIT\n  - [extension not in --ext list] crates/globset/README.md\n  - [extension not in --ext list] crates/globset/UNLICENSE\n  - [extension not in --ext list] crates/grep/COPYING\n  - [extension not in --ext list] crates/grep/Cargo.toml\n  - [extension not in --ext list] crates/grep/LICENSE-MIT\n  - [extension not in --ext list] crates/grep/README.md\n  - [extension not in --ext list] crates/grep/UNLICENSE\n  - [extension not in --ext list] crates/ignore/COPYING\n  - [extension not in --ext list] crates/ignore/Cargo.toml\n  - [extension not in --ext list] crates/ignore/LICENSE-MIT\n  - [extension not in --ext list] crates/ignore/README.md\n  - [extension not in --ext list] crates/ignore/UNLICENSE\n  - [extension not in --ext list] crates/ignore/tests/gitignore_matched_path_or_any_parents_tests.gitignore\n  - [extension not in --ext list] crates/matcher/Cargo.toml\n  - [extension not in --ext list] crates/matcher/LICENSE-MIT\n  - [extension not in --ext list] crates/matcher/README.md\n  - [extension not in --ext list] crates/matcher/UNLICENSE\n  - [extension not in --ext list] crates/pcre2/Cargo.toml\n  - [extension not in --ext list] crates/pcre2/LICENSE-MIT\n  - [extension not in --ext list] crates/pcre2/README.md\n  - [extension not in --ext list] crates/pcre2/UNLICENSE\n  - [extension not in --ext list] crates/printer/Cargo.toml\n  - [extension not in --ext list] crates/printer/LICENSE-MIT\n  - [extension not in --ext list] crates/printer/README.md\n  - [extension not in --ext list] crates/printer/UNLICENSE\n  - [extension not in --ext list] crates/regex/Cargo.toml\n  - [extension not in --ext list] crates/regex/LICENSE-MIT\n  - [extension not in --ext list] crates/regex/README.md\n  - [extension not in --ext list] crates/regex/UNLICENSE\n  - [extension not in --ext list] crates/searcher/Cargo.toml\n  - [extension not in --ext list] crates/searcher/LICENSE-MIT\n  - [extension not in --ext list] crates/searcher/README.md\n  - [extension not in --ext list] crates/searcher/UNLICENSE"
+    "coverage_notes": "Audited 25 concrete promises from README.md, GUIDE.md and FAQ.md against the supplied evidence files. Four show drift: the scope of `-uuu`, the semantics of `-w`, the meaning of `--no-encoding`, and the stale `--type-list` example for `make`. Installation, release timing, licensing and Rust-version claims were omitted because they are not checkable from the provided evidence.\nSkipped inputs (46):\n  - [extension not in --ext list] crates/cli/Cargo.toml\n  - [extension not in --ext list] crates/cli/LICENSE-MIT\n  - [extension not in --ext list] crates/cli/README.md\n  - [extension not in --ext list] crates/cli/UNLICENSE\n  - [extension not in --ext list] crates/core/README.md\n  - [extension not in --ext list] crates/core/flags/complete/encodings.sh\n  - [extension not in --ext list] crates/core/flags/complete/rg.zsh\n  - [extension not in --ext list] crates/core/flags/doc/template.long.help\n  - [extension not in --ext list] crates/core/flags/doc/template.rg.1\n  - [extension not in --ext list] crates/core/flags/doc/template.short.help\n  - [extension not in --ext list] crates/globset/COPYING\n  - [extension not in --ext list] crates/globset/Cargo.toml\n  - [extension not in --ext list] crates/globset/LICENSE-MIT\n  - [extension not in --ext list] crates/globset/README.md\n  - [extension not in --ext list] crates/globset/UNLICENSE\n  - [extension not in --ext list] crates/grep/COPYING\n  - [extension not in --ext list] crates/grep/Cargo.toml\n  - [extension not in --ext list] crates/grep/LICENSE-MIT\n  - [extension not in --ext list] crates/grep/README.md\n  - [extension not in --ext list] crates/grep/UNLICENSE\n  - [extension not in --ext list] crates/ignore/COPYING\n  - [extension not in --ext list] crates/ignore/Cargo.toml\n  - [extension not in --ext list] crates/ignore/LICENSE-MIT\n  - [extension not in --ext list] crates/ignore/README.md\n  - [extension not in --ext list] crates/ignore/UNLICENSE\n  - [extension not in --ext list] crates/ignore/tests/gitignore_matched_path_or_any_parents_tests.gitignore\n  - [extension not in --ext list] crates/matcher/Cargo.toml\n  - [extension not in --ext list] crates/matcher/LICENSE-MIT\n  - [extension not in --ext list] crates/matcher/README.md\n  - [extension not in --ext list] crates/matcher/UNLICENSE\n  - [extension not in --ext list] crates/pcre2/Cargo.toml\n  - [extension not in --ext list] crates/pcre2/LICENSE-MIT\n  - [extension not in --ext list] crates/pcre2/README.md\n  - [extension not in --ext list] crates/pcre2/UNLICENSE\n  - [extension not in --ext list] crates/printer/Cargo.toml\n  - [extension not in --ext list] crates/printer/LICENSE-MIT\n  - [extension not in --ext list] crates/printer/README.md\n  - [extension not in --ext list] crates/printer/UNLICENSE\n  - [extension not in --ext list] crates/regex/Cargo.toml\n  - [extension not in --ext list] crates/regex/LICENSE-MIT\n  - [extension not in --ext list] crates/regex/README.md\n  - [extension not in --ext list] crates/regex/UNLICENSE\n  - [extension not in --ext list] crates/searcher/Cargo.toml\n  - [extension not in --ext list] crates/searcher/LICENSE-MIT\n  - [extension not in --ext list] crates/searcher/README.md\n  - [extension not in --ext list] crates/searcher/UNLICENSE\nrepair round 2 changed the source quote of item C12, so it may be a different claim; ignored"
   },
   "file_index": [
     {
@@ -1214,6 +1753,26 @@
       "role": "evidence",
       "path": "build.rs",
       "lines": 46
+    }
+  ],
+  "rounds": [
+    {
+      "round": 2,
+      "asked": 10,
+      "changed": 9,
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 9439,
+        "completion_tokens_details": {
+          "reasoning_tokens": 6440
+        },
+        "prompt_tokens": 518077,
+        "prompt_tokens_details": {
+          "cached_tokens": 509312
+        },
+        "total_tokens": 527516
+      },
+      "error": null
     }
   ]
 }

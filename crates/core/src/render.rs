@@ -1,5 +1,5 @@
 use crate::sanitize::{sanitize, SanitizeOpts};
-use crate::verify::{CheckedCitation, CheckedItem, Report, RunStatus, Verdict};
+use crate::verify::{CheckedCitation, CheckedItem, ItemRound, Report, RunStatus, Verdict};
 
 const QUOTE_MAX_CHARS: usize = 400;
 const FIELD_MAX_CHARS: usize = 200;
@@ -88,11 +88,12 @@ pub fn render_json(report: &Report) -> String {
 
 fn summary(report: &Report) -> String {
     format!(
-        "{} verified, {} contradicted, {} not run, {} downgraded",
+        "{} verified, {} contradicted, {} not run, {} downgraded, {} repaired",
         report.totals.verified,
         report.totals.contradicted,
         report.totals.not_run,
-        report.totals.downgraded
+        report.totals.downgraded,
+        report.totals.repaired
     )
 }
 
@@ -122,6 +123,21 @@ fn render_item_text(out: &mut String, item: &CheckedItem) {
         out.push_str(&format!(" (downgraded from {})", original_verdict(item)));
     }
     out.push('\n');
+
+    if item.round > 1 && item.final_verdict != Verdict::NotRun {
+        out.push_str(&format!("  repaired in round {}\n", item.round));
+    }
+    if item.final_verdict == Verdict::NotRun {
+        if let Some(missing) = &item.missing_evidence {
+            out.push_str(&format!(
+                "  To settle this, provide: {}\n",
+                clean(missing, QUOTE_MAX_CHARS)
+            ));
+        }
+    }
+    for entry in &item.history {
+        out.push_str(&format!("  history: {}\n", history_line(entry)));
+    }
 
     if !item.downgrade_reasons.is_empty() {
         out.push_str("  downgrade reasons:\n");
@@ -208,6 +224,25 @@ fn render_item_markdown(out: &mut String, item: &CheckedItem) {
         out.push_str(&format!(" (downgraded from {})", original_verdict(item)));
     }
     out.push_str("\n\n");
+
+    if item.round > 1 && item.final_verdict != Verdict::NotRun {
+        out.push_str(&format!("**Repaired in round {}.**\n\n", item.round));
+    }
+    if item.final_verdict == Verdict::NotRun {
+        if let Some(missing) = &item.missing_evidence {
+            out.push_str(&format!(
+                "**To settle this, provide:** {}\n\n",
+                clean(missing, QUOTE_MAX_CHARS)
+            ));
+        }
+    }
+    if !item.history.is_empty() {
+        out.push_str("**History:**\n\n");
+        for entry in &item.history {
+            out.push_str(&format!("- {}\n", history_line(entry)));
+        }
+        out.push('\n');
+    }
 
     if !item.downgrade_reasons.is_empty() {
         out.push_str("**Downgrade reasons:**\n\n");
@@ -318,6 +353,31 @@ fn original_verdict(item: &CheckedItem) -> String {
     }
 }
 
+fn history_line(entry: &ItemRound) -> String {
+    let original = if entry.original_verdict.is_empty() {
+        "(missing)"
+    } else {
+        entry.original_verdict.as_str()
+    };
+    let mut text = format!("round {}: Savant said {}", entry.round, original);
+    if entry.final_verdict == Verdict::NotRun
+        && !entry
+            .original_verdict
+            .trim()
+            .eq_ignore_ascii_case("NOT_RUN")
+    {
+        text.push_str("; citation failed");
+    }
+    if entry.final_verdict != Verdict::NotRun {
+        text.push_str(&format!("; final {}", entry.final_verdict));
+    }
+    if !entry.downgrade_reasons.is_empty() {
+        text.push_str(": ");
+        text.push_str(&entry.downgrade_reasons.join("; "));
+    }
+    clean(&text, QUOTE_MAX_CHARS)
+}
+
 fn render_notes_text(out: &mut String, report: &Report) {
     if !report.run_notes.truncations.is_empty() {
         out.push_str("Truncations:\n");
@@ -338,6 +398,8 @@ fn render_notes_text(out: &mut String, report: &Report) {
             out.push_str(&format!("  - {}\n", clean(id, 80)));
         }
     }
+
+    render_repair_rounds_text(out, report);
 
     if let Some(notes) = &report.run_notes.coverage_notes {
         out.push_str(&format!(
@@ -370,10 +432,46 @@ fn render_notes_markdown(out: &mut String, report: &Report) {
         out.push('\n');
     }
 
+    render_repair_rounds_markdown(out, report);
+
     if let Some(notes) = &report.run_notes.coverage_notes {
         out.push_str("## Coverage notes\n\n");
         out.push_str(&format!("{}\n\n", clean(notes, QUOTE_MAX_CHARS)));
     }
+}
+
+fn render_repair_rounds_text(out: &mut String, report: &Report) {
+    if report.rounds.is_empty() {
+        return;
+    }
+    out.push_str("Repair rounds:\n");
+    for round in &report.rounds {
+        out.push_str(&format!(
+            "  - round {}: asked {}, changed {}",
+            round.round, round.asked, round.changed
+        ));
+        if let Some(error) = &round.error {
+            out.push_str(&format!("; error: {}", clean(error, 300)));
+        }
+        out.push('\n');
+    }
+}
+
+fn render_repair_rounds_markdown(out: &mut String, report: &Report) {
+    if report.rounds.is_empty() {
+        return;
+    }
+    out.push_str("## Repair rounds\n\n");
+    for round in &report.rounds {
+        out.push_str(&format!(
+            "- Round {}: asked {}, changed {}\n",
+            round.round, round.asked, round.changed
+        ));
+        if let Some(error) = &round.error {
+            out.push_str(&format!("  - error: {}\n", clean(error, 300)));
+        }
+    }
+    out.push('\n');
 }
 
 fn render_files_text(out: &mut String, report: &Report) {

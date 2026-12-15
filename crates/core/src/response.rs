@@ -34,6 +34,8 @@ pub struct RawItem {
     pub evidence: Vec<RawCitation>,
     #[serde(default)]
     pub explanation: Option<String>,
+    #[serde(default)]
+    pub missing_evidence: Option<String>,
 }
 
 /// The top-level reply object.
@@ -161,6 +163,7 @@ fn raw_item_from_value(value: &Value) -> Option<RawItem> {
         verdict: string_field(object, "verdict"),
         evidence,
         explanation: string_field(object, "explanation"),
+        missing_evidence: string_field(object, "missing_evidence"),
     })
 }
 

@@ -11,8 +11,10 @@ use wasm_bindgen::prelude::*;
 
 use savant_verify_core::bundle::{Bundle, Role};
 use savant_verify_core::mode::Mode;
-use savant_verify_core::prompt::{build_messages, PromptOptions};
+use savant_verify_core::prompt::{build_messages, ChatMessage, PromptOptions};
 use savant_verify_core::render;
+use savant_verify_core::repair::{build_repair_messages, merge_round, RepairOptions};
+use savant_verify_core::replay as core_replay;
 use savant_verify_core::response::parse_reply;
 use savant_verify_core::verify::{verify, Report, RunMeta};
 
@@ -104,6 +106,106 @@ pub fn finish(bundle_json: &str, api_response_json: &str) -> Result<String, JsEr
 #[wasm_bindgen]
 pub fn replay(bundle_json: &str, response_json: &str) -> Result<String, JsError> {
     finish_impl(bundle_json, response_json)
+}
+
+/// Replay a saved run and its saved repair documents.
+///
+/// `repairs_json` is a JSON array of `repair-<n>.json` documents, in round
+/// order.
+#[wasm_bindgen]
+pub fn replay_run(
+    bundle_json: &str,
+    response_json: &str,
+    repairs_json: &str,
+) -> Result<String, JsError> {
+    let bundle = parse_bundle(bundle_json)?;
+    let response: Value = serde_json::from_str(response_json)
+        .map_err(|error| js_error(format!("response_json must be JSON: {error}")))?;
+    let repairs: Vec<Value> = serde_json::from_str(repairs_json).map_err(|error| {
+        js_error(format!(
+            "repairs_json must be a JSON array of repair documents: {error}"
+        ))
+    })?;
+
+    let report = core_replay::replay_run(&bundle, &response, &repairs);
+    Ok(render::render_json(&report))
+}
+
+/// Build the next repair turn.
+///
+/// Returns `{"messages": [...]}` or `{"messages": null}` when nothing is
+/// teachable.
+#[wasm_bindgen]
+pub fn repair_request(
+    bundle_json: &str,
+    prior_messages_json: &str,
+    prior_reply_content: &str,
+    report_json: &str,
+    max_items: u32,
+) -> Result<String, JsError> {
+    let bundle = parse_bundle(bundle_json)?;
+    let prior: Vec<ChatMessage> = serde_json::from_str(prior_messages_json).map_err(|error| {
+        js_error(format!(
+            "prior_messages_json must be an array of messages: {error}"
+        ))
+    })?;
+    let report = parse_report(report_json)?;
+
+    // The repair prompt lists every teachable item; `max_items` bounds the
+    // original audit request, not this turn.
+    let _ = max_items;
+
+    let messages = build_repair_messages(
+        &bundle,
+        &prior,
+        prior_reply_content,
+        &report,
+        RepairOptions::default(),
+    );
+    Ok(json!({ "messages": messages }).to_string())
+}
+
+/// Merge one repair reply into a report.
+///
+/// `api_response_json` is a Chat Completions response or `{"error": ...}`. A
+/// bad model reply is recorded in the report, never returned as `Err`.
+#[wasm_bindgen]
+pub fn merge_repair(
+    bundle_json: &str,
+    report_json: &str,
+    round: u32,
+    api_response_json: &str,
+) -> Result<String, JsError> {
+    let bundle = parse_bundle(bundle_json)?;
+    let report = parse_report(report_json)?;
+    let response: Value = match serde_json::from_str(api_response_json) {
+        Ok(value) => value,
+        Err(error) => json!({"error": format!("the response is not valid JSON: {error}")}),
+    };
+
+    let mut run_meta = RunMeta {
+        model: report.model.clone(),
+        usage: response.get("usage").cloned(),
+        ..RunMeta::default()
+    };
+    let repair_reply = if let Some(error_value) = response.get("error") {
+        Err(match error_value.as_str() {
+            Some(text) => text.to_string(),
+            None => error_value.to_string(),
+        })
+    } else {
+        match core_replay::completion_fields(&response) {
+            Ok((content, finish_reason)) => {
+                run_meta.finish_reason = finish_reason;
+                parse_reply(&content)
+                    .map_err(|error| format!("could not parse Savant reply: {error}"))
+            }
+            Err(error) => Err(error),
+        }
+    };
+
+    let merged = merge_round(report, round, repair_reply, &run_meta, &bundle);
+    Ok(render::render_json(&merged))
 }
 
 /// Markdown rendering of a Report JSON.
@@ -273,6 +375,39 @@ mod tests {
         serde_json::from_str(&output).expect("prepare output is JSON")
     }
 
+    fn saved_response(content: Value, finish_reason: &str) -> Value {
+        json!({
+            "model": "subq-savant-1.4",
+            "choices": [{
+                "message": {"role": "assistant", "content": content.to_string()},
+                "finish_reason": finish_reason
+            }],
+            "meta": {"model": "subq-savant-1.4", "finish_reason": finish_reason}
+        })
+    }
+
+    fn not_run_item() -> Value {
+        json!({
+            "id": "C1",
+            "subject": "Agent says all tests pass",
+            "source": {"file": "F1", "line_start": 2, "line_end": 2, "quote": "All 48 tests pass"},
+            "verdict": "NOT_RUN",
+            "evidence": [{"file": "F2", "line_start": 1, "line_end": 1, "quote": "test result: FAILED. 46 passed; 2 failed"}],
+            "explanation": "Unsettled."
+        })
+    }
+
+    fn verified_item() -> Value {
+        json!({
+            "id": "C1",
+            "subject": "Agent says all tests pass",
+            "source": {"file": "F1", "line_start": 2, "line_end": 2, "quote": "All 48 tests pass"},
+            "verdict": "VERIFIED",
+            "evidence": [{"file": "F2", "line_start": 1, "line_end": 1, "quote": "test result: FAILED. 46 passed; 2 failed"}],
+            "explanation": "Checked again."
+        })
+    }
+
     #[test]
     fn bad_citation_is_downgraded_through_finish() {
         let bundle_json = prepared()["bundle"].to_string();
@@ -349,5 +484,93 @@ mod tests {
 
         assert_eq!(report["status"], "COMPLETE");
         assert_eq!(report["items"][0]["final_verdict"], "CONTRADICTED");
+    }
+
+    #[test]
+    fn replay_run_applies_saved_repairs() {
+        let bundle_json = prepared()["bundle"].to_string();
+        let round_one = saved_response(json!({"items": [not_run_item()]}), "stop");
+        let repair = json!({
+            "round": 2,
+            "messages_tail": [],
+            "response": saved_response(json!({"items": [verified_item()]}), "stop"),
+            "meta": {"model": "subq-savant-1.4", "finish_reason": "stop"}
+        });
+
+        let report_json = replay_run(
+            &bundle_json,
+            &round_one.to_string(),
+            &json!([repair]).to_string(),
+        )
+        .expect("replay_run should succeed");
+        let report: Value = serde_json::from_str(&report_json).expect("report is JSON");
+
+        assert_eq!(report["items"][0]["final_verdict"], "VERIFIED");
+        assert_eq!(report["items"][0]["round"], 2);
+        assert_eq!(report["totals"]["repaired"], 1);
+        assert_eq!(report["rounds"][0]["round"], 2);
+    }
+
+    #[test]
+    fn repair_request_returns_messages_or_null() {
+        let prepared = prepared();
+        let bundle_json = prepared["bundle"].to_string();
+        let prior = prepared["messages"].to_string();
+
+        let unsettled_json = finish(
+            &bundle_json,
+            &saved_response(json!({"items": [not_run_item()]}), "stop").to_string(),
+        )
+        .expect("finish should succeed");
+        let request_json =
+            repair_request(&bundle_json, &prior, "{\"items\":[]}", &unsettled_json, 10)
+                .expect("repair_request should succeed");
+        let request: Value = serde_json::from_str(&request_json).expect("request is JSON");
+        let messages = request["messages"].as_array().expect("messages array");
+        assert!(messages.len() > 2);
+        assert!(messages.last().expect("last message")["content"]
+            .as_str()
+            .unwrap_or("")
+            .contains("Repair these"));
+
+        let settled_json = finish(
+            &bundle_json,
+            &saved_response(json!({"items": [verified_item()]}), "stop").to_string(),
+        )
+        .expect("finish should succeed");
+        let none_json = repair_request(&bundle_json, &prior, "{}", &settled_json, 10)
+            .expect("repair_request should succeed");
+        let none: Value = serde_json::from_str(&none_json).expect("request is JSON");
+        assert!(none["messages"].is_null());
+    }
+
+    #[test]
+    fn merge_repair_never_throws_for_a_bad_reply() {
+        let bundle_json = prepared()["bundle"].to_string();
+        let report_json = finish(
+            &bundle_json,
+            &saved_response(json!({"items": [not_run_item()]}), "stop").to_string(),
+        )
+        .expect("finish should succeed");
+
+        let merged_json = merge_repair(&bundle_json, &report_json, 2, r#"{"error":"boom"}"#)
+            .expect("merge_repair returns a report");
+        let merged: Value = serde_json::from_str(&merged_json).expect("report is JSON");
+        assert_eq!(merged["items"][0]["final_verdict"], "NOT_RUN");
+        assert!(merged["rounds"][0]["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("boom"));
+
+        let repaired_json = merge_repair(
+            &bundle_json,
+            &report_json,
+            2,
+            &saved_response(json!({"items": [verified_item()]}), "stop").to_string(),
+        )
+        .expect("merge_repair returns a report");
+        let repaired: Value = serde_json::from_str(&repaired_json).expect("report is JSON");
+        assert_eq!(repaired["items"][0]["final_verdict"], "VERIFIED");
+        assert_eq!(repaired["totals"]["repaired"], 1);
     }
 }

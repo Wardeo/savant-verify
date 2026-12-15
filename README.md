@@ -19,7 +19,25 @@ $ savant-verify transcript --claims session.md --evidence git-log.txt \
       --evidence pull-requests.json --evidence ci-run-1187.log --evidence ci-run-1102.log
 ```
 
-<!-- DEMO-RESULTS -->
+### What it found
+
+| Demo | What Savant read in one request | Result (after one repair round) |
+|---|---|---|
+| **Transcript** | a 43,261-line agent session plus git log, PR records and two CI logs: **869,200 tokens** | 7 of 8 planted claims judged right, 0 citations faked. The 8th (a "CI is green" decoy) is honestly NOT RUN, with the missing evidence named. |
+| **Story** | Definition of Done, status notes, a diff, PRs, CI and benchmarks: 75,340 tokens | all 7 rungs match the answers written down before the audit (2 verified, 4 contradicted, 1 not run) |
+| **Drift** | all of ripgrep 14.1.1, 91 files: **509,362 tokens** | 20 verified, 4 contradicted, 1 not run; 9 citations fixed by repair, 1 downgraded |
+| **Drift-max** | ripgrep plus regex, regex-automata, regex-syntax and walkdir, 235 files: **2,226,392 tokens** | 29 verified, 3 contradicted, 3 not run; 6 fixed by repair, 2 downgraded |
+
+Two of the drift contradictions, checked by hand against ripgrep 14.1.1's
+source (both are in the committed reports, with their quotes):
+
+- GUIDE.md says `-w` makes ripgrep "behave as if `pattern` were actually
+  `\b(?:pattern)\b`". The code wraps the pattern in *half* word boundaries
+  instead, and ripgrep's own test proves the difference: `-w` matches `-2` in
+  `abc -2 foo`, while `\b-2\b` does not. (Found in both drift and drift-max.)
+- The FAQ says `--no-encoding` "prevents the automatic UTF-8 decoding". In the
+  code, `--no-encoding` resets the mode to `EncodingMode::Auto`. Turning
+  decoding off takes `--encoding none`.
 
 Three ways to run it, one engine:
 
@@ -53,12 +71,49 @@ no retrieval and no summarizing first. That's the point, not a convenience:
   the git log together.
 - **Drift is a whole-repo question.** "Does the code still do what the docs
   promise?" needs every promise in README, GUIDE and FAQ next to the code that
-  should keep it. The drift demo sends **all of ripgrep 14.1.1** (about 1.9 MB
-  of Rust and Markdown, roughly 600k tokens) in one request.
+  should keep it. The drift demo sends **all of ripgrep 14.1.1** (1.6 million
+  characters of Rust and Markdown, 509k tokens) in one request. Drift-max adds
+  the regex and walkdir crates ripgrep depends on: 2.2 million tokens.
 
-| Demo | Input size | Files | Savant time |
-|---|---|---|---|
-<!-- DEMO-TABLE -->
+| Demo | Input size | Files | Prompt tokens | Savant time (audit + repair) |
+|---|---|---|---|---|
+| Story | 0.16 M chars | 6 | 75,340 | 193 s + 7 s |
+| Drift | 1.6 M chars | 91 | 509,362 | 498 s + 100 s |
+| Transcript | 2.1 M chars | 5 | 869,200 | 142 s + 193 s |
+| Drift-max | 6.5 M chars | 235 | 2,226,392 | 740 s + 174 s |
+
+### More evidence, better answers, and the check keeps them honest
+
+The same transcript audited four times, adding one evidence file each time
+(round 1 only, no repair; scored by
+[`demo/scaling/score.py`](demo/scaling/score.py) against the planted answers):
+
+| Evidence given | Prompt tokens | Savant right | Right after citation check | Downgraded |
+|---|---|---|---|---|
+| git log | 741,890 | 4/8 | 4/8 | 0 |
+| + PR records | 745,815 | 7/8 | 5/8 | 3 |
+| + one CI log | 802,874 | 8/8 | 4/8 | 5 |
+| + both CI logs (full demo) | 869,200 | 7/8 | 7/8 | 0 |
+
+Savant's reasoning improves as it gets more context. The middle rows are the
+interesting ones: Savant reached the right verdict but cited a wrong line
+number, so code refused to accept it. A right answer with a bad citation
+isn't proof.
+
+### NOT RUN teaches the next round
+
+A strict check would just throw those answers away. Instead, every NOT RUN
+item goes back to Savant **in the same conversation**, with the exact reason
+it failed and, when the quote does exist elsewhere, the line where it really
+is. Savant answers again, and the new citations face the same check. A repair
+may move a citation but can't swap in a different claim. Items that still
+can't be settled come back with `missing_evidence`: what Savant would need to
+see.
+
+Because the conversation prefix is unchanged, SubQ's prompt cache serves it.
+The drift-max repair round reused **2,226,304 cached tokens**, and the
+transcript round reused 869,120. Re-reading 2.2 million tokens costs almost
+nothing.
 
 Savant's 4M-token window is what makes "send everything" possible. Inputs
 over the budget are refused unless you pass `--allow-truncate`, and then every
@@ -73,6 +128,13 @@ Every prompt and full reply, including token counts and timing, is in
 sent. Claude Code reviewed, compiled, tested and fixed the output. Every hand
 fix is listed in [`docs/REVIEW-LOG.md`](docs/REVIEW-LOG.md), so you can see
 exactly which lines Savant wrote and which were changed in review.
+
+Five build calls produced it: the core crate, the CLI, the browser and VS Code
+surfaces, and the repair loop (twice: call 006 was cut off mid-reply, and its
+unfinished last file was rewritten by hand, as the review log records). The
+four complete calls returned 243,156 output tokens in about 57 minutes of
+Savant time. The CLI and the browser/VS Code code compiled and passed their
+tests with no edits.
 
 ## Why it's built this way
 

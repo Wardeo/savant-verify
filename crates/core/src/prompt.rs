@@ -38,7 +38,7 @@ pub fn build_messages(bundle: &Bundle, opts: PromptOptions) -> Vec<ChatMessage> 
 }
 
 fn system_prompt(mode: Mode, max_items: usize) -> String {
-    let schema = r#"{"items":[{"id":"C1","subject":"...","source":{"file":"F1","line_start":1,"line_end":1,"quote":"..."},"verdict":"VERIFIED|CONTRADICTED|NOT_RUN","evidence":[{"file":"F2","line_start":1,"line_end":2,"quote":"..."}],"explanation":"..."}],"coverage_notes":"..."}"#;
+    let schema = r#"{"items":[{"id":"C1","subject":"...","source":{"file":"F1","line_start":1,"line_end":1,"quote":"..."},"verdict":"VERIFIED|CONTRADICTED|NOT_RUN","evidence":[{"file":"F2","line_start":1,"line_end":2,"quote":"..."}],"explanation":"...","missing_evidence":"..."}],"coverage_notes":"..."}"#;
 
     format!(
         "You audit claims against evidence.\n\n\
@@ -49,6 +49,7 @@ Rules:\n\
 - Quotes must be copied exactly from the cited lines, without the line-number prefix.\n\
 - Cite the narrowest line range that supports the item.\n\
 - When unsure, use NOT_RUN.\n\
+- On NOT_RUN, set `missing_evidence` to the specific record that would settle the item.\n\
 - Output exactly one JSON object matching the schema, and nothing else.\n\n\
 Mode: {}\n\
 {}\n\n\

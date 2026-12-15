@@ -7,7 +7,9 @@
 import init, {
   prepare,
   finish,
-  replay,
+  replay_run,
+  repair_request,
+  merge_repair,
   render_markdown,
   exit_code,
   version,
@@ -43,6 +45,7 @@ const ui = {
   apiKey: $("api-key"),
   estimate: $("estimate"),
   allowTruncate: $("allow-truncate"),
+  repairRounds: $("repair-rounds"),
   run: $("run"),
   cancel: $("cancel"),
   progress: $("progress"),
@@ -189,6 +192,34 @@ function regenerateNonce() {
   state.nonce = randomHex(6);
 }
 
+function repairRoundsValue() {
+  const number = Math.trunc(Number(ui.repairRounds.value));
+  if (!Number.isFinite(number)) return 1;
+  return Math.max(0, Math.min(3, number));
+}
+
+function completionContent(completion) {
+  const choice = completion && completion.choices && completion.choices[0];
+  const message = choice && choice.message;
+  return message && typeof message.content === "string" ? message.content : "";
+}
+
+function historyLine(entry) {
+  const original = entry.original_verdict || "(missing)";
+  let text = `round ${entry.round}: Savant said ${original}`;
+  if (
+    entry.final_verdict === "NOT_RUN" &&
+    String(original).trim().toUpperCase() !== "NOT_RUN"
+  ) {
+    text += "; citation failed";
+  }
+  if (entry.final_verdict !== "NOT_RUN") text += `; final ${entry.final_verdict}`;
+  if ((entry.downgrade_reasons || []).length > 0) {
+    text += `: ${entry.downgrade_reasons.join("; ")}`;
+  }
+  return visible(text, 400);
+}
+
 // ---------------------------------------------------------------------------
 // Files
 
@@ -317,7 +348,7 @@ async function safeErrorText(response) {
   }
 }
 
-async function streamCompletion(messages, signal) {
+async function streamCompletion(messages, signal, label = "") {
   const startedAt = Date.now();
   let answer = "";
   let reasoningChars = 0;
@@ -326,8 +357,9 @@ async function streamCompletion(messages, signal) {
 
   const tick = () => {
     const seconds = Math.round((Date.now() - startedAt) / 1000);
+    const prefix = label ? `${label}: ` : "";
     setProgress(
-      `Streaming… ${seconds}s elapsed · ${reasoningChars} reasoning chars · ${answer.length} answer chars`
+      `${prefix}Streaming… ${seconds}s elapsed · ${reasoningChars} reasoning chars · ${answer.length} answer chars`
     );
   };
   const timer = setInterval(tick, 500);
@@ -339,7 +371,12 @@ async function streamCompletion(messages, signal) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${state.apiKey}`,
       },
-      body: JSON.stringify({ model: MODEL, messages, stream: true }),
+      body: JSON.stringify({
+        model: MODEL,
+        messages,
+        stream: true,
+        prompt_cache_key: state.nonce,
+      }),
       signal,
     });
 
@@ -467,30 +504,102 @@ async function runAudit() {
   setRunning(true);
   setProgress("Calling Savant…");
 
-  let outcome;
+  let messages = prepared.messages;
+  let priorReplyContent = "";
+  let reportJson = "";
+  let cancelled = false;
+  let endedEarly = false;
+
   try {
-    outcome = await streamCompletion(prepared.messages, state.controller.signal);
+    const outcome = await streamCompletion(messages, state.controller.signal);
+    if (outcome === null) {
+      cancelled = true;
+    } else {
+      const apiResponse = outcome.error ? { error: outcome.error } : outcome.completion;
+      try {
+        reportJson = finish(bundleJson, JSON.stringify(apiResponse));
+      } catch (error) {
+        setProgress(`Could not build the report: ${error.message}`);
+        endedEarly = true;
+      }
+
+      if (reportJson) {
+        showReport(reportJson);
+        if (outcome.error) {
+          setProgress(`The call failed: ${outcome.error}`);
+          endedEarly = true;
+        } else {
+          priorReplyContent = completionContent(outcome.completion);
+          const rounds = repairRoundsValue();
+          for (let offset = 0; offset < rounds; offset += 1) {
+            const round = offset + 2;
+            let request;
+            try {
+              request = JSON.parse(
+                repair_request(
+                  bundleJson,
+                  JSON.stringify(messages),
+                  priorReplyContent,
+                  reportJson,
+                  MAX_ITEMS
+                )
+              );
+            } catch (error) {
+              setProgress(`Repair round ${round}: ${error.message}`);
+              endedEarly = true;
+              break;
+            }
+            if (!request.messages) break;
+
+            messages = request.messages;
+            setProgress(`Repair round ${round}: calling Savant…`);
+            const repairOutcome = await streamCompletion(
+              messages,
+              state.controller.signal,
+              `repair round ${round}`
+            );
+            if (repairOutcome === null) {
+              cancelled = true;
+              break;
+            }
+
+            const repairApiResponse = repairOutcome.error
+              ? { error: repairOutcome.error }
+              : repairOutcome.completion;
+            try {
+              reportJson = merge_repair(
+                bundleJson,
+                reportJson,
+                round,
+                JSON.stringify(repairApiResponse)
+              );
+            } catch (error) {
+              setProgress(`Repair round ${round}: ${error.message}`);
+              endedEarly = true;
+              break;
+            }
+            showReport(reportJson);
+
+            if (repairOutcome.error) {
+              setProgress(`Repair round ${round} failed: ${repairOutcome.error}`);
+              endedEarly = true;
+              break;
+            }
+            priorReplyContent = completionContent(repairOutcome.completion);
+          }
+        }
+      }
+    }
   } finally {
     setRunning(false);
     state.controller = null;
   }
 
-  if (outcome === null) {
-    setProgress("Cancelled. No report was produced.");
-    return;
+  if (cancelled) {
+    setProgress("Cancelled. The latest report is kept.");
+  } else if (!endedEarly && reportJson) {
+    setProgress("Done.");
   }
-
-  const apiResponse = outcome.error ? { error: outcome.error } : outcome.completion;
-  let reportJson;
-  try {
-    reportJson = finish(bundleJson, JSON.stringify(apiResponse));
-  } catch (error) {
-    setProgress(`Could not build the report: ${error.message}`);
-    return;
-  }
-
-  showReport(reportJson);
-  setProgress(outcome.error ? `The call failed: ${outcome.error}` : "Done.");
   regenerateNonce();
   refreshEstimate();
 }
@@ -537,7 +646,8 @@ function renderSummary(report, reportJson) {
       "p",
       "counts",
       `${totals.verified || 0} verified · ${totals.contradicted || 0} contradicted · ` +
-        `${totals.not_run || 0} not run · ${totals.downgraded || 0} downgraded`
+        `${totals.not_run || 0} not run · ${totals.downgraded || 0} downgraded · ` +
+        `${totals.repaired || 0} repaired`
     )
   );
 
@@ -602,6 +712,24 @@ function renderItem(item, fileIndex) {
     verdictText += ` (downgraded from ${visible(item.original_verdict || "(missing)", 80)})`;
   }
   article.append(el("p", "verdict-line", verdictText));
+
+  if (item.round > 1 && item.final_verdict !== "NOT_RUN") {
+    article.append(el("p", "repaired", `Repaired in round ${item.round}.`));
+  }
+  if ((item.history || []).length > 0) {
+    article.append(
+      el("p", "history", `History: ${item.history.map(historyLine).join(" | ")}`)
+    );
+  }
+  if (item.final_verdict === "NOT_RUN" && item.missing_evidence) {
+    article.append(
+      el(
+        "p",
+        "missing-evidence",
+        `To settle this, provide: ${visible(item.missing_evidence, 400)}`
+      )
+    );
+  }
 
   if (item.downgraded) {
     const box = el("div", "downgrade");
@@ -682,6 +810,31 @@ function renderCitation(label, checked, fileIndex) {
   return wrap;
 }
 
+function renderRoundsTable(box, rounds) {
+  if (!rounds || rounds.length === 0) return;
+  box.append(el("h3", null, "Repair rounds"));
+  const table = el("table", "rounds");
+  const head = el("thead");
+  const headRow = el("tr");
+  for (const label of ["Round", "Asked", "Changed", "Error"]) {
+    headRow.append(el("th", null, label));
+  }
+  head.append(headRow);
+  table.append(head);
+
+  const body = el("tbody");
+  for (const round of rounds) {
+    const row = el("tr");
+    row.append(el("td", null, String(round.round ?? "")));
+    row.append(el("td", null, String(round.asked ?? 0)));
+    row.append(el("td", null, String(round.changed ?? 0)));
+    row.append(el("td", null, round.error ? visible(round.error, 300) : ""));
+    body.append(row);
+  }
+  table.append(body);
+  box.append(table);
+}
+
 function renderNotes(report) {
   ui.notes.textContent = "";
   const notes = report.run_notes || {};
@@ -705,6 +858,8 @@ function renderNotes(report) {
     for (const id of notes.duplicate_ids) list.append(el("li", null, visible(id, 80)));
     box.append(list);
   }
+
+  renderRoundsTable(box, report.rounds || []);
 
   if (notes.coverage_notes) {
     box.append(el("h3", null, "Coverage notes"));
@@ -736,6 +891,13 @@ async function fetchText(url) {
   return response.text();
 }
 
+async function fetchOptionalText(url) {
+  const response = await fetch(url, { cache: "no-cache" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}`);
+  return response.text();
+}
+
 async function loadDemo() {
   const name = ui.demo.value;
   if (!name) return;
@@ -745,7 +907,16 @@ async function loadDemo() {
       fetchText(`./demo/${name}/bundle.json`),
       fetchText(`./demo/${name}/response.json`),
     ]);
-    showReport(replay(bundleText, responseText));
+    const repairs = [];
+    // Round 1 is the original audit (response.json); saved repair rounds are
+    // numbered from 2, as the CLI writes them. Review fix R7: starting at 1
+    // hit a 404 and silently replayed without any repair round.
+    for (let number = 2; ; number += 1) {
+      const text = await fetchOptionalText(`./demo/${name}/repair-${number}.json`);
+      if (text === null) break;
+      repairs.push(JSON.parse(text));
+    }
+    showReport(replay_run(bundleText, responseText, JSON.stringify(repairs)));
     setProgress(`Demo "${name}" replayed. No API call was made.`);
   } catch (error) {
     setProgress(`Could not load the ${name} demo: ${error.message}`);
@@ -777,6 +948,9 @@ function wireEvents() {
   });
 
   ui.allowTruncate.addEventListener("change", refreshEstimate);
+  ui.repairRounds.addEventListener("change", () => {
+    ui.repairRounds.value = String(repairRoundsValue());
+  });
   ui.run.addEventListener("click", runAudit);
   ui.cancel.addEventListener("click", cancelRun);
 

@@ -139,3 +139,31 @@ exactly once.
 (Savant's raw reply). `savant-verify replay DIR` re-runs parse, verification and
 report with no API call, so anyone can re-check a published result without a
 key. The demo results in `demo/` are committed this way.
+
+## Repair loop: letting NOT RUN teach the model
+
+Strict citation checks turn some right answers into NOT RUN. At 750k+ tokens,
+Savant sometimes quotes a claim word for word but cites the wrong line. The
+check never loosens for that. Instead, each NOT RUN becomes feedback:
+
+1. After round 1, every item whose final verdict is NOT_RUN is **teachable**.
+   *Downgraded* items (Savant said VERIFIED or CONTRADICTED but a citation
+   failed) get every failure reason, including the relocation hint.
+   *Unsettled* items (Savant said NOT_RUN itself) are asked to look again.
+2. A **repair turn** continues the same conversation: round-1 messages, then
+   Savant's exact round-1 reply, then a feedback message. `prompt_cache_key`
+   is the bundle nonce, so the multi-million-token prefix can be served from
+   SubQ's cache.
+3. For each item Savant must re-cite, change the verdict, or keep NOT_RUN and
+   name the `missing_evidence` that would settle it ("CI log for commit
+   9c41e7a2"). That line is shown to the person too: NOT RUN teaches the
+   human what to fetch, not just the model.
+4. The reply goes through **the same `verify`**. Then it's merged: a repaired
+   item replaces the earlier one and keeps it in `history`. Unrequested ids are
+   ignored. A repair that changes an item's source quote is ignored, since a
+   repair may fix *where*, never *what* (review fix R6).
+5. A failed, cut-off or unparseable repair never changes round-1 results, and
+   never turns an INCOMPLETE run into a COMPLETE one.
+
+Default: 1 repair round (`--repair-rounds`, 0 to 3). Saved runs keep each
+round as `repair-<n>.json`, and `replay` re-applies them with no network.

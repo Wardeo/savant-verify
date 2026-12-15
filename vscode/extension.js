@@ -104,6 +104,38 @@ function errorMessage(error) {
   return error.message || String(error);
 }
 
+function clampRounds(value) {
+  const number = Math.trunc(Number(value));
+  if (!Number.isFinite(number)) return 1;
+  return Math.max(0, Math.min(3, number));
+}
+
+function completionContent(completion) {
+  const choice = completion && completion.choices && completion.choices[0];
+  const message = choice && choice.message;
+  return message && typeof message.content === "string" ? message.content : "";
+}
+
+function repairMeta(model, effort, version, completion) {
+  const choice = completion && completion.choices && completion.choices[0];
+  return {
+    model,
+    effort,
+    http_status: null,
+    elapsed_seconds: 0,
+    version,
+    finish_reason: choice && choice.finish_reason ? choice.finish_reason : null,
+    usage: completion && completion.usage ? completion.usage : null,
+  };
+}
+
+function extensionVersion(context) {
+  if (context && context.extension && context.extension.packageJSON) {
+    return context.extension.packageJSON.version || "unknown";
+  }
+  return "unknown";
+}
+
 // ---------------------------------------------------------------------------
 // API key
 
@@ -203,7 +235,16 @@ function dedupe(files) {
 // ---------------------------------------------------------------------------
 // Streaming the audit call
 
-async function streamCompletion(baseUrl, apiKey, model, effort, messages, signal, progress) {
+async function streamCompletion(
+  baseUrl,
+  apiKey,
+  model,
+  effort,
+  messages,
+  signal,
+  progress,
+  promptCacheKey
+) {
   const startedAt = Date.now();
   let answer = "";
   let reasoningChars = 0;
@@ -222,6 +263,7 @@ async function streamCompletion(baseUrl, apiKey, model, effort, messages, signal
         messages,
         stream: true,
         reasoning_effort: effort,
+        prompt_cache_key: promptCacheKey,
       }),
       signal,
     });
@@ -374,6 +416,7 @@ async function audit(context) {
   const model = String(config.get("model", MODEL));
   const effort = String(config.get("effort", "high"));
   const maxTokens = Number(config.get("maxInputTokens", 3600000)) || 3600000;
+  const repairRounds = clampRounds(config.get("repairRounds", 1));
   const baseUrl = String(config.get("baseUrl", "https://api.subq.ai/v1")).replace(/\/+$/, "");
 
   const inputsJson = JSON.stringify([
@@ -415,6 +458,7 @@ async function audit(context) {
     );
   }
 
+  const bundleJson = JSON.stringify(prepared.bundle);
   const controller = new AbortController();
   let outcome;
   try {
@@ -433,7 +477,8 @@ async function audit(context) {
           effort,
           prepared.messages,
           controller.signal,
-          progress
+          progress,
+          nonce
         );
       }
     );
@@ -447,27 +492,129 @@ async function audit(context) {
     return;
   }
 
-  const bundleJson = JSON.stringify(prepared.bundle);
   const responseJson = JSON.stringify(
     outcome.error ? { error: outcome.error } : outcome.completion
   );
 
   let reportJson;
+  let report;
   try {
     reportJson = core().finish(bundleJson, responseJson);
+    report = JSON.parse(reportJson);
   } catch (error) {
     vscode.window.showErrorMessage(`Savant Verify: ${errorMessage(error)}`);
     return;
   }
 
-  const report = JSON.parse(reportJson);
+  const messagesForRepair = prepared.messages;
+  let messages = messagesForRepair;
+  let priorReplyContent = outcome.error ? "" : completionContent(outcome.completion);
+  const repairDocuments = [];
+  const version = extensionVersion(context);
+
+  if (!outcome.error) {
+    for (let offset = 0; offset < repairRounds; offset += 1) {
+      const round = offset + 2;
+      let request;
+      try {
+        request = JSON.parse(
+          core().repair_request(
+            bundleJson,
+            JSON.stringify(messages),
+            priorReplyContent,
+            reportJson,
+            MAX_ITEMS
+          )
+        );
+      } catch (error) {
+        output.appendLine(`Repair round ${round}: ${errorMessage(error)}`);
+        break;
+      }
+      if (!request.messages) {
+        output.appendLine(`Repair round ${round}: nothing left to teach.`);
+        break;
+      }
+
+      messages = request.messages;
+      const feedback = messages[messages.length - 1];
+      const asked = (report.items || []).filter(
+        (item) => item.final_verdict === "NOT_RUN"
+      ).length;
+      output.appendLine(`Repair round ${round}: asking about ${asked} item(s)`);
+
+      const repairController = new AbortController();
+      let repairOutcome;
+      try {
+        repairOutcome = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: `Savant is repairing (round ${round})…`,
+            cancellable: true,
+          },
+          (progress, token) => {
+            token.onCancellationRequested(() => repairController.abort());
+            return streamCompletion(
+              baseUrl,
+              apiKey,
+              model,
+              effort,
+              messages,
+              repairController.signal,
+              progress,
+              nonce
+            );
+          }
+        );
+      } catch (error) {
+        output.appendLine(`Repair round ${round}: ${errorMessage(error)}`);
+        break;
+      }
+
+      if (repairOutcome === null) {
+        output.appendLine(`Repair round ${round}: cancelled.`);
+        break;
+      }
+
+      const repairResponseJson = JSON.stringify(
+        repairOutcome.error ? { error: repairOutcome.error } : repairOutcome.completion
+      );
+      try {
+        reportJson = core().merge_repair(bundleJson, reportJson, round, repairResponseJson);
+        report = JSON.parse(reportJson);
+      } catch (error) {
+        output.appendLine(`Repair round ${round}: ${errorMessage(error)}`);
+        break;
+      }
+
+      repairDocuments.push([
+        `repair-${round}.json`,
+        {
+          round,
+          messages_tail: feedback ? [feedback] : [],
+          response: repairOutcome.error
+            ? { error: repairOutcome.error }
+            : repairOutcome.completion,
+          meta: repairMeta(model, effort, version, repairOutcome.completion),
+        },
+      ]);
+
+      if (repairOutcome.error) {
+        output.appendLine(`Repair round ${round} failed: ${repairOutcome.error}`);
+        break;
+      }
+      priorReplyContent = completionContent(repairOutcome.completion);
+    }
+  } else {
+    output.appendLine(`The audit call failed: ${outcome.error}`);
+  }
+
   showReportPanel(context, reportJson, report);
   publishDiagnostics(report);
 
   vscode.window.showInformationMessage(
     `Savant Verify: ${report.totals.verified} verified, ${report.totals.contradicted} contradicted, ${report.totals.not_run} not run (${report.status}).`
   );
-  await offerSaveRun(bundleJson, responseJson, report);
+  await offerSaveRun(bundleJson, responseJson, report, repairDocuments);
 }
 
 // ---------------------------------------------------------------------------
@@ -519,6 +666,13 @@ function publishDiagnostics(report) {
       }
     } else {
       message = `${item.final_verdict}: ${subject}${evidenceText}`;
+    }
+
+    if (item.round > 1 && item.final_verdict !== "NOT_RUN") {
+      message += ` (repaired in round ${item.round})`;
+    }
+    if (item.final_verdict === "NOT_RUN" && item.missing_evidence) {
+      message += ` To settle: ${visible(item.missing_evidence, 200)}`;
     }
 
     const uri = resolveUri(entry.path);
@@ -733,7 +887,8 @@ function webviewHtml(nonce) {
     var totals = report.totals || {};
     root.appendChild(el("p", "counts",
       (totals.verified || 0) + " verified · " + (totals.contradicted || 0) + " contradicted · " +
-      (totals.not_run || 0) + " not run · " + (totals.downgraded || 0) + " downgraded"));
+      (totals.not_run || 0) + " not run · " + (totals.downgraded || 0) + " downgraded · " +
+      (totals.repaired || 0) + " repaired"));
     root.appendChild(el("p", "status", "Run status: " + (report.status === "COMPLETE" ? "COMPLETE" : "INCOMPLETE")));
     if (report.status !== "COMPLETE") {
       var banner = el("div", "banner");
@@ -775,7 +930,7 @@ function webviewHtml(nonce) {
 // ---------------------------------------------------------------------------
 // Saving and replaying runs
 
-async function offerSaveRun(bundleJson, responseJson, report) {
+async function offerSaveRun(bundleJson, responseJson, report, repairDocuments = []) {
   const choice = await vscode.window.showInformationMessage(
     `Savant Verify: ${report.totals.verified} verified, ${report.totals.contradicted} contradicted, ` +
       `${report.totals.not_run} not run. Save this run?`,
@@ -800,6 +955,12 @@ async function offerSaveRun(bundleJson, responseJson, report) {
     vscode.Uri.joinPath(folders[0], "response.json"),
     Buffer.from(responseJson, "utf8")
   );
+  for (const [name, document] of repairDocuments) {
+    await vscode.workspace.fs.writeFile(
+      vscode.Uri.joinPath(folders[0], name),
+      Buffer.from(JSON.stringify(document, null, 2), "utf8")
+    );
+  }
   vscode.window.showInformationMessage(`Savant Verify: saved the run to ${folders[0].fsPath}.`);
 }
 
@@ -813,14 +974,36 @@ async function replayRun(context) {
   if (!folders || !folders[0]) return;
 
   try {
+    const folder = folders[0];
     const bundleText = Buffer.from(
-      await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folders[0], "bundle.json"))
+      await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, "bundle.json"))
     ).toString("utf8");
     const responseText = Buffer.from(
-      await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folders[0], "response.json"))
+      await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, "response.json"))
     ).toString("utf8");
 
-    const reportJson = core().replay(bundleText, responseText);
+    const entries = await vscode.workspace.fs.readDirectory(folder);
+    const repairFiles = [];
+    for (const [name, type] of entries) {
+      const match = /^repair-(\d+)\.json$/.exec(name);
+      if (!match || type !== vscode.FileType.File) continue;
+      repairFiles.push({ number: Number(match[1]), name });
+    }
+    repairFiles.sort((left, right) => left.number - right.number);
+
+    const repairs = [];
+    for (const entry of repairFiles) {
+      const text = Buffer.from(
+        await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, entry.name))
+      ).toString("utf8");
+      repairs.push(JSON.parse(text));
+    }
+
+    const reportJson = core().replay_run(
+      bundleText,
+      responseText,
+      JSON.stringify(repairs)
+    );
     const report = JSON.parse(reportJson);
     showReportPanel(context, reportJson, report);
     publishDiagnostics(report);
