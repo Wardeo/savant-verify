@@ -136,6 +136,7 @@ pub fn replay_run(
     repairs_json: &str,
 ) -> Result<String, JsError> {
     let bundle = parse_bundle(bundle_json)?;
+    general_replay_allowed(&bundle).map_err(js_error)?;
     let response: Value = serde_json::from_str(response_json)
         .map_err(|error| js_error(format!("response_json must be JSON: {error}")))?;
     let repairs: Vec<Value> = serde_json::from_str(repairs_json).map_err(|error| {
@@ -146,6 +147,16 @@ pub fn replay_run(
 
     let report = core_replay::replay_run(&bundle, &response, &repairs);
     Ok(render::render_json(&report))
+}
+
+/// Review fix R41: an absence run has its own reply shape and rules. Through
+/// the general replay it would read as an empty audit with no error, so it is
+/// refused with a pointer to the surfaces that show it.
+fn general_replay_allowed(bundle: &Bundle) -> Result<(), String> {
+    if bundle.mode == Mode::Absence {
+        return Err("This is an absence run. Open it in the browser app or with `savant-verify replay`; this view does not show absence runs yet.".to_string());
+    }
+    Ok(())
 }
 
 /// Build the next repair turn.
@@ -764,6 +775,16 @@ fn extract_finish_reason(response: &Value, meta: Option<&Value>) -> Option<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_general_replay_refuses_an_absence_run() {
+        // Review fix R41.
+        let absence = Bundle::new(Mode::Absence, "n".to_string(), Vec::new());
+        let error = general_replay_allowed(&absence).expect_err("refused");
+        assert!(error.contains("This is an absence run."), "{error}");
+        let drift = Bundle::new(Mode::Drift, "n".to_string(), Vec::new());
+        assert!(general_replay_allowed(&drift).is_ok());
+    }
 
     fn prepared() -> Value {
         let inputs = json!([
