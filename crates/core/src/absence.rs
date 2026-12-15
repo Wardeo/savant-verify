@@ -17,8 +17,8 @@ use crate::repair::RepairOptions;
 use crate::response::RawCitation;
 use crate::sanitize::{sanitize, SanitizeOpts};
 use crate::verify::{
-    check_citation, contains_on_token_boundary, normalize_whitespace, CitationCheck, RoundSummary,
-    RunMeta, RunStatus,
+    check_citation, contains_on_token_boundary, normalize_whitespace, strip_line_number_prefixes,
+    CitationCheck, RoundSummary, RunMeta, RunStatus,
 };
 
 /// Default for `--max-occurrences`.
@@ -1024,21 +1024,18 @@ fn check_one_claim(
         if !mention.passes() {
             continue;
         }
-        let start = mention.mention.line_start;
-        let end = mention.mention.line_end;
-        if start == 0 || start > end {
-            continue;
-        }
+        // Review fix R11: a mention covers only the lines its quote actually
+        // occupies, not every line of its cited range. Otherwise one harmless
+        // quote with a 40-line span could "account for" an asserting line
+        // elsewhere in that span.
+        let quoted = quoted_lines(bundle, &mention.mention);
         let mut covered_any = false;
         if let Some(entries) = by_file.get(mention.mention.file.as_str()) {
-            let first = entries.partition_point(|(line, _)| *line < start);
-            for (_, occurrence_index) in entries
-                .iter()
-                .skip(first)
-                .take_while(|(line, _)| *line <= end)
-            {
-                covered_indices.insert(*occurrence_index);
-                covered_any = true;
+            for (line, occurrence_index) in entries {
+                if quoted.contains(line) {
+                    covered_indices.insert(*occurrence_index);
+                    covered_any = true;
+                }
             }
         }
         if covered_any {
@@ -1127,6 +1124,76 @@ fn check_one_claim(
         history,
         terms_never_appear,
     }
+}
+
+/// The lines a mention's quote really occupies inside its cited range: every
+/// line that overlaps a token-boundary match of the quote, using the same
+/// whitespace normalization as `check_citation`. Empty when nothing matches.
+fn quoted_lines(bundle: &Bundle, mention: &AbsenceMention) -> BTreeSet<usize> {
+    let mut out = BTreeSet::new();
+    let Some(file) = bundle.files.iter().find(|file| file.id == mention.file) else {
+        return out;
+    };
+    let lines = file.lines();
+    let start = mention.line_start;
+    let end = mention.line_end;
+    if start == 0 || start > end || end > lines.len() {
+        return out;
+    }
+    // Rebuild normalize_whitespace(lines.join("\n")) piece by piece, keeping
+    // which line each byte came from. Joining the non-empty normalized lines
+    // with one space gives exactly the same string.
+    let mut haystack = String::new();
+    let mut segments: Vec<(usize, usize, usize)> = Vec::new();
+    for (offset, line) in lines
+        .get(start.saturating_sub(1)..end)
+        .unwrap_or(&[])
+        .iter()
+        .enumerate()
+    {
+        let piece = normalize_whitespace(line);
+        if piece.is_empty() {
+            continue;
+        }
+        if !haystack.is_empty() {
+            haystack.push(' ');
+        }
+        let from = haystack.len();
+        haystack.push_str(&piece);
+        segments.push((from, haystack.len(), start.saturating_add(offset)));
+    }
+    let (stripped, _) = strip_line_number_prefixes(&mention.quote);
+    let wanted = normalize_whitespace(stripped.trim());
+    if wanted.is_empty() {
+        return out;
+    }
+    let first_is_word = wanted.chars().next().is_some_and(char::is_alphanumeric);
+    let last_is_word = wanted
+        .chars()
+        .next_back()
+        .is_some_and(char::is_alphanumeric);
+    for (at, _) in haystack.match_indices(wanted.as_str()) {
+        let until = at.saturating_add(wanted.len());
+        let before_ok = !first_is_word
+            || haystack
+                .get(..at)
+                .and_then(|text| text.chars().next_back())
+                .is_none_or(|c| !c.is_alphanumeric());
+        let after_ok = !last_is_word
+            || haystack
+                .get(until..)
+                .and_then(|text| text.chars().next())
+                .is_none_or(|c| !c.is_alphanumeric());
+        if !(before_ok && after_ok) {
+            continue;
+        }
+        for (from, to, line) in &segments {
+            if *from < until && at < *to {
+                out.insert(*line);
+            }
+        }
+    }
+    out
 }
 
 fn unaccounted_reason(unaccounted: &[OccurrenceRef], total: usize) -> String {
@@ -2155,5 +2222,42 @@ mod tests {
             .as_deref()
             .unwrap_or("")
             .contains("repair round 2 failed: boom"));
+    }
+    #[test]
+    fn a_wide_span_covers_only_the_lines_its_quote_occupies() {
+        // Review fix R11. Line 2 asserts the thing; the mention quotes only the
+        // harmless line 1 but claims a span of lines 1..3.
+        let claims = vec![claim("A1", "nothing binds 0.0.0.0", &["0.0.0.0"])];
+        let bundle = bundle(
+            "# claims",
+            &["the docs mention 0.0.0.0 only as an example\nbind = \"0.0.0.0\"\nend of file"],
+        );
+        let scans = scan_bundle(&claims, &bundle);
+        let reply = parse_absence_reply(
+            r#"{"claims":[{"id":"A1","mentions":[{"file":"F2","line_start":1,"line_end":3,"quote":"the docs mention 0.0.0.0 only as an example","stance":"unrelated"}],"searched_for":"","explanation":""}],"coverage_notes":""}"#,
+        )
+        .expect("parse");
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        let result = &report.claims[0];
+        assert_eq!(result.verdict, AbsenceVerdict::NotRun);
+        assert_eq!(result.unaccounted, 1);
+        assert_eq!(result.unaccounted_occurrences[0].line, 2);
+    }
+
+    #[test]
+    fn a_quote_spanning_two_lines_covers_both() {
+        let claims = vec![claim("A1", "no daemon binds", &["daemon"])];
+        let bundle = bundle(
+            "# claims",
+            &["the daemon\nbinds nothing; the daemon is local"],
+        );
+        let scans = scan_bundle(&claims, &bundle);
+        let reply = parse_absence_reply(
+            r#"{"claims":[{"id":"A1","mentions":[{"file":"F2","line_start":1,"line_end":2,"quote":"the daemon binds nothing; the daemon is local","stance":"denies"}],"searched_for":"","explanation":""}],"coverage_notes":""}"#,
+        )
+        .expect("parse");
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(report.claims[0].unaccounted, 0);
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::ProvenAbsent);
     }
 }

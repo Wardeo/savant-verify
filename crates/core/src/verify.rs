@@ -672,7 +672,7 @@ pub(crate) fn normalize_whitespace(text: &str) -> String {
     out
 }
 
-fn strip_line_number_prefixes(quote: &str) -> (String, bool) {
+pub(crate) fn strip_line_number_prefixes(quote: &str) -> (String, bool) {
     let mut out = String::new();
     let mut stripped = false;
 
