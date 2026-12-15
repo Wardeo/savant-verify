@@ -1,0 +1,18 @@
+[package]
+name = "savant-verify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "savant-verify"
+path = "src/main.rs"
+
+[dependencies]
+savant-verify-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+clap = { version = "4", features = ["derive"] }
+ureq = { version = "2", default-features = false, features = ["tls"] }
+getrandom = "0.2"

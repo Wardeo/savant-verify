@@ -1,0 +1,2284 @@
+##[group]Run 1187 · workflow: ci.yml · event: pull_request
+commit: 9c41e7a2d5b8f03164c2a9e7b1d40f5c8a6e2b13
+ref: refs/heads/feat/batch-drain
+runner: ubuntu-24.04 · rustc 1.83.0 (90b35a623 2024-11-26)
+##[endgroup]
+$ cargo build --locked --all-targets
+   Compiling ringq v0.4.0 (/work/ringq) [buffer]
+   Compiling ringq v0.4.0 (/work/ringq) [cursor]
+   Compiling ringq v0.4.0 (/work/ringq) [drain]
+   Compiling ringq v0.4.0 (/work/ringq) [iter]
+   Compiling ringq v0.4.0 (/work/ringq) [spsc]
+   Compiling ringq v0.4.0 (/work/ringq) [mpsc]
+   Compiling ringq v0.4.0 (/work/ringq) [batch]
+   Compiling ringq v0.4.0 (/work/ringq) [metrics]
+   Compiling ringq v0.4.0 (/work/ringq) [serde_impl]
+   Compiling ringq v0.4.0 (/work/ringq) [alloc]
+   Compiling serde v1.63.19
+   Compiling once_cell v0.96.24
+   Compiling libc v1.43.5
+   Compiling serde v1.87.3
+   Compiling libc v0.2.24
+   Compiling proptest v2.58.30
+   Compiling cfg-if v0.27.27
+   Compiling cfg-if v1.31.25
+   Compiling memchr v0.78.23
+   Compiling once_cell v1.83.23
+   Compiling cfg-if v2.48.25
+   Compiling crossbeam-utils v2.97.27
+   Compiling crossbeam-utils v0.88.24
+   Compiling proptest v1.90.0
+   Compiling rand_core v0.13.3
+   Compiling crossbeam-utils v1.79.26
+   Compiling crossbeam-utils v1.13.19
+   Compiling once_cell v1.50.16
+   Compiling serde v2.71.16
+   Compiling memchr v0.45.11
+   Compiling proptest v2.8.18
+   Compiling once_cell v0.26.24
+   Compiling libc v2.5.0
+   Compiling serde v2.15.16
+   Compiling rand_core v0.33.16
+   Compiling crossbeam-utils v1.14.1
+   Compiling once_cell v0.94.24
+   Compiling libc v2.78.13
+   Compiling cfg-if v0.23.21
+   Compiling serde v2.7.21
+   Compiling proptest v0.45.1
+   Compiling proptest v1.30.21
+   Compiling memchr v1.97.0
+   Compiling crossbeam-utils v1.79.10
+   Compiling libc v2.22.24
+   Compiling crossbeam-utils v1.24.7
+   Compiling rand_core v2.0.18
+   Compiling proptest v1.38.16
+   Compiling libc v1.4.24
+   Compiling cfg-if v1.52.21
+   Compiling rand_core v2.82.23
+   Compiling rand_core v0.41.29
+   Compiling once_cell v1.10.12
+   Compiling serde v0.52.30
+   Compiling crossbeam-utils v1.72.13
+   Compiling memchr v2.74.9
+   Compiling serde v1.58.16
+   Compiling rand_core v2.77.25
+   Compiling rand_core v2.35.27
+   Compiling crossbeam-utils v2.16.8
+   Compiling once_cell v0.68.0
+   Compiling cfg-if v2.69.25
+   Compiling memchr v0.73.17
+   Compiling serde v2.26.1
+   Compiling proptest v0.23.7
+   Compiling proptest v1.69.5
+   Compiling crossbeam-utils v1.77.30
+   Compiling serde v1.8.10
+   Compiling once_cell v0.38.0
+   Compiling once_cell v0.18.11
+   Compiling proptest v1.65.28
+   Compiling serde v2.69.10
+   Compiling once_cell v0.26.4
+   Compiling cfg-if v0.2.29
+   Compiling once_cell v1.37.9
+   Compiling cfg-if v0.40.11
+   Compiling cfg-if v0.97.21
+   Compiling crossbeam-utils v1.8.13
+   Compiling memchr v0.59.8
+   Compiling cfg-if v2.62.25
+   Compiling proptest v2.43.29
+   Compiling memchr v1.26.16
+   Compiling proptest v1.91.25
+   Compiling memchr v1.41.20
+   Compiling crossbeam-utils v0.22.21
+   Compiling libc v2.22.29
+   Compiling crossbeam-utils v2.64.7
+   Compiling memchr v2.34.19
+   Compiling proptest v0.22.1
+   Compiling proptest v2.88.23
+   Compiling rand_core v2.4.16
+   Compiling proptest v2.22.23
+   Compiling serde v2.96.7
+   Compiling proptest v1.17.0
+   Compiling libc v0.54.27
+   Compiling rand_core v1.47.20
+   Compiling once_cell v0.89.28
+   Compiling crossbeam-utils v2.41.12
+   Compiling rand_core v1.22.29
+   Compiling libc v0.71.22
+   Compiling crossbeam-utils v1.85.8
+   Compiling memchr v2.95.5
+   Compiling crossbeam-utils v0.32.4
+   Compiling cfg-if v0.48.12
+   Compiling once_cell v2.43.30
+   Compiling proptest v2.13.10
+   Compiling once_cell v0.55.17
+   Compiling proptest v1.12.27
+   Compiling crossbeam-utils v2.34.8
+   Compiling memchr v0.83.16
+   Compiling rand_core v1.81.14
+   Compiling once_cell v2.1.22
+   Compiling once_cell v2.23.18
+   Compiling once_cell v1.8.2
+   Compiling memchr v0.33.26
+   Compiling rand_core v0.24.11
+   Compiling crossbeam-utils v0.16.10
+   Compiling proptest v1.40.19
+   Compiling cfg-if v2.63.12
+   Compiling once_cell v1.53.23
+   Compiling libc v2.58.20
+   Compiling once_cell v1.18.19
+   Compiling proptest v1.90.18
+   Compiling once_cell v0.73.16
+   Compiling cfg-if v2.77.14
+   Compiling libc v2.30.25
+   Compiling proptest v0.83.2
+   Compiling rand_core v1.98.26
+   Compiling crossbeam-utils v2.81.24
+   Compiling cfg-if v1.51.3
+   Compiling crossbeam-utils v2.42.4
+   Compiling proptest v1.66.9
+   Compiling serde v0.57.17
+   Compiling proptest v2.35.23
+   Compiling proptest v1.82.18
+   Compiling serde v0.66.20
+   Compiling cfg-if v0.52.12
+   Compiling libc v1.55.25
+   Compiling cfg-if v1.10.27
+   Compiling rand_core v0.66.27
+   Compiling rand_core v1.61.9
+   Compiling once_cell v2.90.5
+   Compiling cfg-if v1.89.17
+   Compiling cfg-if v2.45.25
+   Compiling libc v0.77.13
+   Compiling memchr v1.69.16
+   Compiling once_cell v2.86.3
+   Compiling rand_core v0.64.18
+   Compiling libc v0.82.18
+   Compiling serde v2.18.7
+   Compiling rand_core v1.79.7
+   Compiling proptest v0.18.2
+   Compiling once_cell v1.52.5
+   Compiling once_cell v1.36.20
+   Compiling rand_core v1.37.21
+   Compiling cfg-if v1.75.30
+   Compiling cfg-if v2.79.8
+   Compiling libc v1.22.0
+   Compiling once_cell v2.73.17
+   Compiling rand_core v0.40.16
+   Compiling crossbeam-utils v2.64.20
+   Compiling crossbeam-utils v1.70.7
+   Compiling rand_core v0.87.4
+   Compiling once_cell v0.22.29
+   Compiling cfg-if v2.55.27
+   Compiling proptest v0.45.18
+   Compiling libc v0.60.30
+   Compiling cfg-if v1.44.19
+   Compiling rand_core v0.2.11
+   Compiling rand_core v2.59.9
+   Compiling libc v0.32.16
+   Compiling crossbeam-utils v2.37.0
+   Compiling once_cell v0.69.16
+   Compiling libc v0.76.14
+   Compiling once_cell v2.58.2
+   Compiling crossbeam-utils v0.95.10
+   Compiling crossbeam-utils v1.62.19
+   Compiling libc v2.39.12
+   Compiling cfg-if v1.78.27
+   Compiling proptest v2.14.22
+   Compiling memchr v1.93.8
+   Compiling memchr v1.54.22
+   Compiling crossbeam-utils v2.61.27
+   Compiling crossbeam-utils v0.65.25
+   Compiling memchr v1.69.7
+   Compiling crossbeam-utils v2.69.0
+   Compiling once_cell v1.98.2
+   Compiling proptest v0.49.4
+   Compiling proptest v2.91.2
+   Compiling proptest v0.98.8
+   Compiling serde v2.97.23
+   Compiling crossbeam-utils v2.86.26
+   Compiling libc v0.17.7
+   Compiling rand_core v1.52.0
+   Compiling libc v2.36.6
+   Compiling serde v2.71.29
+   Compiling libc v0.12.17
+   Compiling once_cell v2.99.30
+   Compiling memchr v0.83.1
+   Compiling libc v1.12.12
+   Compiling crossbeam-utils v2.33.19
+   Compiling once_cell v2.55.14
+   Compiling crossbeam-utils v1.52.10
+   Compiling crossbeam-utils v1.86.27
+   Compiling rand_core v2.45.1
+   Compiling serde v2.55.5
+   Compiling crossbeam-utils v1.33.26
+   Compiling once_cell v0.94.25
+   Compiling libc v1.69.7
+   Compiling rand_core v1.35.11
+   Compiling rand_core v0.13.16
+   Compiling once_cell v2.25.12
+   Compiling crossbeam-utils v1.48.13
+   Compiling libc v2.73.12
+   Compiling once_cell v2.20.11
+   Compiling serde v2.5.23
+   Compiling libc v1.22.26
+   Compiling proptest v1.18.22
+   Compiling libc v0.24.29
+   Compiling proptest v1.11.8
+   Compiling serde v2.92.13
+   Compiling cfg-if v0.29.7
+   Compiling memchr v0.83.11
+   Compiling crossbeam-utils v1.23.6
+   Compiling proptest v0.24.6
+   Compiling memchr v2.82.11
+   Compiling libc v0.92.18
+   Compiling libc v0.33.23
+   Compiling crossbeam-utils v1.89.12
+   Compiling once_cell v1.9.9
+   Compiling cfg-if v1.4.24
+   Compiling proptest v1.87.20
+   Compiling once_cell v1.77.26
+   Compiling proptest v0.60.24
+   Compiling once_cell v0.73.3
+   Compiling memchr v2.82.3
+   Compiling serde v1.94.25
+   Compiling crossbeam-utils v1.39.29
+   Compiling once_cell v0.80.0
+   Compiling proptest v1.86.12
+   Compiling crossbeam-utils v0.74.23
+   Compiling cfg-if v2.51.11
+   Compiling memchr v1.17.6
+   Compiling crossbeam-utils v0.82.24
+   Compiling memchr v1.29.2
+   Compiling cfg-if v2.76.4
+   Compiling rand_core v2.27.19
+   Compiling libc v0.75.14
+   Compiling libc v1.2.26
+   Compiling rand_core v1.49.3
+   Compiling cfg-if v0.51.5
+   Compiling memchr v2.26.6
+   Compiling serde v2.2.6
+   Compiling once_cell v1.94.5
+   Compiling crossbeam-utils v2.5.30
+   Compiling memchr v1.10.24
+   Compiling rand_core v0.72.20
+   Compiling crossbeam-utils v2.14.2
+   Compiling libc v0.45.11
+   Compiling serde v1.71.9
+   Compiling once_cell v0.77.8
+   Compiling serde v1.39.12
+   Compiling serde v2.57.24
+   Compiling proptest v1.22.27
+   Compiling crossbeam-utils v0.97.4
+   Compiling once_cell v0.54.18
+   Compiling libc v1.88.24
+   Compiling memchr v0.49.28
+   Compiling once_cell v1.48.23
+   Compiling once_cell v1.85.5
+   Compiling cfg-if v1.57.15
+   Compiling libc v2.9.10
+   Compiling serde v2.47.23
+   Compiling proptest v1.44.23
+   Compiling memchr v1.20.3
+   Compiling serde v1.51.0
+   Compiling cfg-if v2.49.4
+   Compiling crossbeam-utils v0.69.4
+   Compiling serde v0.47.24
+   Compiling libc v1.6.4
+   Compiling serde v2.99.19
+   Compiling cfg-if v2.83.29
+   Compiling cfg-if v2.43.0
+   Compiling once_cell v1.44.0
+   Compiling memchr v0.73.23
+   Compiling serde v0.95.27
+   Compiling proptest v0.85.16
+   Compiling serde v1.31.22
+   Compiling libc v2.38.4
+   Compiling memchr v1.70.16
+   Compiling cfg-if v2.54.5
+   Compiling crossbeam-utils v1.82.23
+   Compiling memchr v2.40.2
+   Compiling cfg-if v1.47.23
+   Compiling crossbeam-utils v0.14.1
+   Compiling crossbeam-utils v0.8.27
+   Compiling memchr v2.78.7
+   Compiling serde v2.29.12
+   Compiling rand_core v1.10.17
+   Compiling rand_core v1.35.21
+   Compiling once_cell v0.6.20
+   Compiling memchr v2.52.9
+   Compiling cfg-if v2.28.30
+   Compiling once_cell v1.11.18
+   Compiling libc v2.76.11
+   Compiling memchr v1.80.25
+   Compiling rand_core v2.30.4
+   Compiling proptest v0.72.10
+   Compiling serde v1.12.21
+   Compiling proptest v2.75.28
+   Compiling memchr v2.73.3
+   Compiling once_cell v2.17.29
+   Compiling cfg-if v0.10.11
+   Compiling rand_core v0.92.14
+   Compiling libc v2.27.18
+   Compiling cfg-if v2.98.18
+   Compiling rand_core v0.39.7
+   Compiling once_cell v2.77.29
+   Compiling proptest v0.21.11
+   Compiling libc v0.13.14
+   Compiling serde v2.7.15
+   Compiling crossbeam-utils v2.78.1
+   Compiling serde v0.55.5
+   Compiling cfg-if v1.22.21
+   Compiling serde v2.21.24
+   Compiling crossbeam-utils v2.24.0
+   Compiling proptest v1.6.18
+   Compiling cfg-if v1.51.23
+   Compiling serde v2.28.3
+   Compiling proptest v2.57.18
+   Compiling proptest v0.65.15
+   Compiling rand_core v2.35.12
+   Compiling once_cell v2.84.18
+   Compiling once_cell v0.4.2
+   Compiling proptest v1.49.1
+   Compiling libc v0.59.29
+   Compiling memchr v2.42.12
+   Compiling serde v2.27.1
+   Compiling memchr v0.60.14
+   Compiling cfg-if v0.87.27
+   Compiling libc v0.73.8
+   Compiling libc v0.73.27
+   Compiling serde v2.78.14
+   Compiling serde v2.20.9
+   Compiling libc v1.92.11
+   Compiling crossbeam-utils v1.96.7
+   Compiling rand_core v1.2.28
+   Compiling libc v1.79.10
+   Compiling crossbeam-utils v0.52.7
+   Compiling serde v0.14.11
+   Compiling memchr v0.53.28
+   Compiling proptest v2.84.7
+   Compiling proptest v0.92.8
+   Compiling cfg-if v0.38.10
+   Compiling proptest v1.82.24
+   Compiling rand_core v1.20.8
+   Compiling rand_core v2.49.18
+   Compiling once_cell v2.24.24
+   Compiling cfg-if v0.11.4
+   Compiling crossbeam-utils v2.19.10
+   Compiling cfg-if v0.49.30
+   Compiling proptest v2.32.3
+   Compiling once_cell v1.95.21
+   Compiling libc v0.86.6
+   Compiling rand_core v2.11.1
+   Compiling proptest v1.11.9
+   Compiling once_cell v1.38.12
+   Compiling serde v1.46.12
+   Compiling cfg-if v2.90.28
+   Compiling cfg-if v2.46.30
+   Compiling once_cell v1.54.21
+   Compiling proptest v2.55.11
+   Compiling rand_core v2.69.10
+   Compiling once_cell v2.81.10
+   Compiling rand_core v1.25.11
+   Compiling memchr v1.95.5
+   Compiling libc v2.31.16
+   Compiling serde v2.24.3
+   Compiling cfg-if v2.58.0
+   Compiling rand_core v0.30.22
+   Compiling once_cell v0.71.6
+   Compiling crossbeam-utils v2.97.26
+   Compiling memchr v0.77.8
+   Compiling cfg-if v1.25.12
+   Compiling serde v0.44.17
+   Compiling libc v2.84.7
+   Compiling crossbeam-utils v1.29.18
+   Compiling once_cell v1.27.22
+   Compiling memchr v0.17.28
+   Compiling proptest v0.78.18
+   Compiling crossbeam-utils v1.55.11
+   Compiling serde v2.42.4
+   Compiling once_cell v2.30.9
+   Compiling crossbeam-utils v2.91.10
+   Compiling cfg-if v1.6.30
+   Compiling proptest v0.21.3
+   Compiling crossbeam-utils v1.34.20
+   Compiling serde v2.7.11
+   Compiling crossbeam-utils v0.26.19
+   Compiling cfg-if v2.26.7
+   Compiling once_cell v2.71.5
+   Compiling serde v2.52.2
+   Compiling crossbeam-utils v1.18.11
+   Compiling once_cell v2.66.27
+   Compiling serde v0.31.21
+   Compiling memchr v0.39.25
+   Compiling proptest v2.87.21
+   Compiling serde v1.89.30
+   Compiling proptest v2.36.21
+   Compiling serde v0.46.30
+   Compiling libc v1.38.4
+   Compiling cfg-if v0.2.21
+   Compiling serde v0.38.11
+   Compiling serde v1.19.16
+   Compiling libc v2.78.13
+   Compiling crossbeam-utils v2.49.15
+   Compiling libc v2.12.16
+   Compiling rand_core v1.73.16
+   Compiling once_cell v0.82.18
+   Compiling cfg-if v0.98.9
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 41.07s
+$ cargo test --locked
+running 48 tests
+test mpsc::tests::pop_roundtrip_000 ... ok
+test spsc::tests::clear_large_001 ... ok
+test serde_impl::tests::shrink_empty_002 ... ok
+test iter::tests::pop_concurrent_003 ... ok
+test cursor::tests::clear_concurrent_004 ... ok
+test buffer::tests::len_wraps_005 ... ok
+test serde_impl::tests::reserve_edge_006 ... ok
+test metrics::tests::reserve_empty_007 ... ok
+test metrics::tests::is_empty_concurrent_008 ... ok
+test cursor::tests::clear_basic_009 ... ok
+test alloc::tests::len_concurrent_010 ... ok
+test metrics::tests::drain_empty_011 ... ok
+test alloc::tests::extend_large_012 ... ok
+test cursor::tests::drain_full_013 ... ok
+test serde_impl::tests::len_full_014 ... ok
+test drain::tests::is_empty_wraps_015 ... ok
+test batch::tests::extend_roundtrip_016 ... ok
+test cursor::tests::shrink_roundtrip_017 ... FAILED
+test cursor::tests::peek_large_018 ... ok
+test spsc::tests::push_concurrent_019 ... ok
+test cursor::tests::extend_concurrent_020 ... ok
+test metrics::tests::push_edge_021 ... ok
+test drain::tests::push_edge_022 ... ok
+test alloc::tests::shrink_large_023 ... ok
+test spsc::tests::peek_roundtrip_024 ... ok
+test spsc::tests::is_empty_full_025 ... ok
+test spsc::tests::pop_roundtrip_026 ... ok
+test buffer::tests::shrink_concurrent_027 ... ok
+test drain::tests::shrink_roundtrip_028 ... ok
+test batch::tests::is_empty_wraps_029 ... ok
+test drain::tests::drain_basic_030 ... ok
+test batch::tests::shrink_basic_031 ... ok
+test iter::tests::len_full_032 ... ok
+test metrics::tests::reserve_empty_033 ... FAILED
+test batch::tests::is_empty_roundtrip_034 ... ok
+test cursor::tests::pop_edge_035 ... ok
+test drain::tests::reserve_large_036 ... ok
+test buffer::tests::is_full_concurrent_037 ... ok
+test drain::tests::reserve_edge_038 ... ok
+test serde_impl::tests::drain_roundtrip_039 ... ok
+test serde_impl::tests::is_empty_full_040 ... ok
+test mpsc::tests::extend_basic_041 ... ok
+test cursor::tests::clear_empty_042 ... ok
+test cursor::tests::push_basic_043 ... ok
+test spsc::tests::extend_roundtrip_044 ... ok
+test drain::tests::drain_basic_045 ... ok
+test metrics::tests::clear_large_046 ... ok
+test metrics::tests::pop_concurrent_047 ... ok
+
+failures:
+
+---- cursor::tests::shrink_roundtrip_017 stdout ----
+thread 'main' panicked at src/buffer.rs:211:9:
+assertion `left == right` failed: wraparound index
+  left: 0
+ right: 15
+
+---- metrics::tests::reserve_empty_033 stdout ----
+thread 'main' panicked at src/spsc.rs:88:13:
+pushed past capacity after drain
+
+test result: FAILED. 46 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.41s
+error: test failed, to rerun pass `--lib`
+##[error]Process completed with exit code 101.
+[proptest] drain: case 24257 shrunk=yes seed=0x3a142046
+[proptest] buffer: case 37038 shrunk=no seed=0xbc32bca9
+[proptest] metrics: case 18843 shrunk=no seed=0x96c94710
+[proptest] iter: case 63898 shrunk=no seed=0xf3c67c9c
+[proptest] serde_impl: case 66835 shrunk=no seed=0x945ef9d7
+[proptest] alloc: case 1767 shrunk=no seed=0x5b1a2e41
+[proptest] spsc: case 34125 shrunk=yes seed=0x88fae1d7
+[proptest] metrics: case 68417 shrunk=no seed=0xaef26a9c
+[proptest] buffer: case 98918 shrunk=yes seed=0x43a9096b
+[proptest] batch: case 8513 shrunk=no seed=0xe1999ebc
+[proptest] cursor: case 15468 shrunk=no seed=0x4a751879
+[proptest] buffer: case 63355 shrunk=no seed=0x9dd3b2ff
+[proptest] batch: case 20416 shrunk=yes seed=0x8a8ab6da
+[proptest] spsc: case 39576 shrunk=no seed=0x6b58b9a1
+[proptest] buffer: case 89835 shrunk=no seed=0x9a83a4fa
+[proptest] spsc: case 41250 shrunk=no seed=0x5be2ee00
+[proptest] spsc: case 22201 shrunk=no seed=0x12c76c7d
+[proptest] drain: case 59281 shrunk=no seed=0x7ae6ac42
+[proptest] alloc: case 82692 shrunk=no seed=0xe0808d51
+[proptest] mpsc: case 37581 shrunk=no seed=0x6afbd6fd
+[proptest] batch: case 61204 shrunk=yes seed=0xe60c0589
+[proptest] batch: case 79852 shrunk=no seed=0x1e41f66f
+[proptest] cursor: case 43298 shrunk=yes seed=0x9e1fdc29
+[proptest] cursor: case 27081 shrunk=no seed=0xdd58c893
+[proptest] iter: case 49515 shrunk=no seed=0x1e9bf693
+[proptest] metrics: case 18201 shrunk=yes seed=0x788ee57a
+[proptest] alloc: case 81939 shrunk=no seed=0x27f193bb
+[proptest] alloc: case 21669 shrunk=no seed=0x6f8347f6
+[proptest] buffer: case 42499 shrunk=yes seed=0xca2bbcbc
+[proptest] mpsc: case 61627 shrunk=no seed=0xc24e219d
+[proptest] batch: case 76796 shrunk=no seed=0x95a47edc
+[proptest] metrics: case 72055 shrunk=no seed=0x64698467
+[proptest] iter: case 22603 shrunk=no seed=0xd65746e9
+[proptest] drain: case 2700 shrunk=no seed=0x172497da
+[proptest] cursor: case 48168 shrunk=no seed=0x4d97a513
+[proptest] alloc: case 78309 shrunk=no seed=0x51303cd3
+[proptest] cursor: case 34968 shrunk=yes seed=0x8ebd2e00
+[proptest] drain: case 11807 shrunk=no seed=0x2c74b259
+[proptest] iter: case 14390 shrunk=no seed=0x64b3bd19
+[proptest] drain: case 69785 shrunk=no seed=0xe1852978
+[proptest] drain: case 30206 shrunk=no seed=0x290e6ec0
+[proptest] buffer: case 74729 shrunk=yes seed=0xa232ac8a
+[proptest] alloc: case 46332 shrunk=no seed=0x4798db97
+[proptest] drain: case 68488 shrunk=yes seed=0x54c9af44
+[proptest] cursor: case 48378 shrunk=no seed=0xeb8ca4e9
+[proptest] metrics: case 91265 shrunk=no seed=0x122d30f3
+[proptest] drain: case 4101 shrunk=yes seed=0x178d9374
+[proptest] batch: case 80992 shrunk=no seed=0x20779a7c
+[proptest] iter: case 33257 shrunk=yes seed=0x94fcf27d
+[proptest] drain: case 97193 shrunk=no seed=0x89fbbb9a
+[proptest] spsc: case 12414 shrunk=no seed=0x187e3ba3
+[proptest] serde_impl: case 23940 shrunk=no seed=0x4f29c1fd
+[proptest] spsc: case 14878 shrunk=no seed=0xeab914f6
+[proptest] serde_impl: case 77716 shrunk=no seed=0x61157827
+[proptest] drain: case 64208 shrunk=no seed=0x4a52b55a
+[proptest] cursor: case 92344 shrunk=no seed=0xd8ca1790
+[proptest] alloc: case 29986 shrunk=no seed=0x2fbafc12
+[proptest] metrics: case 67829 shrunk=no seed=0x539ea0f1
+[proptest] batch: case 35875 shrunk=yes seed=0x9f9111e7
+[proptest] batch: case 8523 shrunk=yes seed=0x39fc3975
+[proptest] buffer: case 74298 shrunk=no seed=0x535409cc
+[proptest] metrics: case 17415 shrunk=no seed=0x219dd0ff
+[proptest] spsc: case 27286 shrunk=no seed=0x25e063f6
+[proptest] buffer: case 81954 shrunk=no seed=0xd838b3b7
+[proptest] metrics: case 58680 shrunk=no seed=0x1da3ab1c
+[proptest] spsc: case 49565 shrunk=yes seed=0xfda5f6c3
+[proptest] alloc: case 69380 shrunk=no seed=0x77c08898
+[proptest] metrics: case 43887 shrunk=no seed=0xac4bb50e
+[proptest] cursor: case 92510 shrunk=yes seed=0xf1aa9c8d
+[proptest] serde_impl: case 22662 shrunk=no seed=0x993bb9ad
+[proptest] metrics: case 80374 shrunk=no seed=0xf193552d
+[proptest] batch: case 93978 shrunk=no seed=0x77f665f3
+[proptest] spsc: case 14698 shrunk=no seed=0xa297e7e6
+[proptest] metrics: case 29503 shrunk=yes seed=0x22a95f6b
+[proptest] mpsc: case 5835 shrunk=no seed=0xb3896637
+[proptest] alloc: case 67762 shrunk=no seed=0x12a72321
+[proptest] spsc: case 756 shrunk=yes seed=0x94a40346
+[proptest] iter: case 48408 shrunk=yes seed=0x08dc7834
+[proptest] serde_impl: case 11101 shrunk=no seed=0xd39509d8
+[proptest] alloc: case 26030 shrunk=no seed=0x25fc22d2
+[proptest] serde_impl: case 8694 shrunk=no seed=0x93522408
+[proptest] batch: case 81779 shrunk=yes seed=0xfbf9691d
+[proptest] spsc: case 33535 shrunk=no seed=0x50e02430
+[proptest] spsc: case 71153 shrunk=no seed=0x40b5f263
+[proptest] buffer: case 64835 shrunk=no seed=0xe6084e8f
+[proptest] buffer: case 58875 shrunk=yes seed=0x345b0653
+[proptest] metrics: case 73657 shrunk=yes seed=0x11983671
+[proptest] buffer: case 9754 shrunk=no seed=0x809db4e5
+[proptest] iter: case 76483 shrunk=no seed=0xed2cced2
+[proptest] buffer: case 78680 shrunk=yes seed=0x784db327
+[proptest] serde_impl: case 37217 shrunk=no seed=0x1535cebd
+[proptest] iter: case 73492 shrunk=no seed=0xf9cc88c5
+[proptest] buffer: case 32400 shrunk=no seed=0x2118d131
+[proptest] metrics: case 35888 shrunk=no seed=0x790df5af
+[proptest] spsc: case 92036 shrunk=no seed=0x3030f134
+[proptest] iter: case 97000 shrunk=yes seed=0x0903615a
+[proptest] serde_impl: case 72265 shrunk=yes seed=0x08463ed6
+[proptest] mpsc: case 55476 shrunk=no seed=0xcd270c7e
+[proptest] drain: case 65167 shrunk=yes seed=0x42c6e965
+[proptest] buffer: case 15801 shrunk=no seed=0xcf35977c
+[proptest] batch: case 30235 shrunk=yes seed=0x33daade7
+[proptest] cursor: case 68668 shrunk=no seed=0x8abb962e
+[proptest] alloc: case 40 shrunk=no seed=0x01583da3
+[proptest] batch: case 67011 shrunk=yes seed=0x26cacc28
+[proptest] spsc: case 37361 shrunk=no seed=0xf0983f07
+[proptest] buffer: case 9091 shrunk=no seed=0x0998f0bb
+[proptest] cursor: case 68731 shrunk=no seed=0xac16e1fc
+[proptest] batch: case 39207 shrunk=no seed=0xdb18d2ae
+[proptest] alloc: case 42655 shrunk=no seed=0xc5420bf3
+[proptest] serde_impl: case 27569 shrunk=no seed=0xb371b576
+[proptest] alloc: case 76390 shrunk=no seed=0x98f050cf
+[proptest] buffer: case 19858 shrunk=no seed=0xd6105ed8
+[proptest] serde_impl: case 6347 shrunk=no seed=0xe5cd348a
+[proptest] spsc: case 13873 shrunk=no seed=0x1d8004d0
+[proptest] iter: case 77066 shrunk=no seed=0x94b15691
+[proptest] batch: case 17441 shrunk=no seed=0x7f664d57
+[proptest] buffer: case 18398 shrunk=yes seed=0x040666d0
+[proptest] spsc: case 93103 shrunk=no seed=0x70892adb
+[proptest] drain: case 15496 shrunk=no seed=0xd7bd0a06
+[proptest] alloc: case 80847 shrunk=no seed=0xbbbdb0a4
+[proptest] batch: case 13519 shrunk=no seed=0xfa4b0c09
+[proptest] iter: case 27349 shrunk=no seed=0xe72043d5
+[proptest] alloc: case 31046 shrunk=no seed=0x840308fb
+[proptest] alloc: case 1184 shrunk=yes seed=0x64c66a9d
+[proptest] iter: case 59177 shrunk=yes seed=0x6e89e03e
+[proptest] buffer: case 30970 shrunk=no seed=0xc29a488a
+[proptest] iter: case 12897 shrunk=no seed=0x40c884c4
+[proptest] mpsc: case 93915 shrunk=no seed=0xc9f40615
+[proptest] batch: case 37748 shrunk=no seed=0x9ad9b520
+[proptest] spsc: case 17203 shrunk=yes seed=0x4d6ca916
+[proptest] drain: case 69256 shrunk=no seed=0xa6c2c435
+[proptest] metrics: case 44574 shrunk=yes seed=0xc990b2f4
+[proptest] serde_impl: case 83859 shrunk=yes seed=0x335fa2e2
+[proptest] drain: case 84621 shrunk=yes seed=0x7ce2ac15
+[proptest] metrics: case 74577 shrunk=no seed=0xb142851a
+[proptest] metrics: case 29513 shrunk=no seed=0x085705cd
+[proptest] metrics: case 7983 shrunk=no seed=0x01128467
+[proptest] serde_impl: case 89146 shrunk=no seed=0xfc49fb8e
+[proptest] alloc: case 27943 shrunk=yes seed=0x5c81981b
+[proptest] alloc: case 95317 shrunk=yes seed=0xa5a4a183
+[proptest] iter: case 74374 shrunk=yes seed=0x1105f26e
+[proptest] batch: case 59084 shrunk=no seed=0x07dd311c
+[proptest] cursor: case 51133 shrunk=no seed=0xd1888c90
+[proptest] buffer: case 73572 shrunk=no seed=0x312a7c31
+[proptest] mpsc: case 5452 shrunk=yes seed=0xe9eadc0c
+[proptest] iter: case 94960 shrunk=no seed=0xad81e721
+[proptest] alloc: case 19150 shrunk=no seed=0xffe47ccd
+[proptest] metrics: case 12527 shrunk=no seed=0x2a9e96f3
+[proptest] mpsc: case 47888 shrunk=yes seed=0x2dc1a519
+[proptest] alloc: case 51047 shrunk=yes seed=0x63268076
+[proptest] drain: case 21405 shrunk=yes seed=0x71aafc19
+[proptest] spsc: case 55732 shrunk=yes seed=0x822cf265
+[proptest] cursor: case 22182 shrunk=no seed=0x90ce612d
+[proptest] alloc: case 96761 shrunk=no seed=0x0a764c9c
+[proptest] cursor: case 76332 shrunk=yes seed=0x29667a2f
+[proptest] batch: case 1576 shrunk=no seed=0x8399225f
+[proptest] drain: case 63919 shrunk=no seed=0x77adee75
+[proptest] iter: case 62087 shrunk=no seed=0x999415de
+[proptest] iter: case 28617 shrunk=no seed=0x84e2f165
+[proptest] spsc: case 74478 shrunk=yes seed=0x8f139e70
+[proptest] spsc: case 87983 shrunk=no seed=0x0d5efa2e
+[proptest] spsc: case 64161 shrunk=no seed=0x4a5e8ed5
+[proptest] batch: case 66869 shrunk=no seed=0x89fa9039
+[proptest] buffer: case 95355 shrunk=no seed=0xbd05922f
+[proptest] drain: case 73853 shrunk=no seed=0x6e427612
+[proptest] alloc: case 21252 shrunk=no seed=0xce0f0b51
+[proptest] cursor: case 60914 shrunk=no seed=0xbb652ca4
+[proptest] metrics: case 23466 shrunk=yes seed=0xf0de098a
+[proptest] batch: case 96565 shrunk=no seed=0x0eb0da9a
+[proptest] batch: case 70449 shrunk=no seed=0xe61cad57
+[proptest] iter: case 67263 shrunk=no seed=0x1ab9dbf6
+[proptest] mpsc: case 14025 shrunk=no seed=0x8802adfb
+[proptest] batch: case 53184 shrunk=yes seed=0xc12c004a
+[proptest] drain: case 92364 shrunk=no seed=0x3ac92d4d
+[proptest] mpsc: case 8627 shrunk=no seed=0xd6bf2ee3
+[proptest] metrics: case 95658 shrunk=no seed=0x3d2622b8
+[proptest] batch: case 4445 shrunk=no seed=0x49d3145d
+[proptest] iter: case 56798 shrunk=no seed=0xe8bfa1f6
+[proptest] mpsc: case 39958 shrunk=no seed=0x3e13ba4b
+[proptest] alloc: case 76906 shrunk=yes seed=0x60fa7170
+[proptest] batch: case 88030 shrunk=yes seed=0x6aa0093a
+[proptest] serde_impl: case 80251 shrunk=yes seed=0x87472330
+[proptest] metrics: case 63829 shrunk=no seed=0x86cb71ed
+[proptest] buffer: case 9526 shrunk=yes seed=0x8fd74e71
+[proptest] spsc: case 5144 shrunk=no seed=0x38ae3c8d
+[proptest] buffer: case 50850 shrunk=no seed=0x9f3551bf
+[proptest] cursor: case 78476 shrunk=no seed=0xa735feba
+[proptest] batch: case 70157 shrunk=no seed=0x0744a6ae
+[proptest] alloc: case 41781 shrunk=no seed=0x179912d2
+[proptest] batch: case 29120 shrunk=no seed=0x094dcd36
+[proptest] serde_impl: case 24931 shrunk=no seed=0x79dd2d17
+[proptest] alloc: case 48894 shrunk=yes seed=0xa9a51726
+[proptest] iter: case 80522 shrunk=no seed=0xa72acd11
+[proptest] mpsc: case 69084 shrunk=no seed=0x71c64b7e
+[proptest] metrics: case 50971 shrunk=no seed=0x5f7c3847
+[proptest] metrics: case 49203 shrunk=no seed=0xf00a2a4d
+[proptest] buffer: case 31681 shrunk=no seed=0x0b5647c0
+[proptest] alloc: case 91125 shrunk=no seed=0xd33938f0
+[proptest] mpsc: case 18436 shrunk=yes seed=0x80c6c65b
+[proptest] mpsc: case 44002 shrunk=yes seed=0x1514e5c4
+[proptest] batch: case 11521 shrunk=no seed=0x003e95ed
+[proptest] metrics: case 73646 shrunk=no seed=0xf968455d
+[proptest] cursor: case 74977 shrunk=no seed=0xfcf33b84
+[proptest] iter: case 21732 shrunk=no seed=0x68ceb938
+[proptest] alloc: case 3754 shrunk=no seed=0xe3215278
+[proptest] alloc: case 78303 shrunk=no seed=0x063d27db
+[proptest] alloc: case 93920 shrunk=yes seed=0x3979914c
+[proptest] cursor: case 46451 shrunk=no seed=0x84124f3d
+[proptest] buffer: case 74218 shrunk=yes seed=0x11414a8d
+[proptest] drain: case 70817 shrunk=yes seed=0x4453bc3b
+[proptest] iter: case 75115 shrunk=no seed=0x16b0f91b
+[proptest] spsc: case 33921 shrunk=no seed=0xd9ec820e
+[proptest] cursor: case 12792 shrunk=no seed=0x09e857c5
+[proptest] alloc: case 90497 shrunk=yes seed=0x5ae71cbf
+[proptest] alloc: case 16607 shrunk=yes seed=0x0636ed66
+[proptest] alloc: case 96321 shrunk=no seed=0x6530d0ab
+[proptest] buffer: case 943 shrunk=no seed=0xcd77ad81
+[proptest] drain: case 51530 shrunk=no seed=0x0d2a4a2d
+[proptest] serde_impl: case 15870 shrunk=yes seed=0xe888a6ef
+[proptest] cursor: case 99068 shrunk=no seed=0x851e9175
+[proptest] alloc: case 17272 shrunk=no seed=0x35a95400
+[proptest] iter: case 71194 shrunk=no seed=0xee06b852
+[proptest] serde_impl: case 75446 shrunk=no seed=0xb97bea07
+[proptest] drain: case 47060 shrunk=no seed=0xa383454f
+[proptest] spsc: case 65911 shrunk=yes seed=0x14083fe7
+[proptest] drain: case 71457 shrunk=no seed=0x2a86d613
+[proptest] drain: case 93226 shrunk=no seed=0x0a47914e
+[proptest] batch: case 46043 shrunk=no seed=0x901e5103
+[proptest] iter: case 61271 shrunk=no seed=0xcfcee708
+[proptest] cursor: case 83420 shrunk=yes seed=0xd9774867
+[proptest] metrics: case 64614 shrunk=no seed=0x9e65763b
+[proptest] drain: case 79418 shrunk=no seed=0x5fb31721
+[proptest] mpsc: case 53789 shrunk=no seed=0x97645fac
+[proptest] cursor: case 83424 shrunk=yes seed=0x0e70cdfe
+[proptest] drain: case 6660 shrunk=yes seed=0x5d542816
+[proptest] buffer: case 48489 shrunk=yes seed=0xec2898bb
+[proptest] batch: case 16135 shrunk=no seed=0x3888b07e
+[proptest] buffer: case 94190 shrunk=no seed=0x17046530
+[proptest] cursor: case 93120 shrunk=no seed=0x3a06b64d
+[proptest] metrics: case 39320 shrunk=no seed=0x1d2bb268
+[proptest] spsc: case 2326 shrunk=yes seed=0xf5f35210
+[proptest] spsc: case 10851 shrunk=yes seed=0x218c8014
+[proptest] buffer: case 293 shrunk=no seed=0x4e0c6249
+[proptest] iter: case 72432 shrunk=no seed=0x813c04b7
+[proptest] iter: case 93474 shrunk=no seed=0xdcd538d2
+[proptest] serde_impl: case 22072 shrunk=no seed=0x8dda6b4a
+[proptest] alloc: case 8272 shrunk=no seed=0xdd83e315
+[proptest] buffer: case 79592 shrunk=yes seed=0xa1feec78
+[proptest] serde_impl: case 63316 shrunk=yes seed=0x57fa475e
+[proptest] buffer: case 5475 shrunk=yes seed=0x04ef6ca4
+[proptest] mpsc: case 5836 shrunk=no seed=0x056e3e8c
+[proptest] cursor: case 67668 shrunk=no seed=0x93d40f50
+[proptest] batch: case 21323 shrunk=no seed=0x7b0f7502
+[proptest] mpsc: case 88999 shrunk=no seed=0xb68e80eb
+[proptest] iter: case 69363 shrunk=no seed=0x8210fd96
+[proptest] batch: case 78031 shrunk=no seed=0xf4659254
+[proptest] metrics: case 14419 shrunk=yes seed=0x4bc3e01e
+[proptest] spsc: case 83066 shrunk=yes seed=0xdcf95fec
+[proptest] drain: case 28444 shrunk=no seed=0x6210d338
+[proptest] alloc: case 28190 shrunk=no seed=0xf690c8c1
+[proptest] iter: case 9689 shrunk=no seed=0x9fc21396
+[proptest] cursor: case 32184 shrunk=no seed=0x1881b907
+[proptest] mpsc: case 19723 shrunk=yes seed=0xe22462b9
+[proptest] drain: case 73840 shrunk=yes seed=0x34079130
+[proptest] buffer: case 35871 shrunk=yes seed=0xdcdcc4df
+[proptest] serde_impl: case 25245 shrunk=no seed=0x8e9a8773
+[proptest] batch: case 31270 shrunk=no seed=0xde7c7bf6
+[proptest] metrics: case 93406 shrunk=no seed=0xc56cf65a
+[proptest] iter: case 262 shrunk=yes seed=0x76c512c8
+[proptest] spsc: case 81029 shrunk=no seed=0x76c16155
+[proptest] mpsc: case 71899 shrunk=no seed=0xbc0064a5
+[proptest] spsc: case 53717 shrunk=yes seed=0x321ddfa2
+[proptest] serde_impl: case 13143 shrunk=no seed=0x05c3e0e9
+[proptest] serde_impl: case 34200 shrunk=no seed=0xdc065188
+[proptest] drain: case 66916 shrunk=no seed=0xf668d7fc
+[proptest] cursor: case 71527 shrunk=yes seed=0x1fefe7c7
+[proptest] drain: case 21086 shrunk=no seed=0xbd0dedc2
+[proptest] alloc: case 87823 shrunk=no seed=0x56e97f74
+[proptest] mpsc: case 91319 shrunk=no seed=0xd38d184f
+[proptest] drain: case 46457 shrunk=yes seed=0x0eee38b4
+[proptest] serde_impl: case 21420 shrunk=yes seed=0x297b656c
+[proptest] drain: case 30595 shrunk=no seed=0x23d6ce94
+[proptest] serde_impl: case 5035 shrunk=yes seed=0xa1f5750e
+[proptest] serde_impl: case 49920 shrunk=no seed=0x08556184
+[proptest] drain: case 18742 shrunk=no seed=0xfdabfd27
+[proptest] metrics: case 9629 shrunk=no seed=0xb100d4c8
+[proptest] spsc: case 92834 shrunk=yes seed=0x99d24464
+[proptest] alloc: case 63938 shrunk=no seed=0x38f53bc3
+[proptest] batch: case 65013 shrunk=no seed=0x71222c71
+[proptest] metrics: case 65981 shrunk=no seed=0xbb4ea5e1
+[proptest] iter: case 78470 shrunk=no seed=0x35ddc9a5
+[proptest] buffer: case 56840 shrunk=yes seed=0x12e6f209
+[proptest] spsc: case 20515 shrunk=no seed=0x59b92e6c
+[proptest] spsc: case 18750 shrunk=no seed=0x11334849
+[proptest] serde_impl: case 49284 shrunk=no seed=0xfd438aef
+[proptest] spsc: case 89984 shrunk=yes seed=0x81efbab7
+[proptest] cursor: case 94097 shrunk=yes seed=0x5a7b60d5
+[proptest] iter: case 46504 shrunk=yes seed=0x2ca85469
+[proptest] mpsc: case 21574 shrunk=no seed=0xfe87ca0c
+[proptest] spsc: case 207 shrunk=no seed=0x3c378608
+[proptest] cursor: case 37792 shrunk=no seed=0x1e98e7df
+[proptest] alloc: case 55620 shrunk=no seed=0x983106d0
+[proptest] alloc: case 48035 shrunk=yes seed=0xb21b6ecb
+[proptest] drain: case 42810 shrunk=no seed=0xe700d46b
+[proptest] cursor: case 23764 shrunk=no seed=0x44877de9
+[proptest] metrics: case 26230 shrunk=yes seed=0x2d7af7d0
+[proptest] spsc: case 61347 shrunk=yes seed=0x8789523c
+[proptest] mpsc: case 53113 shrunk=no seed=0xb889e0e2
+[proptest] cursor: case 82635 shrunk=no seed=0x3e671e44
+[proptest] batch: case 27058 shrunk=no seed=0xfcf4ec30
+[proptest] metrics: case 58072 shrunk=no seed=0x726ee4cd
+[proptest] iter: case 78596 shrunk=yes seed=0x0a77cb31
+[proptest] serde_impl: case 32570 shrunk=no seed=0x3eb409eb
+[proptest] batch: case 54527 shrunk=no seed=0x9de19f2d
+[proptest] metrics: case 99634 shrunk=no seed=0x20132720
+[proptest] mpsc: case 99613 shrunk=yes seed=0x696e8eb6
+[proptest] cursor: case 49297 shrunk=no seed=0x275e8a92
+[proptest] batch: case 71192 shrunk=no seed=0x578a40aa
+[proptest] cursor: case 19489 shrunk=no seed=0xe47ce4c0
+[proptest] cursor: case 23243 shrunk=yes seed=0x9a38d2da
+[proptest] metrics: case 83262 shrunk=no seed=0xb7ab21a0
+[proptest] cursor: case 14561 shrunk=no seed=0xeb9a03b4
+[proptest] mpsc: case 35415 shrunk=no seed=0x1cd52d77
+[proptest] alloc: case 48359 shrunk=yes seed=0xd58896c9
+[proptest] mpsc: case 18746 shrunk=no seed=0x29044fca
+[proptest] metrics: case 49555 shrunk=no seed=0x39a4dcb5
+[proptest] batch: case 37883 shrunk=no seed=0x44b61a69
+[proptest] cursor: case 74029 shrunk=no seed=0xd81fcbb6
+[proptest] metrics: case 57365 shrunk=yes seed=0xada9a71e
+[proptest] batch: case 14999 shrunk=yes seed=0x006ce80b
+[proptest] spsc: case 14409 shrunk=yes seed=0x2ff19e77
+[proptest] mpsc: case 64590 shrunk=no seed=0x9fee0174
+[proptest] cursor: case 84124 shrunk=no seed=0x009cd009
+[proptest] alloc: case 73198 shrunk=no seed=0x1abca010
+[proptest] cursor: case 30604 shrunk=no seed=0x4c0bfa0c
+[proptest] buffer: case 28801 shrunk=no seed=0xfd3dede2
+[proptest] buffer: case 89792 shrunk=yes seed=0x59968fd2
+[proptest] serde_impl: case 22496 shrunk=yes seed=0xb94c07ff
+[proptest] iter: case 20613 shrunk=no seed=0x56d20102
+[proptest] buffer: case 82146 shrunk=no seed=0x8056862c
+[proptest] buffer: case 29751 shrunk=no seed=0x2cd4e86d
+[proptest] iter: case 62757 shrunk=no seed=0x2f43e983
+[proptest] iter: case 11105 shrunk=no seed=0x03007607
+[proptest] iter: case 17186 shrunk=yes seed=0xdfd09e18
+[proptest] serde_impl: case 86806 shrunk=no seed=0x810b9d50
+[proptest] alloc: case 90290 shrunk=no seed=0xcecd12b1
+[proptest] serde_impl: case 24387 shrunk=yes seed=0x971ec33c
+[proptest] iter: case 31580 shrunk=no seed=0x88760600
+[proptest] cursor: case 19351 shrunk=yes seed=0x6a0b5aab
+[proptest] spsc: case 15455 shrunk=no seed=0x1fadab55
+[proptest] alloc: case 23734 shrunk=no seed=0x415c5ba6
+[proptest] metrics: case 30900 shrunk=no seed=0xa83d6be2
+[proptest] serde_impl: case 47876 shrunk=no seed=0x7bd6ebec
+[proptest] alloc: case 21703 shrunk=no seed=0x04413fde
+[proptest] cursor: case 57141 shrunk=yes seed=0xdc02877f
+[proptest] drain: case 92935 shrunk=no seed=0x78c07aaf
+[proptest] serde_impl: case 67643 shrunk=no seed=0x4f1cf0ed
+[proptest] batch: case 21704 shrunk=yes seed=0xe258f934
+[proptest] buffer: case 59953 shrunk=no seed=0x418e2aca
+[proptest] cursor: case 49923 shrunk=no seed=0xb53be49b
+[proptest] spsc: case 3865 shrunk=no seed=0x007808bb
+[proptest] batch: case 39124 shrunk=yes seed=0x3146ed95
+[proptest] buffer: case 84574 shrunk=no seed=0x5ef0aef3
+[proptest] cursor: case 43469 shrunk=no seed=0xb05a0d9e
+[proptest] buffer: case 49176 shrunk=no seed=0x2a606b52
+[proptest] alloc: case 54916 shrunk=no seed=0x3b71b9c5
+[proptest] mpsc: case 56781 shrunk=no seed=0x3647f0f1
+[proptest] batch: case 75644 shrunk=no seed=0xa4714ff2
+[proptest] cursor: case 88875 shrunk=no seed=0x7d521bd2
+[proptest] buffer: case 64465 shrunk=yes seed=0x58bddbf3
+[proptest] iter: case 83830 shrunk=no seed=0xdccc7e7c
+[proptest] drain: case 17251 shrunk=yes seed=0x9160b7fe
+[proptest] buffer: case 4233 shrunk=yes seed=0xf1e943b4
+[proptest] batch: case 64710 shrunk=no seed=0x9cbc0c8f
+[proptest] drain: case 55622 shrunk=no seed=0x1850eb1c
+[proptest] batch: case 73977 shrunk=no seed=0xa6709a65
+[proptest] cursor: case 60921 shrunk=yes seed=0x4ea99054
+[proptest] alloc: case 59757 shrunk=no seed=0xdf147a8c
+[proptest] cursor: case 50087 shrunk=no seed=0x58f6662e
+[proptest] batch: case 74860 shrunk=yes seed=0x4161c520
+[proptest] alloc: case 86099 shrunk=no seed=0x09b791f8
+[proptest] metrics: case 15367 shrunk=no seed=0xabd4db93
+[proptest] mpsc: case 78371 shrunk=no seed=0x75fcbd3d
+[proptest] serde_impl: case 3956 shrunk=no seed=0x0bff1416
+[proptest] mpsc: case 58140 shrunk=no seed=0xe671b9d3
+[proptest] cursor: case 13211 shrunk=no seed=0xfcdb792d
+[proptest] alloc: case 35494 shrunk=no seed=0x04ac9052
+[proptest] alloc: case 12513 shrunk=no seed=0x3727471a
+[proptest] alloc: case 10336 shrunk=no seed=0x2702fb1f
+[proptest] batch: case 79436 shrunk=no seed=0x6c2836d7
+[proptest] batch: case 86799 shrunk=no seed=0xb13a02ef
+[proptest] iter: case 3962 shrunk=yes seed=0x75f8d53e
+[proptest] serde_impl: case 55743 shrunk=no seed=0xf610e49c
+[proptest] serde_impl: case 11981 shrunk=yes seed=0x91cebd95
+[proptest] batch: case 36270 shrunk=yes seed=0xdc2cd479
+[proptest] serde_impl: case 37526 shrunk=no seed=0x86bd294f
+[proptest] cursor: case 54561 shrunk=no seed=0xf2b4c6c8
+[proptest] mpsc: case 78185 shrunk=yes seed=0x400dac8a
+[proptest] drain: case 60057 shrunk=yes seed=0x5ea77cba
+[proptest] cursor: case 75233 shrunk=no seed=0xde716692
+[proptest] spsc: case 78510 shrunk=no seed=0xeba63788
+[proptest] metrics: case 48575 shrunk=no seed=0x828d791d
+[proptest] drain: case 47380 shrunk=no seed=0xc8b7b616
+[proptest] spsc: case 64312 shrunk=no seed=0xad4d668b
+[proptest] iter: case 36919 shrunk=yes seed=0x9af49d64
+[proptest] alloc: case 20942 shrunk=no seed=0xc2be7e58
+[proptest] alloc: case 90737 shrunk=yes seed=0xc0a9c590
+[proptest] batch: case 46460 shrunk=no seed=0x4b4737e5
+[proptest] iter: case 23896 shrunk=no seed=0x8673ff2e
+[proptest] mpsc: case 59203 shrunk=no seed=0xfe50be0d
+[proptest] metrics: case 60460 shrunk=no seed=0xbef63e0d
+[proptest] mpsc: case 60556 shrunk=no seed=0x2171c234
+[proptest] mpsc: case 39140 shrunk=no seed=0x06757e70
+[proptest] spsc: case 74906 shrunk=no seed=0xdd1a3ca9
+[proptest] mpsc: case 523 shrunk=no seed=0x083f8b5f
+[proptest] batch: case 44575 shrunk=no seed=0xb680537e
+[proptest] serde_impl: case 58702 shrunk=yes seed=0x2c98dc91
+[proptest] buffer: case 46375 shrunk=no seed=0x22f82fca
+[proptest] mpsc: case 29533 shrunk=no seed=0x5ba74b85
+[proptest] spsc: case 49291 shrunk=no seed=0x7ca9aca8
+[proptest] alloc: case 11007 shrunk=yes seed=0xff5b76c1
+[proptest] alloc: case 11686 shrunk=no seed=0x22d0e062
+[proptest] metrics: case 56788 shrunk=no seed=0x9eb13a8b
+[proptest] cursor: case 39043 shrunk=no seed=0x204453d4
+[proptest] iter: case 45947 shrunk=no seed=0x9e3a6663
+[proptest] iter: case 71307 shrunk=no seed=0x1902ea33
+[proptest] iter: case 4747 shrunk=no seed=0xc28b3b84
+[proptest] cursor: case 52591 shrunk=no seed=0x20227602
+[proptest] drain: case 63669 shrunk=no seed=0x8f4d57ce
+[proptest] serde_impl: case 96462 shrunk=no seed=0x0933f190
+[proptest] drain: case 84150 shrunk=no seed=0x628cdfca
+[proptest] mpsc: case 92239 shrunk=no seed=0x75a79ceb
+[proptest] cursor: case 28139 shrunk=no seed=0xd629d70a
+[proptest] alloc: case 83900 shrunk=no seed=0x2c631618
+[proptest] serde_impl: case 73182 shrunk=no seed=0xe69fcc11
+[proptest] drain: case 979 shrunk=no seed=0x6586e438
+[proptest] metrics: case 82439 shrunk=no seed=0x9c4292c7
+[proptest] mpsc: case 77731 shrunk=no seed=0x7f1da6a0
+[proptest] mpsc: case 45506 shrunk=yes seed=0x1419bf17
+[proptest] iter: case 17938 shrunk=no seed=0xef182a50
+[proptest] spsc: case 81809 shrunk=no seed=0x5e694917
+[proptest] cursor: case 67629 shrunk=no seed=0x4bb11ad5
+[proptest] alloc: case 51503 shrunk=no seed=0x50673ce5
+[proptest] mpsc: case 49082 shrunk=yes seed=0x684f1824
+[proptest] mpsc: case 32930 shrunk=no seed=0xd09f2ba7
+[proptest] batch: case 26950 shrunk=yes seed=0x3df2d00e
+[proptest] buffer: case 28245 shrunk=no seed=0xeb37a3c2
+[proptest] drain: case 29698 shrunk=no seed=0xd94694cb
+[proptest] mpsc: case 37802 shrunk=no seed=0xdf3ce734
+[proptest] serde_impl: case 48540 shrunk=no seed=0x9dcb1073
+[proptest] cursor: case 3698 shrunk=no seed=0x590c9c2f
+[proptest] serde_impl: case 60468 shrunk=no seed=0x80d3a2dd
+[proptest] spsc: case 2543 shrunk=no seed=0xa9df8b08
+[proptest] mpsc: case 13800 shrunk=no seed=0xdb2aa517
+[proptest] metrics: case 96886 shrunk=yes seed=0x7e719f21
+[proptest] buffer: case 30472 shrunk=yes seed=0xc3792d2e
+[proptest] spsc: case 42731 shrunk=no seed=0x1747b74c
+[proptest] cursor: case 4684 shrunk=no seed=0x56853bf5
+[proptest] cursor: case 62392 shrunk=yes seed=0x07c2359b
+[proptest] drain: case 9024 shrunk=no seed=0x3361f43a
+[proptest] metrics: case 50642 shrunk=yes seed=0xbeacee91
+[proptest] drain: case 51434 shrunk=no seed=0x74d52434
+[proptest] buffer: case 72325 shrunk=no seed=0x55d2d512
+[proptest] cursor: case 97470 shrunk=no seed=0x43d14915
+[proptest] cursor: case 26648 shrunk=no seed=0x01d36aef
+[proptest] mpsc: case 18681 shrunk=no seed=0x696d9f42
+[proptest] cursor: case 8791 shrunk=no seed=0xa7a22a99
+[proptest] serde_impl: case 80359 shrunk=no seed=0x208a9592
+[proptest] iter: case 29955 shrunk=yes seed=0x055a48cf
+[proptest] buffer: case 94716 shrunk=no seed=0x0c24cdc3
+[proptest] batch: case 15442 shrunk=no seed=0x53e0f5b9
+[proptest] serde_impl: case 51063 shrunk=no seed=0x9ddb316b
+[proptest] drain: case 93879 shrunk=no seed=0x5f33f04a
+[proptest] batch: case 54119 shrunk=yes seed=0x3026ae05
+[proptest] metrics: case 2203 shrunk=no seed=0x760db1c6
+[proptest] buffer: case 69796 shrunk=yes seed=0x2eaf6a5a
+[proptest] alloc: case 81516 shrunk=yes seed=0x86ff29aa
+[proptest] serde_impl: case 59388 shrunk=no seed=0xe6d0ca47
+[proptest] mpsc: case 60160 shrunk=no seed=0x80e9edcb
+[proptest] mpsc: case 59822 shrunk=no seed=0x2321a3d4
+[proptest] serde_impl: case 66608 shrunk=yes seed=0xcae17496
+[proptest] metrics: case 36222 shrunk=yes seed=0x0d3755fc
+[proptest] buffer: case 16307 shrunk=no seed=0x727e07d2
+[proptest] drain: case 8172 shrunk=no seed=0x61a5866d
+[proptest] drain: case 69228 shrunk=no seed=0xed29cb73
+[proptest] cursor: case 19696 shrunk=no seed=0xb66644db
+[proptest] spsc: case 26041 shrunk=no seed=0xd4a87c76
+[proptest] spsc: case 36249 shrunk=no seed=0x7e2e62ce
+[proptest] buffer: case 91260 shrunk=no seed=0x5481b52e
+[proptest] cursor: case 34591 shrunk=no seed=0xd8fb15e9
+[proptest] buffer: case 7297 shrunk=no seed=0x236868dc
+[proptest] serde_impl: case 59180 shrunk=no seed=0xad9bff80
+[proptest] buffer: case 8244 shrunk=no seed=0x404e75a1
+[proptest] serde_impl: case 7339 shrunk=no seed=0xf1b4967a
+[proptest] iter: case 58929 shrunk=yes seed=0x0a046f5a
+[proptest] batch: case 76306 shrunk=yes seed=0xede2bdab
+[proptest] alloc: case 58981 shrunk=no seed=0xe9159269
+[proptest] iter: case 10842 shrunk=yes seed=0x9ba6da45
+[proptest] drain: case 21392 shrunk=no seed=0x2cf6fef0
+[proptest] alloc: case 57183 shrunk=no seed=0xe670f2dd
+[proptest] batch: case 10754 shrunk=no seed=0x13b6c098
+[proptest] serde_impl: case 19497 shrunk=yes seed=0x8d0a75b2
+[proptest] cursor: case 51696 shrunk=no seed=0xaa25de53
+[proptest] batch: case 61392 shrunk=no seed=0xce5fd423
+[proptest] alloc: case 87673 shrunk=no seed=0xd829432b
+[proptest] serde_impl: case 68412 shrunk=no seed=0xaf17b085
+[proptest] metrics: case 70766 shrunk=no seed=0x83973cbf
+[proptest] alloc: case 1801 shrunk=no seed=0xf13dddcc
+[proptest] cursor: case 12032 shrunk=no seed=0x2f83b5de
+[proptest] alloc: case 95046 shrunk=no seed=0x383a49f9
+[proptest] mpsc: case 26474 shrunk=no seed=0xb90e768a
+[proptest] mpsc: case 52552 shrunk=yes seed=0xa61af9e9
+[proptest] batch: case 67485 shrunk=yes seed=0xc0465ac3
+[proptest] batch: case 94019 shrunk=no seed=0x992b74f4
+[proptest] cursor: case 32177 shrunk=no seed=0xdd343f15
+[proptest] alloc: case 2123 shrunk=yes seed=0x5e406742
+[proptest] alloc: case 91448 shrunk=no seed=0xa0f758d0
+[proptest] metrics: case 41712 shrunk=no seed=0xd7c09128
+[proptest] serde_impl: case 23400 shrunk=no seed=0x09f15a3e
+[proptest] spsc: case 32320 shrunk=yes seed=0x04cd3e10
+[proptest] alloc: case 86195 shrunk=no seed=0x892b454d
+[proptest] drain: case 13574 shrunk=no seed=0xc8c50d93
+[proptest] iter: case 76754 shrunk=no seed=0x90e31ff4
+[proptest] spsc: case 23743 shrunk=yes seed=0x52ca9f41
+[proptest] buffer: case 24556 shrunk=no seed=0xc29fc054
+[proptest] spsc: case 25803 shrunk=no seed=0x90d3b55d
+[proptest] batch: case 42110 shrunk=no seed=0x7773ce63
+[proptest] iter: case 251 shrunk=yes seed=0x214b88df
+[proptest] metrics: case 18733 shrunk=no seed=0xd02da0e2
+[proptest] drain: case 22741 shrunk=no seed=0x6c548cee
+[proptest] buffer: case 84288 shrunk=no seed=0x16179e2e
+[proptest] metrics: case 10968 shrunk=no seed=0x73c73449
+[proptest] batch: case 71009 shrunk=no seed=0xbe4bf034
+[proptest] batch: case 2946 shrunk=no seed=0x63b57066
+[proptest] drain: case 49605 shrunk=no seed=0xa01de987
+[proptest] spsc: case 61177 shrunk=no seed=0x6088211e
+[proptest] cursor: case 34933 shrunk=no seed=0xf3a24d29
+[proptest] alloc: case 2885 shrunk=no seed=0x19cb44d8
+[proptest] alloc: case 58457 shrunk=no seed=0xdb12ffa6
+[proptest] cursor: case 42101 shrunk=no seed=0x44cb0298
+[proptest] serde_impl: case 94814 shrunk=no seed=0x074c259e
+[proptest] alloc: case 47897 shrunk=no seed=0xca322d6a
+[proptest] spsc: case 95056 shrunk=no seed=0xaba36930
+[proptest] drain: case 48226 shrunk=no seed=0x547c9dc1
+[proptest] cursor: case 26125 shrunk=no seed=0xcba16d97
+[proptest] alloc: case 21641 shrunk=no seed=0x800d3c3f
+[proptest] mpsc: case 7324 shrunk=no seed=0x1a40917d
+[proptest] serde_impl: case 51955 shrunk=no seed=0x0f6944bd
+[proptest] iter: case 27049 shrunk=no seed=0xc15344be
+[proptest] iter: case 81842 shrunk=no seed=0x73372f80
+[proptest] iter: case 83784 shrunk=no seed=0xe604b231
+[proptest] drain: case 51705 shrunk=no seed=0x2e797f48
+[proptest] iter: case 31914 shrunk=no seed=0xbf1ae95a
+[proptest] cursor: case 55493 shrunk=no seed=0x87b53042
+[proptest] serde_impl: case 11655 shrunk=yes seed=0x73fa92a7
+[proptest] buffer: case 58184 shrunk=yes seed=0x3db7180e
+[proptest] serde_impl: case 64327 shrunk=no seed=0x8a703aec
+[proptest] cursor: case 68096 shrunk=no seed=0xd2b57b11
+[proptest] mpsc: case 80461 shrunk=no seed=0x5ea3b04e
+[proptest] buffer: case 34111 shrunk=yes seed=0x339de430
+[proptest] iter: case 36655 shrunk=no seed=0x1f3934a9
+[proptest] cursor: case 12607 shrunk=no seed=0x177b2494
+[proptest] mpsc: case 68591 shrunk=no seed=0x37d73bad
+[proptest] spsc: case 39638 shrunk=no seed=0x090a6ff1
+[proptest] spsc: case 64473 shrunk=no seed=0x84057802
+[proptest] cursor: case 25176 shrunk=no seed=0xe18c134e
+[proptest] metrics: case 48367 shrunk=no seed=0xa823db35
+[proptest] mpsc: case 15671 shrunk=no seed=0xa0fb44f5
+[proptest] cursor: case 5164 shrunk=no seed=0x7f0a4006
+[proptest] alloc: case 987 shrunk=no seed=0x5dfeac65
+[proptest] buffer: case 56413 shrunk=no seed=0x5e94178c
+[proptest] iter: case 50632 shrunk=no seed=0xe17972d2
+[proptest] spsc: case 43644 shrunk=no seed=0xb46f6b8c
+[proptest] buffer: case 26261 shrunk=no seed=0x08174723
+[proptest] buffer: case 939 shrunk=no seed=0x8e48c934
+[proptest] iter: case 81748 shrunk=no seed=0x853be943
+[proptest] buffer: case 76319 shrunk=no seed=0xfd62b789
+[proptest] mpsc: case 73750 shrunk=yes seed=0xb932b7d8
+[proptest] serde_impl: case 66260 shrunk=no seed=0x1681c50d
+[proptest] buffer: case 75304 shrunk=no seed=0xf907e12d
+[proptest] serde_impl: case 85594 shrunk=no seed=0x989b1e94
+[proptest] alloc: case 77884 shrunk=no seed=0x253a7777
+[proptest] spsc: case 42787 shrunk=no seed=0xc3a001ad
+[proptest] batch: case 38481 shrunk=yes seed=0x96a82023
+[proptest] buffer: case 22079 shrunk=no seed=0xe60007a0
+[proptest] spsc: case 62271 shrunk=no seed=0x2f44a544
+[proptest] alloc: case 60181 shrunk=no seed=0x5daa718c
+[proptest] drain: case 15096 shrunk=yes seed=0x1c89cac1
+[proptest] alloc: case 76022 shrunk=no seed=0xb58b8293
+[proptest] alloc: case 94581 shrunk=yes seed=0x5d9bee99
+[proptest] batch: case 57365 shrunk=no seed=0xf7017dd8
+[proptest] batch: case 26827 shrunk=no seed=0x5e16b9d5
+[proptest] batch: case 10839 shrunk=no seed=0x00023c01
+[proptest] buffer: case 35725 shrunk=no seed=0x7d06ea21
+[proptest] alloc: case 29313 shrunk=no seed=0x48bee3f8
+[proptest] drain: case 49028 shrunk=yes seed=0x80c424c2
+[proptest] iter: case 19083 shrunk=no seed=0x2fb0ad41
+[proptest] alloc: case 61294 shrunk=no seed=0xb84b10f4
+[proptest] mpsc: case 46846 shrunk=no seed=0xc4c36079
+[proptest] serde_impl: case 61783 shrunk=no seed=0xc10b7070
+[proptest] serde_impl: case 94363 shrunk=yes seed=0x6b9d86ff
+[proptest] serde_impl: case 94219 shrunk=no seed=0x354a2113
+[proptest] alloc: case 43167 shrunk=no seed=0x5b9a344b
+[proptest] batch: case 53351 shrunk=no seed=0xbbcd825b
+[proptest] spsc: case 29228 shrunk=no seed=0x4d362967
+[proptest] spsc: case 22449 shrunk=no seed=0xcf2bd6fe
+[proptest] spsc: case 61599 shrunk=no seed=0xad6433a0
+[proptest] batch: case 71979 shrunk=no seed=0x9cd7a0ec
+[proptest] iter: case 4674 shrunk=no seed=0xd14b0a6c
+[proptest] mpsc: case 96336 shrunk=yes seed=0x6863b343
+[proptest] drain: case 68734 shrunk=no seed=0xf4f950fd
+[proptest] alloc: case 357 shrunk=yes seed=0xb59eba75
+[proptest] mpsc: case 30398 shrunk=yes seed=0x99f6939c
+[proptest] batch: case 18078 shrunk=no seed=0x92ccdb94
+[proptest] buffer: case 61509 shrunk=yes seed=0xf5cf180c
+[proptest] metrics: case 55333 shrunk=no seed=0xb460311a
+[proptest] metrics: case 78914 shrunk=no seed=0xce4d3f08
+[proptest] drain: case 1188 shrunk=yes seed=0xc405d50b
+[proptest] drain: case 36731 shrunk=no seed=0x86b15e91
+[proptest] serde_impl: case 60909 shrunk=no seed=0xd38d0f82
+[proptest] buffer: case 16783 shrunk=yes seed=0x8c0efafb
+[proptest] batch: case 25658 shrunk=no seed=0x6626d3d6
+[proptest] drain: case 87685 shrunk=yes seed=0xcebe70ab
+[proptest] metrics: case 18678 shrunk=yes seed=0x878cf8f5
+[proptest] buffer: case 93518 shrunk=no seed=0x9f825be0
+[proptest] drain: case 85801 shrunk=no seed=0xda2773e5
+[proptest] serde_impl: case 97210 shrunk=no seed=0x2f4bab67
+[proptest] alloc: case 96051 shrunk=no seed=0x07b2cb57
+[proptest] spsc: case 53139 shrunk=no seed=0xc6d37914
+[proptest] spsc: case 47689 shrunk=no seed=0xe046ca2e
+[proptest] cursor: case 48323 shrunk=no seed=0x3b30e4ed
+[proptest] buffer: case 86360 shrunk=no seed=0x8a0138b8
+[proptest] batch: case 17747 shrunk=no seed=0xb59dd718
+[proptest] drain: case 23420 shrunk=yes seed=0x4648c641
+[proptest] spsc: case 92284 shrunk=yes seed=0x43bd1ea0
+[proptest] iter: case 55815 shrunk=yes seed=0xe15fb4c1
+[proptest] alloc: case 65488 shrunk=yes seed=0xb349e3e3
+[proptest] mpsc: case 82783 shrunk=no seed=0x021d118b
+[proptest] spsc: case 29260 shrunk=no seed=0xf308d3a9
+[proptest] iter: case 35361 shrunk=no seed=0x141f8e22
+[proptest] mpsc: case 68479 shrunk=no seed=0x6af60a0d
+[proptest] buffer: case 35704 shrunk=no seed=0x8d208499
+[proptest] batch: case 98971 shrunk=no seed=0x2c704782
+[proptest] drain: case 25211 shrunk=no seed=0x21076b25
+[proptest] mpsc: case 43106 shrunk=yes seed=0x9e65b8e0
+[proptest] serde_impl: case 85987 shrunk=no seed=0x6e5d38f6
+[proptest] mpsc: case 79100 shrunk=no seed=0x91ab899d
+[proptest] batch: case 36901 shrunk=no seed=0xe583958a
+[proptest] drain: case 17356 shrunk=no seed=0xaf0f2fee
+[proptest] cursor: case 86884 shrunk=no seed=0x88820dd5
+[proptest] iter: case 91351 shrunk=no seed=0xf3f4a20f
+[proptest] spsc: case 46617 shrunk=no seed=0x8f712a03
+[proptest] iter: case 66394 shrunk=yes seed=0x97ed1c38
+[proptest] batch: case 62506 shrunk=no seed=0x190d4a7c
+[proptest] metrics: case 76151 shrunk=yes seed=0x506932ac
+[proptest] alloc: case 10283 shrunk=no seed=0xa295908e
+[proptest] cursor: case 4829 shrunk=yes seed=0x166e3a77
+[proptest] drain: case 54733 shrunk=no seed=0xbf12ea26
+[proptest] mpsc: case 70158 shrunk=no seed=0x66917dc4
+[proptest] metrics: case 20523 shrunk=no seed=0x57197b78
+[proptest] metrics: case 67314 shrunk=no seed=0xd52232a0
+[proptest] batch: case 19406 shrunk=no seed=0x2fac361e
+[proptest] drain: case 62420 shrunk=no seed=0x1bd45d94
+[proptest] serde_impl: case 7076 shrunk=no seed=0x473ac93c
+[proptest] mpsc: case 15502 shrunk=no seed=0x00061e0f
+[proptest] iter: case 94447 shrunk=no seed=0xcf39a039
+[proptest] batch: case 85285 shrunk=no seed=0x84168096
+[proptest] metrics: case 79878 shrunk=yes seed=0xd922420f
+[proptest] spsc: case 54909 shrunk=no seed=0x2b9acbb5
+[proptest] buffer: case 77648 shrunk=no seed=0xdfd4be4c
+[proptest] alloc: case 21466 shrunk=no seed=0x8cd6e1d4
+[proptest] drain: case 51778 shrunk=no seed=0x8c21eab1
+[proptest] mpsc: case 61697 shrunk=no seed=0x56619c4a
+[proptest] buffer: case 17796 shrunk=yes seed=0x3c61efb7
+[proptest] mpsc: case 81696 shrunk=no seed=0x88b8a1a8
+[proptest] serde_impl: case 64157 shrunk=no seed=0x08fee06f
+[proptest] spsc: case 56298 shrunk=yes seed=0x4b757cd2
+[proptest] serde_impl: case 59417 shrunk=no seed=0x85bcbee8
+[proptest] mpsc: case 73071 shrunk=no seed=0xa53fe0c4
+[proptest] serde_impl: case 87426 shrunk=yes seed=0x0b6916b2
+[proptest] cursor: case 32056 shrunk=no seed=0x4bfcee09
+[proptest] cursor: case 57199 shrunk=no seed=0xf4671b21
+[proptest] alloc: case 66025 shrunk=no seed=0x93309c6a
+[proptest] alloc: case 75700 shrunk=yes seed=0xdddaa783
+[proptest] spsc: case 57155 shrunk=no seed=0x53a53978
+[proptest] mpsc: case 58911 shrunk=no seed=0x106b4370
+[proptest] mpsc: case 36944 shrunk=yes seed=0x5f594541
+[proptest] batch: case 25134 shrunk=no seed=0xb32efe5c
+[proptest] serde_impl: case 18139 shrunk=no seed=0x1ad232fa
+[proptest] alloc: case 92255 shrunk=no seed=0x7f86855b
+[proptest] drain: case 24422 shrunk=yes seed=0x83d62445
+[proptest] serde_impl: case 9929 shrunk=yes seed=0xb1505744
+[proptest] iter: case 56758 shrunk=no seed=0xef1fc500
+[proptest] metrics: case 97733 shrunk=no seed=0x373a4d1a
+[proptest] serde_impl: case 64480 shrunk=yes seed=0x36e71209
+[proptest] cursor: case 45781 shrunk=no seed=0xdae7591c
+[proptest] mpsc: case 15264 shrunk=no seed=0xcca0da2f
+[proptest] alloc: case 24385 shrunk=no seed=0x6c15fcc2
+[proptest] mpsc: case 75442 shrunk=yes seed=0x90c161ae
+[proptest] serde_impl: case 84734 shrunk=no seed=0xe386499e
+[proptest] batch: case 40566 shrunk=yes seed=0xc738269b
+[proptest] buffer: case 35038 shrunk=yes seed=0xa1387f31
+[proptest] serde_impl: case 36051 shrunk=yes seed=0xbe8d47cb
+[proptest] cursor: case 33898 shrunk=yes seed=0x662e09ad
+[proptest] drain: case 84788 shrunk=yes seed=0x2f1684e5
+[proptest] spsc: case 29891 shrunk=no seed=0xb236e587
+[proptest] mpsc: case 49428 shrunk=yes seed=0x7d031ebc
+[proptest] alloc: case 67745 shrunk=no seed=0x53293a4a
+[proptest] spsc: case 407 shrunk=no seed=0x667f325e
+[proptest] serde_impl: case 28874 shrunk=no seed=0x1d647ccb
+[proptest] alloc: case 48667 shrunk=yes seed=0xb7eccecf
+[proptest] buffer: case 86997 shrunk=no seed=0xb8357bf4
+[proptest] cursor: case 58249 shrunk=no seed=0x09c125c2
+[proptest] cursor: case 10256 shrunk=no seed=0x564b406e
+[proptest] mpsc: case 61625 shrunk=no seed=0x84120ea2
+[proptest] mpsc: case 84719 shrunk=no seed=0x17cdf006
+[proptest] alloc: case 45347 shrunk=no seed=0x0bec2be2
+[proptest] spsc: case 4999 shrunk=no seed=0x37a12df0
+[proptest] iter: case 37254 shrunk=no seed=0xae0b86da
+[proptest] spsc: case 20334 shrunk=yes seed=0xa33ec6af
+[proptest] buffer: case 24809 shrunk=yes seed=0x799c671c
+[proptest] serde_impl: case 56448 shrunk=no seed=0x795be254
+[proptest] spsc: case 26489 shrunk=no seed=0xc2f2aefe
+[proptest] spsc: case 65600 shrunk=no seed=0x3296264d
+[proptest] alloc: case 12044 shrunk=no seed=0xaf60e3f9
+[proptest] cursor: case 68432 shrunk=no seed=0xea2bf298
+[proptest] spsc: case 80989 shrunk=no seed=0x612e10e4
+[proptest] batch: case 44319 shrunk=no seed=0x8fb494f2
+[proptest] buffer: case 18763 shrunk=no seed=0xc2700fcd
+[proptest] mpsc: case 51588 shrunk=no seed=0x8b26c91e
+[proptest] drain: case 16736 shrunk=no seed=0x971001c8
+[proptest] mpsc: case 77025 shrunk=no seed=0xdf1e5cba
+[proptest] alloc: case 64337 shrunk=no seed=0xa20c21fb
+[proptest] mpsc: case 178 shrunk=no seed=0x1c36713a
+[proptest] cursor: case 3849 shrunk=no seed=0xa6e9be4e
+[proptest] metrics: case 44589 shrunk=no seed=0x63f1a02a
+[proptest] mpsc: case 95724 shrunk=no seed=0x0c50fa71
+[proptest] alloc: case 92392 shrunk=no seed=0x531f163e
+[proptest] alloc: case 97148 shrunk=no seed=0x1aa81fb1
+[proptest] drain: case 63885 shrunk=no seed=0xa85eda17
+[proptest] spsc: case 25508 shrunk=yes seed=0xd5765bd4
+[proptest] cursor: case 60877 shrunk=no seed=0xe786c80e
+[proptest] metrics: case 23788 shrunk=yes seed=0x783683d3
+[proptest] mpsc: case 14548 shrunk=no seed=0x3732ff62
+[proptest] alloc: case 20872 shrunk=no seed=0x2c3b8860
+[proptest] metrics: case 36831 shrunk=no seed=0xea0249e7
+[proptest] metrics: case 84656 shrunk=no seed=0x8a551fc5
+[proptest] batch: case 60838 shrunk=no seed=0x324fa1da
+[proptest] metrics: case 38821 shrunk=no seed=0xd0c98751
+[proptest] mpsc: case 82977 shrunk=no seed=0xc13ddd30
+[proptest] cursor: case 28427 shrunk=no seed=0x8669b527
+[proptest] serde_impl: case 65068 shrunk=no seed=0xeca64235
+[proptest] cursor: case 14755 shrunk=yes seed=0x5abcf759
+[proptest] mpsc: case 46827 shrunk=no seed=0x62e3d8c1
+[proptest] iter: case 32948 shrunk=no seed=0xcce17796
+[proptest] metrics: case 47950 shrunk=no seed=0xbeb183c3
+[proptest] iter: case 72738 shrunk=no seed=0xb79aa5fe
+[proptest] spsc: case 83275 shrunk=no seed=0x9fbb0d82
+[proptest] spsc: case 92809 shrunk=no seed=0x96dd9030
+[proptest] mpsc: case 61932 shrunk=no seed=0x53af7a92
+[proptest] iter: case 15224 shrunk=no seed=0x9cfd2abd
+[proptest] buffer: case 66189 shrunk=no seed=0x727fff57
+[proptest] iter: case 98402 shrunk=no seed=0xdde611b3
+[proptest] batch: case 8054 shrunk=no seed=0xa3bf2b4c
+[proptest] alloc: case 24200 shrunk=no seed=0x59cdd7b1
+[proptest] iter: case 37863 shrunk=no seed=0x42126272
+[proptest] metrics: case 39599 shrunk=yes seed=0x34ac2029
+[proptest] batch: case 14832 shrunk=no seed=0x7e37aea5
+[proptest] cursor: case 70841 shrunk=no seed=0xdaf4dce9
+[proptest] buffer: case 5783 shrunk=no seed=0xa16e015a
+[proptest] drain: case 95830 shrunk=no seed=0x4a6d64de
+[proptest] iter: case 88091 shrunk=no seed=0xb6a06dfb
+[proptest] batch: case 52431 shrunk=yes seed=0x12cadc36
+[proptest] buffer: case 8330 shrunk=no seed=0x32b22c65
+[proptest] cursor: case 89818 shrunk=no seed=0xc3a492dc
+[proptest] alloc: case 17201 shrunk=no seed=0x70d79f08
+[proptest] cursor: case 59915 shrunk=no seed=0xd5c2d006
+[proptest] serde_impl: case 68874 shrunk=no seed=0x46807b1a
+[proptest] mpsc: case 66310 shrunk=no seed=0x601ba475
+[proptest] drain: case 88717 shrunk=no seed=0xaf663477
+[proptest] cursor: case 43626 shrunk=no seed=0x881dde53
+[proptest] batch: case 74691 shrunk=yes seed=0x05f676d7
+[proptest] iter: case 48068 shrunk=no seed=0xf871d7bb
+[proptest] buffer: case 57160 shrunk=no seed=0x43c6bae8
+[proptest] spsc: case 50121 shrunk=no seed=0xe83acf93
+[proptest] iter: case 86195 shrunk=yes seed=0x81633018
+[proptest] batch: case 1918 shrunk=yes seed=0x603d46da
+[proptest] mpsc: case 62979 shrunk=no seed=0xc5671bce
+[proptest] batch: case 89449 shrunk=no seed=0x36ff455b
+[proptest] cursor: case 65258 shrunk=no seed=0x00b08ea0
+[proptest] iter: case 39950 shrunk=no seed=0xcce38140
+[proptest] cursor: case 42933 shrunk=no seed=0x31d6eaea
+[proptest] batch: case 36077 shrunk=no seed=0x77f46bd9
+[proptest] iter: case 66660 shrunk=yes seed=0x4c99a29b
+[proptest] serde_impl: case 16490 shrunk=no seed=0xfc4d7529
+[proptest] spsc: case 29304 shrunk=yes seed=0xc5b16643
+[proptest] drain: case 32164 shrunk=yes seed=0x6c72c641
+[proptest] batch: case 80597 shrunk=yes seed=0xa47b4e4a
+[proptest] buffer: case 93316 shrunk=no seed=0x0c04b8a7
+[proptest] metrics: case 96375 shrunk=yes seed=0x8893e291
+[proptest] spsc: case 4356 shrunk=no seed=0x2c750c86
+[proptest] serde_impl: case 30505 shrunk=no seed=0x47977216
+[proptest] metrics: case 66688 shrunk=yes seed=0x65ef7140
+[proptest] metrics: case 12063 shrunk=no seed=0x7066a408
+[proptest] alloc: case 33252 shrunk=no seed=0xcc88494b
+[proptest] metrics: case 41924 shrunk=yes seed=0xf70cd57d
+[proptest] mpsc: case 30731 shrunk=no seed=0xe25eba1b
+[proptest] cursor: case 69168 shrunk=no seed=0x49be9418
+[proptest] cursor: case 7555 shrunk=yes seed=0x8cbb1ae1
+[proptest] cursor: case 47484 shrunk=no seed=0x53d9f2c9
+[proptest] iter: case 15317 shrunk=yes seed=0x91bd7fb1
+[proptest] spsc: case 12027 shrunk=no seed=0x36afecfe
+[proptest] spsc: case 92005 shrunk=no seed=0x08d77550
+[proptest] serde_impl: case 86854 shrunk=no seed=0xe7b66807
+[proptest] spsc: case 45591 shrunk=no seed=0xd83d1bf7
+[proptest] batch: case 64403 shrunk=yes seed=0xde330d38
+[proptest] buffer: case 16856 shrunk=yes seed=0xb936c683
+[proptest] mpsc: case 19495 shrunk=no seed=0x8be8f89d
+[proptest] drain: case 25812 shrunk=yes seed=0x8d793dfc
+[proptest] metrics: case 21936 shrunk=no seed=0x2b837a45
+[proptest] mpsc: case 82291 shrunk=no seed=0x9e183499
+[proptest] alloc: case 85231 shrunk=no seed=0x0c5a7c66
+[proptest] alloc: case 52020 shrunk=no seed=0x0437520c
+[proptest] buffer: case 9353 shrunk=no seed=0x33606d21
+[proptest] serde_impl: case 6235 shrunk=yes seed=0xcdd9ebc6
+[proptest] mpsc: case 57918 shrunk=no seed=0x77f75b44
+[proptest] drain: case 80016 shrunk=no seed=0x2e7d6a5e
+[proptest] iter: case 27000 shrunk=yes seed=0x6ebd6074
+[proptest] cursor: case 15400 shrunk=no seed=0xf3efcccb
+[proptest] serde_impl: case 70993 shrunk=no seed=0x3db15047
+[proptest] mpsc: case 90935 shrunk=no seed=0x62ef2b63
+[proptest] iter: case 22870 shrunk=no seed=0xa212f150
+[proptest] metrics: case 84386 shrunk=no seed=0xcb5e51ca
+[proptest] spsc: case 89428 shrunk=yes seed=0xfd62b6b2
+[proptest] iter: case 43270 shrunk=yes seed=0xa7e25e7d
+[proptest] alloc: case 9113 shrunk=no seed=0x3a7c5fb3
+[proptest] mpsc: case 94474 shrunk=no seed=0xf40e36cb
+[proptest] cursor: case 74503 shrunk=no seed=0xed219630
+[proptest] buffer: case 2990 shrunk=no seed=0x14eb7ef5
+[proptest] alloc: case 76612 shrunk=yes seed=0x958b5f4c
+[proptest] alloc: case 84125 shrunk=no seed=0xcfb0fac0
+[proptest] buffer: case 29396 shrunk=yes seed=0xfec5bfe9
+[proptest] batch: case 10943 shrunk=no seed=0x42e514e0
+[proptest] metrics: case 12423 shrunk=yes seed=0x46e749ab
+[proptest] buffer: case 83973 shrunk=no seed=0x0d2aa9cc
+[proptest] iter: case 58718 shrunk=yes seed=0xe21125a7
+[proptest] alloc: case 847 shrunk=no seed=0x8aa554ab
+[proptest] cursor: case 3948 shrunk=no seed=0xffc8dc0d
+[proptest] iter: case 59603 shrunk=no seed=0x9b84e07f
+[proptest] mpsc: case 8756 shrunk=no seed=0xe3287d85
+[proptest] buffer: case 66175 shrunk=no seed=0xa32ea341
+[proptest] mpsc: case 84586 shrunk=no seed=0xffb28f08
+[proptest] spsc: case 24788 shrunk=no seed=0x87d23b7b
+[proptest] alloc: case 99465 shrunk=no seed=0x6b9f75f7
+[proptest] metrics: case 4677 shrunk=no seed=0x1375f3da
+[proptest] mpsc: case 36002 shrunk=no seed=0x4d1811ec
+[proptest] buffer: case 24361 shrunk=no seed=0xcc3f2e3f
+[proptest] mpsc: case 41668 shrunk=no seed=0xfe65699a
+[proptest] spsc: case 45397 shrunk=no seed=0x7e7dab1e
+[proptest] metrics: case 13694 shrunk=no seed=0x6aaa03e5
+[proptest] serde_impl: case 21193 shrunk=yes seed=0x15904600
+[proptest] iter: case 44367 shrunk=no seed=0x6224f4d1
+[proptest] iter: case 47592 shrunk=no seed=0xb2eb829b
+[proptest] iter: case 92995 shrunk=yes seed=0x5db42517
+[proptest] iter: case 95233 shrunk=yes seed=0xa5bcda5d
+[proptest] batch: case 30902 shrunk=no seed=0xe1edd892
+[proptest] drain: case 3960 shrunk=no seed=0xf1df848d
+[proptest] cursor: case 96735 shrunk=no seed=0x824cc4cd
+[proptest] serde_impl: case 77856 shrunk=yes seed=0x65139966
+[proptest] cursor: case 21422 shrunk=no seed=0x4ba74ce5
+[proptest] alloc: case 73790 shrunk=yes seed=0xe3d089a7
+[proptest] batch: case 13413 shrunk=no seed=0x6a74281c
+[proptest] metrics: case 29646 shrunk=no seed=0xdc8cfb46
+[proptest] cursor: case 12347 shrunk=no seed=0xe9a3e1e0
+[proptest] alloc: case 58533 shrunk=no seed=0xa6eb1444
+[proptest] iter: case 35768 shrunk=no seed=0x88c4e239
+[proptest] mpsc: case 40199 shrunk=yes seed=0x2acaf12e
+[proptest] cursor: case 90219 shrunk=no seed=0x29ee133e
+[proptest] spsc: case 87634 shrunk=no seed=0xccdb7b91
+[proptest] iter: case 50506 shrunk=no seed=0x36dcacd0
+[proptest] iter: case 21360 shrunk=no seed=0xb46d5b4c
+[proptest] serde_impl: case 78091 shrunk=no seed=0xb852001d
+[proptest] alloc: case 33290 shrunk=no seed=0xa568aa0f
+[proptest] alloc: case 40071 shrunk=no seed=0xa31fa0df
+[proptest] buffer: case 19693 shrunk=yes seed=0x26060466
+[proptest] alloc: case 69436 shrunk=yes seed=0x80059bf5
+[proptest] drain: case 68653 shrunk=no seed=0xc284299d
+[proptest] drain: case 48518 shrunk=no seed=0x83751fa3
+[proptest] batch: case 87762 shrunk=no seed=0xb5eb374c
+[proptest] drain: case 58109 shrunk=no seed=0x9c0c3a09
+[proptest] alloc: case 82891 shrunk=yes seed=0x6f37e315
+[proptest] batch: case 43953 shrunk=no seed=0xa966b71e
+[proptest] alloc: case 85956 shrunk=no seed=0x0db37405
+[proptest] drain: case 50388 shrunk=no seed=0xbf04671e
+[proptest] serde_impl: case 58942 shrunk=no seed=0x4e5bf703
+[proptest] drain: case 71312 shrunk=no seed=0x488bf74f
+[proptest] cursor: case 69211 shrunk=no seed=0x56c3f995
+[proptest] metrics: case 1440 shrunk=yes seed=0xa2c6f173
+[proptest] serde_impl: case 93532 shrunk=no seed=0xef94b636
+[proptest] iter: case 30347 shrunk=no seed=0x63d8103d
+[proptest] buffer: case 80251 shrunk=yes seed=0xe7b44525
+[proptest] cursor: case 19864 shrunk=no seed=0x21ddac1f
+[proptest] spsc: case 282 shrunk=yes seed=0x5c6a7e01
+[proptest] alloc: case 53637 shrunk=no seed=0xabd4b003
+[proptest] batch: case 38008 shrunk=no seed=0x435c55ef
+[proptest] iter: case 60828 shrunk=no seed=0x493d5aac
+[proptest] metrics: case 89779 shrunk=yes seed=0xc541cdc5
+[proptest] batch: case 18593 shrunk=yes seed=0x818345f6
+[proptest] drain: case 31941 shrunk=no seed=0x4f2f8511
+[proptest] cursor: case 47665 shrunk=no seed=0xb1050360
+[proptest] iter: case 91278 shrunk=yes seed=0xa9c68bbb
+[proptest] drain: case 58431 shrunk=no seed=0x36dca6f2
+[proptest] serde_impl: case 53393 shrunk=no seed=0xb00467a8
+[proptest] drain: case 62012 shrunk=no seed=0x47fd4959
+[proptest] mpsc: case 36653 shrunk=yes seed=0x30322400
+[proptest] alloc: case 67290 shrunk=no seed=0xf1788158
+[proptest] metrics: case 9050 shrunk=no seed=0x0b02e492
+[proptest] cursor: case 37002 shrunk=no seed=0x945cf6c0
+[proptest] cursor: case 43451 shrunk=no seed=0xd4224193
+[proptest] cursor: case 62464 shrunk=no seed=0xab9692b4
+[proptest] spsc: case 68044 shrunk=no seed=0x73b2de21
+[proptest] serde_impl: case 86723 shrunk=no seed=0xddd364c7
+[proptest] spsc: case 74153 shrunk=no seed=0x2eeaac46
+[proptest] iter: case 74694 shrunk=no seed=0x620c4b89
+[proptest] spsc: case 50086 shrunk=no seed=0xce06ddc9
+[proptest] buffer: case 86748 shrunk=no seed=0x9318747d
+[proptest] spsc: case 800 shrunk=no seed=0xd8135c63
+[proptest] batch: case 61881 shrunk=no seed=0xd760ed2d
+[proptest] batch: case 49749 shrunk=no seed=0x808d8a8c
+[proptest] mpsc: case 14451 shrunk=no seed=0x0df9f3f5
+[proptest] cursor: case 70665 shrunk=no seed=0x397306bc
+[proptest] alloc: case 82674 shrunk=no seed=0x7deea335
+[proptest] mpsc: case 99971 shrunk=no seed=0x6b9b760f
+[proptest] spsc: case 28991 shrunk=no seed=0x0a60fbb0
+[proptest] serde_impl: case 59085 shrunk=no seed=0xfb6bf926
+[proptest] spsc: case 24954 shrunk=no seed=0x695a5a24
+[proptest] batch: case 64577 shrunk=no seed=0xb0f0041b
+[proptest] serde_impl: case 73301 shrunk=yes seed=0x363a022a
+[proptest] drain: case 43442 shrunk=no seed=0xcc48029b
+[proptest] metrics: case 14333 shrunk=no seed=0xe0334100
+[proptest] metrics: case 12890 shrunk=yes seed=0xc5734399
+[proptest] mpsc: case 24129 shrunk=no seed=0x41dbbd57
+[proptest] buffer: case 35693 shrunk=no seed=0x46c30b6c
+[proptest] batch: case 1297 shrunk=yes seed=0x2e5475bc
+[proptest] alloc: case 48081 shrunk=no seed=0xfd823751
+[proptest] iter: case 96711 shrunk=no seed=0x1680acb8
+[proptest] drain: case 55597 shrunk=no seed=0xc5270152
+[proptest] metrics: case 26262 shrunk=no seed=0xa1bf4830
+[proptest] spsc: case 46933 shrunk=no seed=0x7cf6bd26
+[proptest] iter: case 91940 shrunk=no seed=0xbcc113dc
+[proptest] mpsc: case 72230 shrunk=no seed=0x04f9ffdc
+[proptest] spsc: case 65196 shrunk=yes seed=0xae21dce8
+[proptest] drain: case 25131 shrunk=yes seed=0x78837634
+[proptest] spsc: case 16661 shrunk=yes seed=0x0db2a7a7
+[proptest] buffer: case 22396 shrunk=no seed=0x762865d6
+[proptest] metrics: case 27871 shrunk=no seed=0x8b6d5e4d
+[proptest] drain: case 80131 shrunk=no seed=0x330747d6
+[proptest] mpsc: case 69557 shrunk=no seed=0x3b3bac24
+[proptest] spsc: case 55992 shrunk=yes seed=0xfb6b72d4
+[proptest] alloc: case 27551 shrunk=no seed=0xfe4613b6
+[proptest] iter: case 30045 shrunk=no seed=0x892f0bbe
+[proptest] buffer: case 60978 shrunk=no seed=0xdf619586
+[proptest] iter: case 96483 shrunk=yes seed=0x20e184db
+[proptest] buffer: case 75304 shrunk=no seed=0xd050eaba
+[proptest] buffer: case 48956 shrunk=no seed=0xbcfe22d5
+[proptest] serde_impl: case 71127 shrunk=yes seed=0x3d37774f
+[proptest] cursor: case 87290 shrunk=no seed=0xe31cbfe0
+[proptest] batch: case 28246 shrunk=no seed=0xfb91c27f
+[proptest] batch: case 81672 shrunk=no seed=0x9e09135f
+[proptest] spsc: case 87455 shrunk=no seed=0xbc4b492b
+[proptest] drain: case 77935 shrunk=no seed=0xe2217170
+[proptest] buffer: case 88270 shrunk=yes seed=0x31ef6621
+[proptest] buffer: case 82698 shrunk=yes seed=0x5467d46c
+[proptest] buffer: case 47414 shrunk=no seed=0xd2683ed1
+[proptest] buffer: case 82178 shrunk=no seed=0xcde73f70
+[proptest] alloc: case 16957 shrunk=no seed=0x320652b7
+[proptest] metrics: case 32409 shrunk=no seed=0xf842f0ca
+[proptest] drain: case 12648 shrunk=yes seed=0xf0f88231
+[proptest] mpsc: case 84266 shrunk=no seed=0xac6998b3
+[proptest] buffer: case 60759 shrunk=no seed=0x0dc634a0
+[proptest] alloc: case 65459 shrunk=no seed=0x815e9581
+[proptest] batch: case 48886 shrunk=yes seed=0x59ce6e63
+[proptest] cursor: case 6671 shrunk=no seed=0x9acac531
+[proptest] mpsc: case 50645 shrunk=no seed=0x8daa8786
+[proptest] cursor: case 42685 shrunk=yes seed=0x6f50156c
+[proptest] spsc: case 9129 shrunk=yes seed=0xe591c353
+[proptest] serde_impl: case 99620 shrunk=no seed=0x38c7b98f
+[proptest] metrics: case 21840 shrunk=yes seed=0x5645c3b4
+[proptest] cursor: case 82345 shrunk=no seed=0xcc545715
+[proptest] iter: case 22677 shrunk=no seed=0x3d4f6de0
+[proptest] buffer: case 37906 shrunk=no seed=0xa79a7760
+[proptest] alloc: case 52920 shrunk=yes seed=0x6bad619b
+[proptest] iter: case 5017 shrunk=no seed=0x5ae82519
+[proptest] drain: case 32330 shrunk=no seed=0x3d2fa001
+[proptest] drain: case 55274 shrunk=no seed=0xc130430d
+[proptest] batch: case 31870 shrunk=no seed=0xc236da5a
+[proptest] serde_impl: case 51602 shrunk=yes seed=0xadf76f89
+[proptest] mpsc: case 23928 shrunk=no seed=0x498e8de0
+[proptest] drain: case 42326 shrunk=yes seed=0x83951b17
+[proptest] spsc: case 94242 shrunk=no seed=0x842fb8d6
+[proptest] mpsc: case 92594 shrunk=no seed=0x7b3b406d
+[proptest] iter: case 28049 shrunk=no seed=0x4749c692
+[proptest] batch: case 9688 shrunk=no seed=0xb0f47da7
+[proptest] buffer: case 33844 shrunk=no seed=0x59a6f7fe
+[proptest] alloc: case 45021 shrunk=yes seed=0x1066d63d
+[proptest] cursor: case 18018 shrunk=yes seed=0xa01ee758
+[proptest] cursor: case 41628 shrunk=yes seed=0x7b60fe14
+[proptest] iter: case 89572 shrunk=no seed=0xd3c0cb5e
+[proptest] metrics: case 57072 shrunk=yes seed=0x8a17258b
+[proptest] serde_impl: case 83457 shrunk=no seed=0x68318854
+[proptest] metrics: case 68520 shrunk=no seed=0x9aa69189
+[proptest] buffer: case 44125 shrunk=yes seed=0x74f5096e
+[proptest] alloc: case 55893 shrunk=no seed=0x1e482fd1
+[proptest] alloc: case 21848 shrunk=no seed=0x9814c4ba
+[proptest] cursor: case 88362 shrunk=no seed=0xddae365d
+[proptest] mpsc: case 87524 shrunk=no seed=0x27403bd5
+[proptest] serde_impl: case 61465 shrunk=no seed=0x9729209b
+[proptest] spsc: case 21734 shrunk=no seed=0xfc151da2
+[proptest] metrics: case 45323 shrunk=no seed=0x47c3ec50
+[proptest] iter: case 19113 shrunk=no seed=0x989c6e4a
+[proptest] drain: case 54423 shrunk=yes seed=0x677cb7b4
+[proptest] buffer: case 67519 shrunk=no seed=0xd3a867cf
+[proptest] metrics: case 70174 shrunk=no seed=0xd272a15b
+[proptest] mpsc: case 43241 shrunk=yes seed=0x04e28d64
+[proptest] cursor: case 888 shrunk=no seed=0xa9b7ca29
+[proptest] metrics: case 34140 shrunk=yes seed=0x5c1be635
+[proptest] batch: case 86386 shrunk=no seed=0x9b1d3bc2
+[proptest] alloc: case 5647 shrunk=yes seed=0x612adc1f
+[proptest] batch: case 57395 shrunk=no seed=0xff5b5c4f
+[proptest] buffer: case 77617 shrunk=no seed=0x08ca036a
+[proptest] drain: case 10221 shrunk=no seed=0x0c28161c
+[proptest] drain: case 81226 shrunk=no seed=0x4e8bb43b
+[proptest] mpsc: case 71513 shrunk=no seed=0x14ecb374
+[proptest] metrics: case 3366 shrunk=no seed=0x3b1b3719
+[proptest] serde_impl: case 33485 shrunk=yes seed=0x8fba0081
+[proptest] batch: case 63075 shrunk=yes seed=0x34ba8b0f
+[proptest] buffer: case 74357 shrunk=no seed=0x4e47a54b
+[proptest] alloc: case 85688 shrunk=no seed=0x4872a72d
+[proptest] iter: case 4115 shrunk=no seed=0x64d28f08
+[proptest] iter: case 98057 shrunk=no seed=0x6feb8bdc
+[proptest] cursor: case 6879 shrunk=no seed=0xc2bcd9e2
+[proptest] metrics: case 44645 shrunk=no seed=0x32f8f85d
+[proptest] mpsc: case 61863 shrunk=yes seed=0x5b7db566
+[proptest] mpsc: case 39437 shrunk=no seed=0xa0913d85
+[proptest] spsc: case 58597 shrunk=no seed=0xdf8308c4
+[proptest] drain: case 99941 shrunk=yes seed=0xca710717
+[proptest] mpsc: case 60017 shrunk=no seed=0x924d54ef
+[proptest] spsc: case 48558 shrunk=no seed=0x0d68f4e7
+[proptest] spsc: case 36245 shrunk=no seed=0xdb2be77c
+[proptest] drain: case 8621 shrunk=no seed=0xd0bc058c
+[proptest] drain: case 80828 shrunk=no seed=0x9e92a476
+[proptest] buffer: case 21721 shrunk=no seed=0x4e1882d2
+[proptest] buffer: case 1134 shrunk=no seed=0xb4bfe265
+[proptest] serde_impl: case 85811 shrunk=no seed=0x65de2820
+[proptest] iter: case 66202 shrunk=no seed=0x3217454b
+[proptest] iter: case 961 shrunk=no seed=0xc0539d3c
+[proptest] batch: case 52306 shrunk=no seed=0x92fcd095
+[proptest] metrics: case 4136 shrunk=no seed=0x00036aaf
+[proptest] metrics: case 4323 shrunk=yes seed=0x4278ce4b
+[proptest] buffer: case 99697 shrunk=no seed=0x925ec80a
+[proptest] spsc: case 79053 shrunk=no seed=0xff9121d0
+[proptest] spsc: case 43606 shrunk=yes seed=0x16e5ed71
+[proptest] batch: case 62603 shrunk=no seed=0xd5c18c1a
+[proptest] drain: case 81898 shrunk=no seed=0x923c1fb3
+[proptest] serde_impl: case 29367 shrunk=no seed=0x9a017daf
+[proptest] buffer: case 13168 shrunk=yes seed=0x1402980b
+[proptest] batch: case 16189 shrunk=no seed=0x25b3376b
+[proptest] drain: case 81517 shrunk=no seed=0x727a859f
+[proptest] serde_impl: case 14838 shrunk=yes seed=0x5c856ee6
+[proptest] mpsc: case 72880 shrunk=yes seed=0x4b924351
+[proptest] metrics: case 72802 shrunk=no seed=0x4adb1bf6
+[proptest] iter: case 63096 shrunk=no seed=0xe50b0eb2
+[proptest] buffer: case 56936 shrunk=no seed=0xcc034ce5
+[proptest] serde_impl: case 24582 shrunk=no seed=0x54022ef4
+[proptest] alloc: case 86062 shrunk=no seed=0xf3c3a00c
+[proptest] iter: case 39501 shrunk=yes seed=0x49c817d5
+[proptest] cursor: case 19195 shrunk=yes seed=0x44a6f853
+[proptest] metrics: case 95951 shrunk=no seed=0x9f959a30
+[proptest] buffer: case 58470 shrunk=no seed=0xcc2f11bd
+[proptest] alloc: case 76077 shrunk=no seed=0x15005cea
+[proptest] serde_impl: case 69053 shrunk=no seed=0x88103f32
+[proptest] metrics: case 14061 shrunk=no seed=0x499517d5
+[proptest] mpsc: case 53860 shrunk=no seed=0x82b400c3
+[proptest] iter: case 96861 shrunk=no seed=0x290dddeb
+[proptest] drain: case 37159 shrunk=no seed=0xa22a67e9
+[proptest] drain: case 75133 shrunk=yes seed=0x8ae028e3
+[proptest] spsc: case 1022 shrunk=yes seed=0x2a78bcbc
+[proptest] mpsc: case 80556 shrunk=no seed=0xd0fe4548
+[proptest] iter: case 96197 shrunk=no seed=0x81284fc7
+[proptest] metrics: case 32459 shrunk=yes seed=0xb093bfd8
+[proptest] spsc: case 59800 shrunk=no seed=0x62c1611d
+[proptest] serde_impl: case 74902 shrunk=no seed=0xda8b1dbd
+[proptest] cursor: case 38327 shrunk=no seed=0x12f16ea7
+[proptest] drain: case 2300 shrunk=yes seed=0x1612db53
+[proptest] batch: case 73729 shrunk=no seed=0xaae4d3f6
+[proptest] spsc: case 83102 shrunk=no seed=0x05d688fd
+[proptest] mpsc: case 14215 shrunk=no seed=0x57134587
+[proptest] batch: case 57163 shrunk=yes seed=0xdab22ec6
+[proptest] serde_impl: case 27849 shrunk=no seed=0x3a03d1a8
+[proptest] alloc: case 17728 shrunk=no seed=0x7508f46f
+[proptest] iter: case 75222 shrunk=yes seed=0xdc0e69b6
+[proptest] batch: case 49998 shrunk=yes seed=0x246fa786
+[proptest] batch: case 91066 shrunk=no seed=0x0193500d
+[proptest] metrics: case 76947 shrunk=no seed=0x574e1513
+[proptest] cursor: case 35322 shrunk=no seed=0x9b5c047b
+[proptest] alloc: case 23880 shrunk=yes seed=0xe6243215
+[proptest] cursor: case 17754 shrunk=no seed=0xa3e60090
+[proptest] iter: case 51592 shrunk=no seed=0xf881e269
+[proptest] mpsc: case 44810 shrunk=yes seed=0x6af64b57
+[proptest] batch: case 41525 shrunk=no seed=0x66c67fd7
+[proptest] drain: case 1862 shrunk=yes seed=0x6c83679d
+[proptest] serde_impl: case 61019 shrunk=no seed=0x729e8014
+[proptest] cursor: case 76928 shrunk=no seed=0x7e0df1ac
+[proptest] cursor: case 81770 shrunk=no seed=0xe60994ba
+[proptest] cursor: case 86238 shrunk=yes seed=0x2eaa8db7
+[proptest] serde_impl: case 68981 shrunk=no seed=0x557b253c
+[proptest] buffer: case 79062 shrunk=yes seed=0xb2eb55f0
+[proptest] serde_impl: case 73723 shrunk=yes seed=0xf2ce7860
+[proptest] buffer: case 54701 shrunk=no seed=0xb89194a5
+[proptest] mpsc: case 20232 shrunk=yes seed=0x10fae14c
+[proptest] drain: case 96501 shrunk=yes seed=0x4c0a0414
+[proptest] cursor: case 47507 shrunk=no seed=0x8a6d37c6
+[proptest] buffer: case 31401 shrunk=no seed=0x44490621
+[proptest] cursor: case 80973 shrunk=yes seed=0x65a54ace
+[proptest] iter: case 13504 shrunk=no seed=0x5cf86983
+[proptest] mpsc: case 64416 shrunk=yes seed=0x52879f06
+[proptest] iter: case 19760 shrunk=no seed=0xef855b20
+[proptest] drain: case 9121 shrunk=no seed=0x51bdeddb
+[proptest] alloc: case 92843 shrunk=yes seed=0xae3cb058
+[proptest] mpsc: case 38648 shrunk=no seed=0xbadf8598
+[proptest] spsc: case 20758 shrunk=no seed=0xdd67585d
+[proptest] mpsc: case 96984 shrunk=no seed=0xb19f0bb8
+[proptest] iter: case 19236 shrunk=yes seed=0x36d720ef
+[proptest] iter: case 77739 shrunk=no seed=0xfd953c92
+[proptest] mpsc: case 26478 shrunk=yes seed=0xe1cc6efe
+[proptest] buffer: case 73265 shrunk=no seed=0x12378c00
+[proptest] mpsc: case 2090 shrunk=no seed=0xd77ebd28
+[proptest] mpsc: case 9213 shrunk=no seed=0xa0eafcea
+[proptest] mpsc: case 43161 shrunk=no seed=0xea6aded4
+[proptest] batch: case 57062 shrunk=no seed=0x8b7536af
+[proptest] alloc: case 78873 shrunk=yes seed=0x5e17ba66
+[proptest] metrics: case 82512 shrunk=no seed=0x39914cd6
+[proptest] metrics: case 60174 shrunk=no seed=0x7715e1a9
+[proptest] mpsc: case 78731 shrunk=yes seed=0x2d8a3d61
+[proptest] buffer: case 32888 shrunk=no seed=0x4565aada
+[proptest] metrics: case 11782 shrunk=no seed=0x71f339cd
+[proptest] mpsc: case 7083 shrunk=no seed=0xf9fec1f0
+[proptest] cursor: case 2660 shrunk=no seed=0x4ae25eaa
+[proptest] spsc: case 91359 shrunk=no seed=0x12a6f4aa
+[proptest] spsc: case 49657 shrunk=no seed=0xe87c2912
+[proptest] cursor: case 34502 shrunk=no seed=0x8e39df96
+[proptest] mpsc: case 48756 shrunk=no seed=0x96381206
+[proptest] buffer: case 72915 shrunk=no seed=0x637d9c6d
+[proptest] cursor: case 76484 shrunk=no seed=0x7eb6d3c5
+[proptest] spsc: case 60310 shrunk=yes seed=0xa69732a9
+[proptest] spsc: case 56100 shrunk=yes seed=0x0b162319
+[proptest] spsc: case 51434 shrunk=no seed=0xec328d3e
+[proptest] cursor: case 44199 shrunk=no seed=0x07c961d7
+[proptest] buffer: case 18429 shrunk=no seed=0xd6365170
+[proptest] buffer: case 34969 shrunk=no seed=0xa259212f
+[proptest] serde_impl: case 52188 shrunk=no seed=0x702ad7b3
+[proptest] cursor: case 96114 shrunk=no seed=0x329c370c
+[proptest] mpsc: case 90771 shrunk=no seed=0x419dc960
+[proptest] iter: case 94637 shrunk=no seed=0xdd27e54e
+[proptest] mpsc: case 52609 shrunk=no seed=0x2401d9a3
+[proptest] cursor: case 90806 shrunk=yes seed=0xbe664f1b
+[proptest] drain: case 31905 shrunk=no seed=0xdb1bf65e
+[proptest] drain: case 53093 shrunk=no seed=0xaae2840d
+[proptest] metrics: case 55497 shrunk=no seed=0x92811511
+[proptest] cursor: case 56683 shrunk=no seed=0x7ddfb474
+[proptest] iter: case 55270 shrunk=yes seed=0xf16da8bd
+[proptest] spsc: case 77017 shrunk=yes seed=0x290d3cff
+[proptest] cursor: case 2299 shrunk=no seed=0x115fdedd
+[proptest] drain: case 60624 shrunk=no seed=0xaa74ad56
+[proptest] batch: case 35087 shrunk=yes seed=0x90c19a52
+[proptest] cursor: case 61440 shrunk=no seed=0xa4f51351
+[proptest] mpsc: case 11172 shrunk=no seed=0x2da23a91
+[proptest] buffer: case 35373 shrunk=yes seed=0x0e324cfd
+[proptest] serde_impl: case 8013 shrunk=no seed=0xfdb43898
+[proptest] batch: case 94936 shrunk=no seed=0x4e77fd69
+[proptest] iter: case 828 shrunk=no seed=0xc6390fac
+[proptest] buffer: case 56943 shrunk=yes seed=0x4f430850
+[proptest] cursor: case 8996 shrunk=yes seed=0x21da307a
+[proptest] batch: case 70319 shrunk=no seed=0x57ab6e8e
+[proptest] spsc: case 27305 shrunk=no seed=0xd8a0f3e3
+[proptest] serde_impl: case 72244 shrunk=no seed=0x1b397269
+[proptest] iter: case 7335 shrunk=no seed=0x0f1e98cb
+[proptest] cursor: case 65904 shrunk=no seed=0xd6711e2a
+[proptest] iter: case 21419 shrunk=no seed=0x75c7f379
+[proptest] serde_impl: case 21372 shrunk=yes seed=0xd0049a80
+[proptest] buffer: case 30950 shrunk=no seed=0xe7ce7a09
+[proptest] buffer: case 48227 shrunk=no seed=0x3bbd19fb
+[proptest] iter: case 28606 shrunk=no seed=0x9d20d840
+[proptest] buffer: case 30021 shrunk=no seed=0x5a14543d
+[proptest] metrics: case 56919 shrunk=no seed=0x3a37a553
+[proptest] batch: case 71028 shrunk=no seed=0xaf46db27
+[proptest] metrics: case 18727 shrunk=no seed=0x8980d6d4
+[proptest] drain: case 9479 shrunk=no seed=0xf51adf3f
+[proptest] serde_impl: case 49403 shrunk=no seed=0x4d7d942a
+[proptest] batch: case 43934 shrunk=no seed=0xac1e0ddc
+[proptest] serde_impl: case 99528 shrunk=no seed=0x7c5d2fab
+[proptest] serde_impl: case 53734 shrunk=yes seed=0xbba5af7f
+[proptest] spsc: case 36639 shrunk=no seed=0x5fd88246
+[proptest] mpsc: case 42962 shrunk=no seed=0x14193c4d
+[proptest] alloc: case 10592 shrunk=no seed=0xea77dcbf
+[proptest] drain: case 47533 shrunk=no seed=0x67e347f0
+[proptest] alloc: case 94465 shrunk=no seed=0x1c51a188
+[proptest] buffer: case 68830 shrunk=no seed=0xc6eecc66
+[proptest] buffer: case 1242 shrunk=no seed=0x2257e3b1
+[proptest] mpsc: case 1586 shrunk=no seed=0xb9abf909
+[proptest] mpsc: case 45477 shrunk=no seed=0x21a0d1fd
+[proptest] iter: case 57650 shrunk=no seed=0x16b50f95
+[proptest] cursor: case 59671 shrunk=yes seed=0xc3608413
+[proptest] metrics: case 58313 shrunk=no seed=0xa137e4f3
+[proptest] spsc: case 33672 shrunk=no seed=0x62f7e2aa
+[proptest] buffer: case 62664 shrunk=no seed=0xda329966
+[proptest] iter: case 8856 shrunk=yes seed=0xb4675323
+[proptest] batch: case 71648 shrunk=no seed=0x7f373bd0
+[proptest] iter: case 83149 shrunk=yes seed=0x0c967dd8
+[proptest] buffer: case 53195 shrunk=no seed=0xb1becbf2
+[proptest] metrics: case 69163 shrunk=no seed=0xe1f769d4
+[proptest] spsc: case 4283 shrunk=no seed=0x850855d0
+[proptest] mpsc: case 61865 shrunk=no seed=0x97ed8233
+[proptest] spsc: case 69378 shrunk=no seed=0xc23c4e07
+[proptest] spsc: case 84823 shrunk=no seed=0x679a6d8b
+[proptest] spsc: case 68025 shrunk=no seed=0x498829ea
+[proptest] drain: case 886 shrunk=no seed=0xb9639fcb
+[proptest] buffer: case 55664 shrunk=no seed=0x94f513b2
+[proptest] cursor: case 24073 shrunk=no seed=0xccd68167
+[proptest] drain: case 93153 shrunk=no seed=0x9621dada
+[proptest] buffer: case 40678 shrunk=no seed=0x41eabb19
+[proptest] batch: case 75645 shrunk=no seed=0x1e52163b
+[proptest] cursor: case 90055 shrunk=no seed=0x902ba730
+[proptest] metrics: case 60008 shrunk=no seed=0x24aef042
+[proptest] drain: case 97594 shrunk=no seed=0xc7519f14
+[proptest] serde_impl: case 74337 shrunk=no seed=0xdbd176d0
+[proptest] buffer: case 34687 shrunk=yes seed=0x8c94c6fa
+[proptest] batch: case 72593 shrunk=no seed=0xbb2353d1
+[proptest] metrics: case 62433 shrunk=yes seed=0xe08f3cba
+[proptest] metrics: case 75237 shrunk=yes seed=0xfe345e5a
+[proptest] batch: case 42458 shrunk=yes seed=0xf7b7f6ce
+[proptest] batch: case 73356 shrunk=no seed=0x9125024f
+[proptest] serde_impl: case 95400 shrunk=yes seed=0xa5865740
+[proptest] alloc: case 97935 shrunk=yes seed=0xd05f24af
+[proptest] serde_impl: case 44144 shrunk=no seed=0xc6ec727b
+[proptest] metrics: case 77747 shrunk=no seed=0x3cc7d108
+[proptest] spsc: case 18007 shrunk=no seed=0x293608b5
+[proptest] serde_impl: case 61706 shrunk=no seed=0xcdc7d6cd
+[proptest] alloc: case 67759 shrunk=no seed=0x8bbeb6f9
+[proptest] iter: case 17533 shrunk=no seed=0x73d04a66
+[proptest] mpsc: case 50982 shrunk=no seed=0x0ee69e24
+[proptest] metrics: case 85281 shrunk=no seed=0x2e49ef23
+[proptest] batch: case 91541 shrunk=yes seed=0x9f9f0300
+[proptest] iter: case 69835 shrunk=no seed=0xa04134d7
+[proptest] batch: case 36725 shrunk=no seed=0x6b929f04
+[proptest] cursor: case 2300 shrunk=yes seed=0xb747a412
+[proptest] metrics: case 64816 shrunk=no seed=0x032e87ef
+[proptest] cursor: case 55493 shrunk=no seed=0x50cd87d5
+[proptest] iter: case 55746 shrunk=no seed=0xd2eb2b73
+[proptest] serde_impl: case 5203 shrunk=yes seed=0x3dfc5d88
+[proptest] alloc: case 20544 shrunk=no seed=0xc4b7f914
+[proptest] mpsc: case 73451 shrunk=no seed=0x324909bb
+[proptest] cursor: case 24536 shrunk=no seed=0xbaeb0097
+[proptest] spsc: case 73925 shrunk=no seed=0x26485f49
+[proptest] iter: case 46191 shrunk=no seed=0x84bc7c26
+[proptest] alloc: case 15021 shrunk=no seed=0x62bb26b2
+[proptest] spsc: case 66384 shrunk=no seed=0x59686401
+[proptest] mpsc: case 17731 shrunk=no seed=0xb1b7d908
+[proptest] buffer: case 32637 shrunk=no seed=0x822cf716
+[proptest] buffer: case 81295 shrunk=no seed=0x75ab1e26
+[proptest] buffer: case 7559 shrunk=no seed=0xe7589eb5
+[proptest] spsc: case 98100 shrunk=no seed=0xd69ba211
+[proptest] alloc: case 50988 shrunk=no seed=0x92997d02
+[proptest] serde_impl: case 71097 shrunk=no seed=0x7b43bbcd
+[proptest] serde_impl: case 71985 shrunk=yes seed=0xd2b98e4f
+[proptest] serde_impl: case 81162 shrunk=no seed=0x3ac6942f
+[proptest] cursor: case 40483 shrunk=yes seed=0x134d5e95
+[proptest] mpsc: case 9560 shrunk=yes seed=0xaef05e21
+[proptest] buffer: case 31165 shrunk=yes seed=0x627c0dc1
+[proptest] spsc: case 64221 shrunk=no seed=0xcefb6f37
+[proptest] batch: case 64004 shrunk=no seed=0x839bf482
+[proptest] batch: case 85834 shrunk=no seed=0xaed44208
+[proptest] drain: case 63651 shrunk=no seed=0x0150c445
+[proptest] batch: case 73775 shrunk=no seed=0xaf59c549
+[proptest] buffer: case 34531 shrunk=yes seed=0xc89dd2cb
+[proptest] buffer: case 29032 shrunk=no seed=0x1eeb8fd5
+[proptest] iter: case 97478 shrunk=no seed=0x7c409e93
+[proptest] serde_impl: case 32123 shrunk=no seed=0x5c2b8c2e
+[proptest] spsc: case 36904 shrunk=no seed=0xec1f9b6a
+[proptest] alloc: case 20835 shrunk=no seed=0xd2876fab
+[proptest] drain: case 67389 shrunk=no seed=0xff406088
+[proptest] batch: case 74918 shrunk=no seed=0x704a84e0
+[proptest] mpsc: case 2659 shrunk=no seed=0x9e0abcfc
+[proptest] alloc: case 72238 shrunk=no seed=0x8419dbd0
+[proptest] spsc: case 95787 shrunk=no seed=0x781ed804
+[proptest] mpsc: case 71733 shrunk=yes seed=0x827ab2ff
+[proptest] mpsc: case 78245 shrunk=no seed=0x8f63af1d
+[proptest] drain: case 42357 shrunk=yes seed=0x5fede9b2
+[proptest] batch: case 43790 shrunk=no seed=0xe7548005
+[proptest] buffer: case 97128 shrunk=yes seed=0x0ab1b380
+[proptest] iter: case 19820 shrunk=no seed=0xdfacd8fb
+[proptest] drain: case 83974 shrunk=yes seed=0x412f4725
+[proptest] batch: case 12146 shrunk=no seed=0x33a5a3f3
+[proptest] cursor: case 69543 shrunk=no seed=0xb32c48c0
+[proptest] batch: case 41973 shrunk=no seed=0x183bded2
+[proptest] mpsc: case 67141 shrunk=no seed=0x9dd4ec0a
+[proptest] serde_impl: case 67625 shrunk=no seed=0x3d655319
+[proptest] drain: case 4640 shrunk=no seed=0x19fb9ac9
+[proptest] mpsc: case 20126 shrunk=no seed=0xd2c9c3c6
+[proptest] serde_impl: case 54633 shrunk=yes seed=0x234dba25
+[proptest] spsc: case 78376 shrunk=no seed=0xa1a21c50
+[proptest] mpsc: case 86864 shrunk=no seed=0x08903583
+[proptest] serde_impl: case 50882 shrunk=no seed=0x1d407755
+[proptest] drain: case 72623 shrunk=no seed=0x15991551
+[proptest] alloc: case 62473 shrunk=no seed=0x0b5b8529
+[proptest] drain: case 61964 shrunk=no seed=0xdef9feb6
+[proptest] alloc: case 71398 shrunk=no seed=0xf340bb43
+[proptest] serde_impl: case 80712 shrunk=no seed=0x630b1b30
+[proptest] buffer: case 17719 shrunk=no seed=0xb6e7b0fd
+[proptest] metrics: case 7692 shrunk=yes seed=0xb2286bbd
+[proptest] iter: case 25206 shrunk=no seed=0xdf27ea98
+[proptest] batch: case 18520 shrunk=yes seed=0x5cf76bdc
+[proptest] mpsc: case 37174 shrunk=no seed=0xc8778b25
+[proptest] alloc: case 45957 shrunk=yes seed=0x7a42442e
+[proptest] spsc: case 6516 shrunk=no seed=0x7c680a87
+[proptest] batch: case 19711 shrunk=no seed=0x2c8645c5
+[proptest] buffer: case 87835 shrunk=no seed=0xc0c63eb1
+[proptest] alloc: case 83523 shrunk=yes seed=0x59d88933
+[proptest] cursor: case 99863 shrunk=yes seed=0xe578e78c
+[proptest] alloc: case 24026 shrunk=yes seed=0xf19d0931
+[proptest] serde_impl: case 42864 shrunk=yes seed=0x1eaf0f71
+[proptest] mpsc: case 54034 shrunk=yes seed=0x5bc1261f
+[proptest] cursor: case 34509 shrunk=no seed=0x67f1580b
+[proptest] buffer: case 17082 shrunk=no seed=0xd7c30eb5
+[proptest] batch: case 64124 shrunk=yes seed=0x7bb506bb
+[proptest] alloc: case 62635 shrunk=no seed=0xc0049a55
+[proptest] spsc: case 42443 shrunk=no seed=0xa70463fc
+[proptest] serde_impl: case 58858 shrunk=no seed=0xe3b4d2b6
+[proptest] batch: case 64244 shrunk=no seed=0x58893237
+[proptest] serde_impl: case 24092 shrunk=no seed=0x84ccc56b
+[proptest] alloc: case 16646 shrunk=no seed=0xf8ea3ba9
+[proptest] mpsc: case 45063 shrunk=yes seed=0x7034a948
+[proptest] metrics: case 68254 shrunk=no seed=0xe0fa0d18
+[proptest] metrics: case 17265 shrunk=yes seed=0x9ef3f399
+[proptest] buffer: case 77861 shrunk=no seed=0x519ae1d4
+[proptest] buffer: case 6375 shrunk=no seed=0x8b678da7
+[proptest] mpsc: case 69857 shrunk=no seed=0xe4101b2c
+[proptest] drain: case 76971 shrunk=no seed=0x709076a8
+[proptest] iter: case 44256 shrunk=no seed=0x24cd9812
+[proptest] batch: case 63555 shrunk=no seed=0xc7f89bdd
+[proptest] buffer: case 8531 shrunk=yes seed=0x89d1761e
+[proptest] cursor: case 47532 shrunk=no seed=0x2224fbe3
+[proptest] spsc: case 60062 shrunk=no seed=0x48cd68d2
+[proptest] metrics: case 80315 shrunk=no seed=0xb5b94486
+[proptest] batch: case 22555 shrunk=no seed=0x7a39b4e0
+[proptest] metrics: case 65167 shrunk=no seed=0x45969ad6
+[proptest] mpsc: case 84477 shrunk=no seed=0x73203299
+[proptest] mpsc: case 27492 shrunk=no seed=0xd2324bf0
+[proptest] batch: case 73746 shrunk=no seed=0x25c59908
+[proptest] metrics: case 72610 shrunk=no seed=0xaf429602
+[proptest] alloc: case 3102 shrunk=yes seed=0xcd09f2f5
+[proptest] buffer: case 31248 shrunk=yes seed=0x7d76f8cd
+[proptest] cursor: case 1384 shrunk=no seed=0x26b72766
+[proptest] cursor: case 32268 shrunk=yes seed=0xb8a1c69f
+[proptest] spsc: case 81071 shrunk=yes seed=0xb4353eec
+[proptest] alloc: case 22170 shrunk=yes seed=0xaff556c9
+[proptest] mpsc: case 46125 shrunk=no seed=0xb5f4b74a
+[proptest] iter: case 25167 shrunk=no seed=0xf463ec4a
+[proptest] alloc: case 96109 shrunk=no seed=0x7224be38
+[proptest] serde_impl: case 35593 shrunk=no seed=0x593b78f4
+[proptest] iter: case 7414 shrunk=no seed=0x4ee1ab99
+[proptest] mpsc: case 85063 shrunk=no seed=0x94d05121
+[proptest] drain: case 60656 shrunk=no seed=0xd61260ef
+[proptest] serde_impl: case 8239 shrunk=no seed=0x60736720
+[proptest] serde_impl: case 37871 shrunk=no seed=0xf3afd12b
+[proptest] drain: case 43536 shrunk=no seed=0x408e992c
+[proptest] mpsc: case 49116 shrunk=no seed=0x48063309
+[proptest] buffer: case 74808 shrunk=yes seed=0x06001dc4
+[proptest] mpsc: case 16075 shrunk=no seed=0x8c4b1227
+[proptest] spsc: case 3028 shrunk=no seed=0x142c4fdd
+[proptest] batch: case 68784 shrunk=no seed=0x86ab4644
+[proptest] cursor: case 30 shrunk=yes seed=0x7645c3c9
+[proptest] cursor: case 99933 shrunk=no seed=0xa23c2761
+[proptest] serde_impl: case 82467 shrunk=yes seed=0x29da0954
+[proptest] alloc: case 72208 shrunk=yes seed=0xe8e102cf
+[proptest] serde_impl: case 86138 shrunk=yes seed=0x583868e5
+[proptest] serde_impl: case 89393 shrunk=yes seed=0x722f1cd2
+[proptest] buffer: case 32389 shrunk=no seed=0x32ce1904
+[proptest] alloc: case 5257 shrunk=yes seed=0xa4cc9e0c
+[proptest] cursor: case 96488 shrunk=no seed=0x6369d809
+[proptest] mpsc: case 8635 shrunk=no seed=0x26a753e9
+[proptest] buffer: case 53876 shrunk=no seed=0x1b8cfd17
+[proptest] alloc: case 36291 shrunk=no seed=0x58e798c0
+[proptest] cursor: case 85363 shrunk=yes seed=0x48c56159
+[proptest] cursor: case 23802 shrunk=no seed=0x3cef33e5
+[proptest] cursor: case 73334 shrunk=no seed=0x8375bc6e
+[proptest] batch: case 53138 shrunk=no seed=0xd243b8f7
+[proptest] iter: case 90964 shrunk=no seed=0x6b8451e2
+[proptest] serde_impl: case 87922 shrunk=no seed=0xe92ab229
+[proptest] serde_impl: case 60201 shrunk=no seed=0x50792d74
+[proptest] buffer: case 18922 shrunk=no seed=0xc70ea464
+[proptest] spsc: case 45063 shrunk=no seed=0x6816c92a
+[proptest] batch: case 35204 shrunk=no seed=0x484cb597
+[proptest] alloc: case 72802 shrunk=no seed=0xda598443
+[proptest] spsc: case 72040 shrunk=no seed=0x22eeaf76
+[proptest] serde_impl: case 99366 shrunk=no seed=0xad3d5bf3
+[proptest] cursor: case 11087 shrunk=yes seed=0x28291a15
+[proptest] metrics: case 98624 shrunk=no seed=0x00b625d2
+[proptest] metrics: case 11461 shrunk=no seed=0x8fd06e8e
+[proptest] cursor: case 55775 shrunk=yes seed=0xf25ac64d
+[proptest] iter: case 766 shrunk=yes seed=0x24116b56
+[proptest] iter: case 26965 shrunk=no seed=0xa84d06c4
+[proptest] spsc: case 91119 shrunk=no seed=0xaa914d60
+[proptest] cursor: case 55356 shrunk=no seed=0x7de28890
+[proptest] spsc: case 18605 shrunk=no seed=0x99132908
+[proptest] alloc: case 29680 shrunk=no seed=0x1eb3d9d5
+[proptest] buffer: case 72078 shrunk=no seed=0xde772998
+[proptest] cursor: case 89394 shrunk=no seed=0x8ab8bcaa
+[proptest] metrics: case 74545 shrunk=no seed=0xfd08dc5a
+[proptest] iter: case 31663 shrunk=no seed=0x696ef6b8
+[proptest] serde_impl: case 64990 shrunk=no seed=0xcae50056
+[proptest] buffer: case 67346 shrunk=no seed=0xf8d7255b
+[proptest] iter: case 3691 shrunk=no seed=0x325aad85
+[proptest] mpsc: case 37197 shrunk=no seed=0x6b3f08c6
+[proptest] metrics: case 62686 shrunk=no seed=0xafb99bfa
+[proptest] iter: case 76606 shrunk=no seed=0x92bcd9c3
+[proptest] cursor: case 34209 shrunk=no seed=0xfa4ef518
+[proptest] mpsc: case 49661 shrunk=no seed=0x4913592b
+[proptest] buffer: case 70624 shrunk=no seed=0x0b2c2155
+[proptest] batch: case 66800 shrunk=no seed=0x8ca68808
+[proptest] alloc: case 67504 shrunk=no seed=0xc218848c
+[proptest] spsc: case 92706 shrunk=no seed=0x2e0bbf1f
+[proptest] serde_impl: case 12959 shrunk=yes seed=0xa6396146
+[proptest] drain: case 10367 shrunk=yes seed=0xf3a82236
+[proptest] drain: case 78998 shrunk=no seed=0x98b9d51a
+[proptest] batch: case 45830 shrunk=no seed=0xe9e87ad4
+[proptest] batch: case 55337 shrunk=no seed=0xbd76b0c7
+[proptest] alloc: case 97518 shrunk=no seed=0x9eb74343
+[proptest] spsc: case 77217 shrunk=no seed=0xca797c46
+[proptest] serde_impl: case 90928 shrunk=no seed=0x93c84947
+[proptest] buffer: case 29195 shrunk=no seed=0x9e934a34
+[proptest] cursor: case 66217 shrunk=no seed=0xf1da7b52
+[proptest] serde_impl: case 55427 shrunk=yes seed=0x1c2d0f0a
+[proptest] cursor: case 77292 shrunk=yes seed=0x3170c596
+[proptest] buffer: case 35033 shrunk=yes seed=0x738a0523
+[proptest] mpsc: case 62252 shrunk=yes seed=0x2650df4f
+[proptest] mpsc: case 35648 shrunk=yes seed=0x89380425
+[proptest] metrics: case 72127 shrunk=yes seed=0xffb109f9
+[proptest] spsc: case 31541 shrunk=no seed=0x52bfdd9f
+[proptest] cursor: case 43353 shrunk=no seed=0xb5ca4c05
+[proptest] mpsc: case 42528 shrunk=no seed=0xad3d1efd
+[proptest] mpsc: case 81042 shrunk=no seed=0xb63a3ea4
+[proptest] cursor: case 10509 shrunk=no seed=0xc63e9a60
+[proptest] buffer: case 29850 shrunk=yes seed=0x6c2ed6a6
+[proptest] serde_impl: case 24817 shrunk=yes seed=0x6e494333
+[proptest] cursor: case 13 shrunk=no seed=0xcbf6ce02
+[proptest] cursor: case 37711 shrunk=no seed=0xebbf6261
+[proptest] cursor: case 40951 shrunk=no seed=0xc7f64ec0
+[proptest] metrics: case 30662 shrunk=yes seed=0xb30d43aa
+[proptest] buffer: case 5457 shrunk=no seed=0x735653cc
+[proptest] batch: case 91120 shrunk=no seed=0xa3bfacc3
+[proptest] drain: case 65323 shrunk=no seed=0xea3c112f
+[proptest] buffer: case 10403 shrunk=no seed=0x02bf7680
+[proptest] metrics: case 58410 shrunk=no seed=0x5d6124a2
+[proptest] mpsc: case 10723 shrunk=no seed=0xd96d9f20
+[proptest] metrics: case 39856 shrunk=no seed=0x9496d4d0
+[proptest] metrics: case 1758 shrunk=yes seed=0xedb134d5
+[proptest] spsc: case 50845 shrunk=no seed=0xa39d7e0f
+[proptest] mpsc: case 19588 shrunk=no seed=0xeb614133
+[proptest] spsc: case 68894 shrunk=no seed=0x99e8bd64
+[proptest] mpsc: case 80033 shrunk=no seed=0x0bf15b46
+[proptest] mpsc: case 36337 shrunk=no seed=0x1fbc52de
+[proptest] serde_impl: case 85695 shrunk=no seed=0x0a5743fe
+[proptest] spsc: case 75080 shrunk=yes seed=0x4a4e40a7
+[proptest] alloc: case 58693 shrunk=no seed=0x75e7836d
+[proptest] batch: case 29693 shrunk=no seed=0xea229e59
+[proptest] metrics: case 55490 shrunk=no seed=0x9ecd0f07
+[proptest] metrics: case 44310 shrunk=no seed=0xe09f9291
+[proptest] buffer: case 86908 shrunk=no seed=0x6fbc866f
+[proptest] spsc: case 46659 shrunk=yes seed=0x0646a24d
+[proptest] alloc: case 92543 shrunk=yes seed=0x4119a523
+[proptest] iter: case 9241 shrunk=no seed=0x98fa6c99
+[proptest] iter: case 3059 shrunk=no seed=0x315d6d2e
+[proptest] drain: case 74889 shrunk=no seed=0x0eecda07
+[proptest] iter: case 96584 shrunk=no seed=0xc0996851
+[proptest] mpsc: case 34108 shrunk=no seed=0x04d829ff
+[proptest] metrics: case 64144 shrunk=no seed=0xdfd49eee
+[proptest] metrics: case 71015 shrunk=no seed=0x1f84bfe5
+[proptest] mpsc: case 67204 shrunk=no seed=0xf4c82f48
+[proptest] batch: case 71122 shrunk=yes seed=0x59cbe68e
+[proptest] spsc: case 65432 shrunk=no seed=0x7d4b503b
+[proptest] metrics: case 8639 shrunk=no seed=0xff468cc3
+[proptest] alloc: case 28858 shrunk=no seed=0x682ccd1c
+[proptest] drain: case 56205 shrunk=yes seed=0xd255f9ea
+[proptest] batch: case 12240 shrunk=yes seed=0xda4114cb
+[proptest] iter: case 57255 shrunk=no seed=0xd35ba8d6
+[proptest] buffer: case 56211 shrunk=no seed=0x177bc772
+[proptest] alloc: case 21548 shrunk=no seed=0xd8c8c205
+[proptest] buffer: case 41483 shrunk=no seed=0xd30434d7
+[proptest] mpsc: case 90025 shrunk=no seed=0x838275a4
+[proptest] cursor: case 28877 shrunk=yes seed=0x97c1b22f
+[proptest] buffer: case 96404 shrunk=no seed=0x37b06c4f
+[proptest] iter: case 27264 shrunk=no seed=0x4cee9e5b
+[proptest] alloc: case 5120 shrunk=no seed=0x4ffde947
+[proptest] mpsc: case 2877 shrunk=no seed=0x1412092d
+[proptest] batch: case 36665 shrunk=no seed=0x0ad2cd5d
+[proptest] serde_impl: case 95050 shrunk=yes seed=0x289ab628
+[proptest] iter: case 66826 shrunk=no seed=0x6da8ffef
+[proptest] serde_impl: case 43432 shrunk=no seed=0x28c4b16b
+[proptest] serde_impl: case 67184 shrunk=no seed=0x4cb312cf
+[proptest] mpsc: case 56996 shrunk=no seed=0x94a80ddd
+[proptest] drain: case 92411 shrunk=no seed=0x0b787a26
+[proptest] buffer: case 40600 shrunk=no seed=0xfab63307
+[proptest] buffer: case 76630 shrunk=no seed=0xf6d621bf
+[proptest] cursor: case 1993 shrunk=no seed=0x23cdcad9
+[proptest] drain: case 90719 shrunk=no seed=0x71fbbe5b
+[proptest] serde_impl: case 54530 shrunk=no seed=0x7a99ed82
+[proptest] batch: case 27600 shrunk=yes seed=0x269a4626
+[proptest] mpsc: case 85710 shrunk=no seed=0x0fee4dcf
+[proptest] batch: case 46043 shrunk=no seed=0x9045f7c6
+[proptest] drain: case 32934 shrunk=no seed=0x6b3a7ca8
+[proptest] spsc: case 47345 shrunk=no seed=0x5f730e91
+[proptest] cursor: case 65263 shrunk=no seed=0x5da274b1
+[proptest] alloc: case 22503 shrunk=yes seed=0xd1b7f228
+[proptest] drain: case 91740 shrunk=no seed=0x29f2ea0d
+[proptest] metrics: case 42815 shrunk=no seed=0x970c06d8
+[proptest] serde_impl: case 42299 shrunk=yes seed=0xa6b0a12c
+[proptest] mpsc: case 77440 shrunk=yes seed=0x6bf74832
+[proptest] batch: case 88207 shrunk=no seed=0x0ccfba04
+[proptest] serde_impl: case 47557 shrunk=yes seed=0x1461e0f5
+[proptest] alloc: case 18147 shrunk=no seed=0xac6f09e2
+[proptest] alloc: case 59811 shrunk=no seed=0xa6f5281c
+[proptest] buffer: case 55855 shrunk=yes seed=0x8d4a9f49
+[proptest] drain: case 2361 shrunk=no seed=0xf398b651
+[proptest] mpsc: case 53676 shrunk=no seed=0x6c6f8c55
+[proptest] mpsc: case 85086 shrunk=no seed=0xd11d137f
+[proptest] iter: case 84517 shrunk=no seed=0xf8fb3f64
+[proptest] mpsc: case 84449 shrunk=no seed=0x231dd1ee
+[proptest] mpsc: case 93463 shrunk=no seed=0x903bcbe7
+[proptest] cursor: case 19287 shrunk=no seed=0x5e7ccecd
+[proptest] metrics: case 60738 shrunk=no seed=0xec9b5ff3
+[proptest] alloc: case 78920 shrunk=no seed=0xfa744b86
+[proptest] mpsc: case 24122 shrunk=yes seed=0xd5402707
+[proptest] serde_impl: case 86969 shrunk=yes seed=0x282d357a
+[proptest] drain: case 99964 shrunk=no seed=0x1e837fc6
+[proptest] alloc: case 93228 shrunk=yes seed=0x82e9fa56
+[proptest] spsc: case 48133 shrunk=no seed=0x0355ce97
+[proptest] spsc: case 17643 shrunk=no seed=0xd920177a
+[proptest] drain: case 30222 shrunk=no seed=0x2f7d8f0a
+[proptest] metrics: case 68467 shrunk=yes seed=0x59749f69
+[proptest] mpsc: case 648 shrunk=yes seed=0xe205baf0
+[proptest] serde_impl: case 43136 shrunk=no seed=0x4bb37bcd
+[proptest] mpsc: case 32728 shrunk=yes seed=0xc9f4716c
+[proptest] batch: case 38632 shrunk=no seed=0x083eb552
+[proptest] serde_impl: case 39927 shrunk=no seed=0x6f40ce56
+[proptest] spsc: case 63173 shrunk=yes seed=0x362fb6c5
+[proptest] alloc: case 57668 shrunk=no seed=0x2d0fac87
+[proptest] serde_impl: case 70459 shrunk=no seed=0xd1d7df1e
+[proptest] batch: case 88245 shrunk=no seed=0x01061a92
+[proptest] batch: case 58639 shrunk=no seed=0xe2e61171
+[proptest] drain: case 18159 shrunk=no seed=0xc4a13ddb
+[proptest] mpsc: case 55743 shrunk=no seed=0xba7cc764
+[proptest] iter: case 85014 shrunk=no seed=0xfb7cff2f
+[proptest] metrics: case 22634 shrunk=no seed=0x3fc6a0fb
+[proptest] alloc: case 82730 shrunk=no seed=0xbfb0a24d
+[proptest] drain: case 62838 shrunk=no seed=0x5a8d09d4
+[proptest] spsc: case 85524 shrunk=no seed=0xc70932cb
+[proptest] spsc: case 43293 shrunk=no seed=0xd07bc1c0
+[proptest] alloc: case 21122 shrunk=no seed=0x1f4ce93a
+[proptest] buffer: case 78161 shrunk=no seed=0xb5d51e1d
+[proptest] metrics: case 85261 shrunk=no seed=0xfac2639d
+[proptest] buffer: case 62928 shrunk=no seed=0xae80c6f6
+[proptest] buffer: case 21363 shrunk=no seed=0x52962722
+[proptest] serde_impl: case 15323 shrunk=no seed=0x9b997b1d
+[proptest] drain: case 75040 shrunk=no seed=0xde41aa6a
+[proptest] cursor: case 88817 shrunk=no seed=0x4cde9d5c
+[proptest] iter: case 815 shrunk=no seed=0xe36f105b
+[proptest] iter: case 98755 shrunk=yes seed=0x78736e65
+[proptest] batch: case 92558 shrunk=no seed=0x3bf7f7b3
+[proptest] spsc: case 98001 shrunk=no seed=0xd53785fc
+[proptest] batch: case 39873 shrunk=yes seed=0x075a1254
+[proptest] iter: case 15589 shrunk=yes seed=0xbabcb867
+[proptest] spsc: case 20694 shrunk=yes seed=0x6508f55d
+[proptest] drain: case 16365 shrunk=yes seed=0xfb4957bd
+[proptest] spsc: case 14034 shrunk=no seed=0x45d352f5
+[proptest] batch: case 48644 shrunk=no seed=0x4a88a2b6
+[proptest] spsc: case 27558 shrunk=no seed=0x95044b2d
+[proptest] spsc: case 1685 shrunk=no seed=0x25cc5ab0
+[proptest] cursor: case 38200 shrunk=no seed=0xea9b584f
+[proptest] spsc: case 34710 shrunk=yes seed=0xcc3e531d
+[proptest] buffer: case 45773 shrunk=no seed=0xffd557c2
+[proptest] batch: case 23244 shrunk=no seed=0x0b3f19c8
+[proptest] mpsc: case 76454 shrunk=no seed=0x3ba7fdbb
+[proptest] metrics: case 96116 shrunk=yes seed=0x24c0bf0a
+[proptest] drain: case 84902 shrunk=yes seed=0x07bef891
+[proptest] spsc: case 93352 shrunk=no seed=0xcd61568d
+[proptest] iter: case 97745 shrunk=no seed=0x6a970bf0
+[proptest] metrics: case 53854 shrunk=no seed=0xfb81e297
+[proptest] cursor: case 73657 shrunk=yes seed=0x98055722
+[proptest] drain: case 39909 shrunk=no seed=0x218fcd3f
+[proptest] cursor: case 26967 shrunk=no seed=0xd4ab184b
+[proptest] alloc: case 43699 shrunk=yes seed=0x1fb13825
+[proptest] buffer: case 67974 shrunk=no seed=0xdb812282
+[proptest] batch: case 70110 shrunk=yes seed=0x1a82c65e
+[proptest] cursor: case 47583 shrunk=yes seed=0xb8f6c1e8
+[proptest] batch: case 30308 shrunk=no seed=0x2049c037
+[proptest] cursor: case 13247 shrunk=no seed=0x3d5e09e7
+[proptest] spsc: case 20229 shrunk=yes seed=0xe1efb302
+[proptest] batch: case 40508 shrunk=yes seed=0x5ad6b12e
+[proptest] drain: case 29233 shrunk=no seed=0x93cb1d8e
+[proptest] drain: case 59955 shrunk=no seed=0x644d978a
+[proptest] drain: case 43049 shrunk=yes seed=0x98c35b48
+[proptest] iter: case 80709 shrunk=no seed=0x0ffc6347
+[proptest] iter: case 92611 shrunk=yes seed=0x18da590e
+[proptest] batch: case 93912 shrunk=yes seed=0x5af12c86
+[proptest] cursor: case 20908 shrunk=no seed=0xb4f2fd08
+[proptest] buffer: case 72142 shrunk=no seed=0x384e6637
+[proptest] metrics: case 77481 shrunk=yes seed=0xbad450d0
+[proptest] metrics: case 38542 shrunk=no seed=0x8d54c66b
+[proptest] iter: case 3830 shrunk=no seed=0xf9053dec
+[proptest] spsc: case 11271 shrunk=yes seed=0x14a0d49f
+[proptest] iter: case 9341 shrunk=yes seed=0x89c02531
+[proptest] iter: case 17293 shrunk=yes seed=0xfcea1956
+[proptest] metrics: case 74519 shrunk=no seed=0x19fb8907
+[proptest] drain: case 60403 shrunk=yes seed=0xb1e9606a
+[proptest] metrics: case 45228 shrunk=yes seed=0x14fb5f04
+[proptest] metrics: case 38349 shrunk=no seed=0x4804ce74
+[proptest] metrics: case 24990 shrunk=yes seed=0xf0d94683
+[proptest] spsc: case 28325 shrunk=no seed=0xa766bf35
+[proptest] cursor: case 70562 shrunk=no seed=0x70bd022f
+[proptest] serde_impl: case 47650 shrunk=no seed=0xd611a4ae
+[proptest] alloc: case 22618 shrunk=no seed=0x7cbdc1a6
+[proptest] metrics: case 22488 shrunk=no seed=0x64584416
+[proptest] serde_impl: case 88346 shrunk=yes seed=0x7cb89d59
+[proptest] serde_impl: case 32573 shrunk=no seed=0x0abd9779
+[proptest] spsc: case 83770 shrunk=no seed=0xd647c97b
+[proptest] spsc: case 40801 shrunk=no seed=0x6d4cfcfb
+[proptest] batch: case 54319 shrunk=no seed=0x5f1b4426
+[proptest] mpsc: case 32164 shrunk=yes seed=0xb55ca3e9
+[proptest] cursor: case 13238 shrunk=no seed=0x27298a14
+[proptest] serde_impl: case 2380 shrunk=yes seed=0xebe9da85
+[proptest] buffer: case 69270 shrunk=yes seed=0x96e18d43
+[proptest] buffer: case 46405 shrunk=no seed=0xd45d1558
+[proptest] mpsc: case 42401 shrunk=yes seed=0x778223a4
+[proptest] buffer: case 43116 shrunk=no seed=0x5de20e41
+[proptest] spsc: case 85658 shrunk=no seed=0x89487d7b
+[proptest] drain: case 35811 shrunk=no seed=0x491608f4
+[proptest] spsc: case 54398 shrunk=yes seed=0x6fe062e1
+[proptest] drain: case 31028 shrunk=no seed=0x7d52ec09
+[proptest] spsc: case 5150 shrunk=no seed=0xfa04e13a
+[proptest] batch: case 92384 shrunk=no seed=0x8f128142
+[proptest] serde_impl: case 58449 shrunk=yes seed=0xda321ff6
+[proptest] serde_impl: case 85061 shrunk=no seed=0x360bc572
+[proptest] spsc: case 13113 shrunk=no seed=0x3f6266a6
+[proptest] alloc: case 49459 shrunk=no seed=0xfed49add
+[proptest] metrics: case 44565 shrunk=yes seed=0x4bac4fb1
+[proptest] batch: case 62763 shrunk=no seed=0x25a7b6d5
+[proptest] buffer: case 39401 shrunk=no seed=0xa48361a8
+[proptest] serde_impl: case 24128 shrunk=yes seed=0x8eb6311c
+[proptest] alloc: case 92809 shrunk=yes seed=0xdcf20c83
+[proptest] buffer: case 72799 shrunk=no seed=0xec8f44a9
+[proptest] metrics: case 6561 shrunk=yes seed=0x89457b8c
+[proptest] serde_impl: case 55041 shrunk=yes seed=0x7a94f15d
+[proptest] metrics: case 18977 shrunk=yes seed=0xf9e344b0
+[proptest] mpsc: case 94103 shrunk=no seed=0xe4315f16
+[proptest] drain: case 13253 shrunk=yes seed=0xfdc06e48
+[proptest] buffer: case 56957 shrunk=no seed=0x45608e15
+[proptest] alloc: case 299 shrunk=yes seed=0x3a2a930e
+[proptest] mpsc: case 62881 shrunk=no seed=0x78109e78
+[proptest] cursor: case 30790 shrunk=no seed=0xfc3299b8
+[proptest] metrics: case 13046 shrunk=no seed=0x5dae3126
+[proptest] cursor: case 93210 shrunk=no seed=0x558f89b1
+[proptest] metrics: case 24871 shrunk=no seed=0x993060c3
+[proptest] metrics: case 63942 shrunk=no seed=0x73e3f9ff
+[proptest] drain: case 42209 shrunk=no seed=0xa61cf7bd
+[proptest] drain: case 80875 shrunk=no seed=0x2fcedd48
+[proptest] alloc: case 4379 shrunk=no seed=0xd5fb00d8
+[proptest] batch: case 95530 shrunk=yes seed=0x9edfe050
+[proptest] batch: case 3825 shrunk=no seed=0x16ceeb7f
+[proptest] batch: case 49501 shrunk=yes seed=0xfb82432d
+[proptest] cursor: case 82729 shrunk=yes seed=0xa45f3313
+[proptest] batch: case 51434 shrunk=no seed=0xd964dbfc
+[proptest] drain: case 46589 shrunk=no seed=0x593b04ef
+[proptest] buffer: case 80062 shrunk=no seed=0xa87f211f
+[proptest] spsc: case 31203 shrunk=yes seed=0x3344a446
+[proptest] metrics: case 87064 shrunk=no seed=0x21699016
+[proptest] spsc: case 66286 shrunk=yes seed=0x79adc33e
+[proptest] metrics: case 31951 shrunk=no seed=0xc985f2f8
+[proptest] batch: case 15584 shrunk=no seed=0x6145eb6c
+[proptest] drain: case 99855 shrunk=no seed=0x1f259789
+[proptest] mpsc: case 71719 shrunk=yes seed=0x0762c800
+[proptest] serde_impl: case 85973 shrunk=no seed=0x201a1b8e
+[proptest] metrics: case 71832 shrunk=yes seed=0xf59f923a
+[proptest] alloc: case 34039 shrunk=no seed=0x5c685e70
+[proptest] cursor: case 96605 shrunk=no seed=0xa9c13f3c
+[proptest] metrics: case 10640 shrunk=no seed=0x02caa70b
+[proptest] serde_impl: case 85312 shrunk=no seed=0xc9f1683b
+[proptest] mpsc: case 92012 shrunk=yes seed=0xb86732e7
+[proptest] drain: case 5315 shrunk=no seed=0x8a06c69f
+[proptest] alloc: case 68775 shrunk=no seed=0x62820528
+[proptest] cursor: case 71739 shrunk=yes seed=0x73f0711c
+[proptest] metrics: case 6782 shrunk=no seed=0x3bc90217
+[proptest] drain: case 16368 shrunk=no seed=0x86a739bc
+[proptest] batch: case 59474 shrunk=yes seed=0xf965698e
+[proptest] batch: case 73844 shrunk=no seed=0x1882056b
+[proptest] serde_impl: case 80415 shrunk=no seed=0xcb5f2d13
+[proptest] iter: case 10508 shrunk=no seed=0x1a170eb8
+[proptest] iter: case 32064 shrunk=yes seed=0xfb762aa1
+[proptest] mpsc: case 61507 shrunk=no seed=0xcd02629c
+[proptest] cursor: case 36278 shrunk=no seed=0xdea84678
+[proptest] alloc: case 22609 shrunk=no seed=0xf68580b0
+[proptest] serde_impl: case 46121 shrunk=yes seed=0x8824004e
+[proptest] buffer: case 1018 shrunk=no seed=0x6f7eef00
+[proptest] spsc: case 19742 shrunk=no seed=0x1f5d6f17
+[proptest] serde_impl: case 53835 shrunk=no seed=0xe1393afd
+[proptest] buffer: case 28439 shrunk=no seed=0x3dfd39cf
+[proptest] spsc: case 92817 shrunk=no seed=0xa0cdd6ea
+[proptest] spsc: case 78628 shrunk=yes seed=0x487373f0
+[proptest] batch: case 44050 shrunk=no seed=0xd519388d
+[proptest] mpsc: case 93559 shrunk=no seed=0xb2ddef23
+[proptest] serde_impl: case 51201 shrunk=no seed=0xc805ab6e
+[proptest] iter: case 7753 shrunk=yes seed=0x34624c50
+[proptest] metrics: case 9655 shrunk=no seed=0x176afafb
+[proptest] buffer: case 79722 shrunk=no seed=0x21fa2b67
+[proptest] serde_impl: case 42386 shrunk=no seed=0xb318f28a
+[proptest] alloc: case 32510 shrunk=no seed=0x629f6427
+[proptest] mpsc: case 148 shrunk=no seed=0xf335a237
+[proptest] drain: case 57469 shrunk=no seed=0xc43e1947
+[proptest] mpsc: case 8533 shrunk=no seed=0x5e62fadf
+[proptest] drain: case 92383 shrunk=yes seed=0x4c6db94c
+[proptest] serde_impl: case 64926 shrunk=no seed=0x48b36f4f
+[proptest] alloc: case 21273 shrunk=no seed=0x0dfbbd5a
+[proptest] batch: case 54129 shrunk=no seed=0x0d309976
+[proptest] drain: case 69641 shrunk=no seed=0x82518de6
+[proptest] alloc: case 19408 shrunk=no seed=0xd2308f22
+[proptest] iter: case 98588 shrunk=no seed=0xc9a58fec
+[proptest] alloc: case 89781 shrunk=no seed=0xd22a4db1
+[proptest] drain: case 55902 shrunk=no seed=0xcb4d740e
+[proptest] buffer: case 83835 shrunk=yes seed=0xf14b60d1
+[proptest] alloc: case 23607 shrunk=no seed=0x0a08c4d3
+[proptest] spsc: case 11329 shrunk=no seed=0x0e65945a
+[proptest] alloc: case 28655 shrunk=no seed=0x1a38f063
+[proptest] spsc: case 14371 shrunk=no seed=0xee66078d
+[proptest] buffer: case 14467 shrunk=no seed=0xe5ccd2f7
+[proptest] buffer: case 68415 shrunk=no seed=0x41b03c95
+[proptest] mpsc: case 89521 shrunk=no seed=0xea01a036
+[proptest] mpsc: case 73909 shrunk=yes seed=0x59bacae2
+[proptest] alloc: case 84828 shrunk=yes seed=0x6bc2ee6e
+[proptest] metrics: case 33642 shrunk=yes seed=0xb526f9e1
+[proptest] mpsc: case 49860 shrunk=no seed=0x381d425b
+[proptest] buffer: case 1212 shrunk=no seed=0xf6b7fa98
+[proptest] alloc: case 95125 shrunk=no seed=0xa159575f
+[proptest] alloc: case 66428 shrunk=yes seed=0x08464f6b
+[proptest] spsc: case 62480 shrunk=no seed=0x0c9f5992
+[proptest] alloc: case 62488 shrunk=no seed=0xe8e56e62
+[proptest] mpsc: case 26905 shrunk=yes seed=0xf02b454c
+[proptest] batch: case 27871 shrunk=yes seed=0xb31b72a1
+[proptest] mpsc: case 67560 shrunk=yes seed=0x319854af
+[proptest] cursor: case 26742 shrunk=no seed=0xa32740ed
+[proptest] alloc: case 72202 shrunk=yes seed=0x654917f5
+[proptest] iter: case 49990 shrunk=no seed=0x31f416ad
+[proptest] mpsc: case 12325 shrunk=no seed=0x8e1c6192
+[proptest] cursor: case 39149 shrunk=no seed=0xa388cf50
+[proptest] iter: case 96610 shrunk=no seed=0x921a63e1
+[proptest] buffer: case 59336 shrunk=no seed=0x309ddda8
+[proptest] alloc: case 96350 shrunk=no seed=0x6135cb20
+[proptest] mpsc: case 42810 shrunk=no seed=0x90867567
+[proptest] alloc: case 53113 shrunk=yes seed=0xcf278376
+[proptest] buffer: case 96704 shrunk=no seed=0x688ac63b
+[proptest] spsc: case 72118 shrunk=no seed=0x5345034d
+[proptest] batch: case 82129 shrunk=no seed=0x8dbff22e
+[proptest] mpsc: case 29820 shrunk=no seed=0xb8e9fff2
+[proptest] drain: case 5266 shrunk=no seed=0x158a2648
+[proptest] mpsc: case 42835 shrunk=no seed=0x481f9c22
+[proptest] drain: case 71172 shrunk=no seed=0x033537ad
+[proptest] mpsc: case 14561 shrunk=yes seed=0x6d3fc50c
+[proptest] alloc: case 95743 shrunk=yes seed=0xd4416dc2
+[proptest] buffer: case 83766 shrunk=no seed=0xfcdd44e7
+[proptest] metrics: case 90527 shrunk=yes seed=0x3dd554a1
+[proptest] drain: case 11276 shrunk=no seed=0xcef3c354
+[proptest] metrics: case 78575 shrunk=no seed=0x264fcd0b
+[proptest] mpsc: case 29912 shrunk=yes seed=0x60a23581
+[proptest] mpsc: case 3086 shrunk=no seed=0xc3b015b8
+[proptest] metrics: case 24741 shrunk=no seed=0x09947fd3
+[proptest] batch: case 61399 shrunk=no seed=0x02e0bfe3
+[proptest] buffer: case 99162 shrunk=no seed=0xd85ed295
+[proptest] metrics: case 34250 shrunk=no seed=0x330ceaae
+[proptest] alloc: case 22620 shrunk=yes seed=0xee2614b3
+[proptest] metrics: case 72457 shrunk=no seed=0xfdedc6e7
+[proptest] serde_impl: case 79310 shrunk=no seed=0xdad86e91
+[proptest] iter: case 6939 shrunk=no seed=0x6db039af

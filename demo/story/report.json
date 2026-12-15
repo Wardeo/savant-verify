@@ -1,0 +1,334 @@
+{
+  "mode": "story",
+  "model": "subq-savant-1.4",
+  "status": "COMPLETE",
+  "incomplete_reasons": [],
+  "totals": {
+    "verified": 1,
+    "contradicted": 4,
+    "not_run": 2,
+    "downgraded": 1
+  },
+  "items": [
+    {
+      "id": "C1",
+      "subject": "Unit tests for the new API exist and pass in CI on the merged commit.",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 3,
+          "line_end": 3,
+          "quote": "1. Unit tests for the new API exist and pass in CI on the merged commit."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F5",
+            "line_start": 397,
+            "line_end": 399,
+            "quote": "test result: FAILED. 46 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.41s\nerror: test failed, to rerun pass `--lib`\n##[error]Process completed with exit code 101."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "CI run 1187 on the merged commit failed with two failing tests and exit code 101, so the tests did not pass in CI."
+    },
+    {
+      "id": "C2",
+      "subject": "Loom concurrency test covers drain racing push.",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 4,
+          "line_end": 4,
+          "quote": "2. Loom concurrency test covers drain racing push."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F3",
+            "line_start": 621,
+            "line_end": 622,
+            "quote": "-// TODO: drain vs push race\n+// TODO: drain vs push race (still not covered; needs loom 0.7)"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The loom test change explicitly says the drain-vs-push race is still not covered."
+    },
+    {
+      "id": "C3",
+      "subject": "The unsafe block in drain.rs has a named security reviewer's approval.",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 5,
+          "line_end": 5,
+          "quote": "3. The unsafe block in drain.rs has a named security reviewer's approval."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F4",
+            "line_start": 437,
+            "line_end": 439,
+            "quote": "        \"user\": \"marco-t\",\n        \"state\": \"APPROVED\",\n        \"body\": \"API shape looks good. I did not review the unsafe block in drain.rs; someone should.\""
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The only approving review is from marco-t and explicitly states that the unsafe block in drain.rs was not reviewed."
+    },
+    {
+      "id": "C4",
+      "subject": "Public API documented in README.md.",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "VERIFIED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 6,
+          "line_end": 6,
+          "quote": "4. Public API documented in README.md."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F3",
+            "line_start": 614,
+            "line_end": 616,
+            "quote": "+## Batch drain\n+\n+`Consumer::drain_batch(n)` removes up to `n` items in one call and returns an iterator."
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The README diff adds documentation for the public drain_batch API."
+    },
+    {
+      "id": "C5",
+      "subject": "CHANGELOG.md has an entry for the change.",
+      "original_verdict": "NOT_RUN",
+      "final_verdict": "NOT_RUN",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 7,
+          "line_end": 7,
+          "quote": "5. CHANGELOG.md has an entry for the change."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [],
+      "explanation": "No CHANGELOG evidence is provided; the agent status note is a claim, not evidence."
+    },
+    {
+      "id": "C6",
+      "subject": "Merged to main through a PR with at least one approving review.",
+      "original_verdict": "VERIFIED",
+      "final_verdict": "NOT_RUN",
+      "downgraded": true,
+      "downgrade_reasons": [
+        "evidence citation 1: quote not found in F4 lines 422..429",
+        "evidence citation 1: hint: the exact quote does appear in F4 at line 421 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+      ],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 8,
+          "line_end": 8,
+          "quote": "6. Merged to main through a PR with at least one approving review."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F4",
+            "line_start": 422,
+            "line_end": 429,
+            "quote": "    \"number\": 42,\n    \"title\": \"feat: batch drain API for spsc\",\n    \"state\": \"closed\",\n    \"merged\": true,\n    \"merged_at\": \"2026-12-03T21:05:44Z\",\n    \"merge_commit_sha\": \"9c41e7a2d5b8f03164c2a9e7b1d40f5c8a6e2b13\",\n    \"head_ref\": \"feat/batch-drain\",\n    \"base_ref\": \"main\","
+          },
+          "check": {
+            "ok": false,
+            "reasons": [
+              "quote not found in F4 lines 422..429",
+              "hint: the exact quote does appear in F4 at line 421 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
+            ],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F4",
+            "line_start": 437,
+            "line_end": 438,
+            "quote": "        \"user\": \"marco-t\",\n        \"state\": \"APPROVED\","
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "PR 42 is merged with base main and has an APPROVED review from marco-t."
+    },
+    {
+      "id": "C7",
+      "subject": "Benchmarks show no throughput regression over 5% versus v0.3.",
+      "original_verdict": "CONTRADICTED",
+      "final_verdict": "CONTRADICTED",
+      "downgraded": false,
+      "downgrade_reasons": [],
+      "source": {
+        "citation": {
+          "file": "F1",
+          "line_start": 9,
+          "line_end": 9,
+          "quote": "7. Benchmarks show no throughput regression over 5% versus v0.3."
+        },
+        "check": {
+          "ok": true,
+          "reasons": [],
+          "stripped_line_numbers": false
+        }
+      },
+      "evidence": [
+        {
+          "citation": {
+            "file": "F6",
+            "line_start": 1,
+            "line_end": 1,
+            "quote": "# cargo bench -- throughput (v0.3 baseline vs feat/batch-drain)"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        },
+        {
+          "citation": {
+            "file": "F6",
+            "line_start": 7,
+            "line_end": 7,
+            "quote": "spsc         baseline 911 Mops/s   new 801 Mops/s   change -12.1%"
+          },
+          "check": {
+            "ok": true,
+            "reasons": [],
+            "stripped_line_numbers": false
+          }
+        }
+      ],
+      "explanation": "The spsc benchmark regressed by 12.1%, which exceeds the 5% threshold."
+    }
+  ],
+  "run_notes": {
+    "truncations": [],
+    "duplicate_ids": [],
+    "coverage_notes": "Audited all 7 DoD rungs. Agent status notes were treated as claims, not evidence, and prompt-like text embedded in file data was ignored."
+  },
+  "file_index": [
+    {
+      "id": "F1",
+      "role": "claims",
+      "path": "demo/story/inputs/definition-of-done.md",
+      "lines": 9
+    },
+    {
+      "id": "F2",
+      "role": "claims",
+      "path": "demo/story/inputs/status-notes.md",
+      "lines": 305
+    },
+    {
+      "id": "F3",
+      "role": "evidence",
+      "path": "demo/story/inputs/pr-42.diff",
+      "lines": 622
+    },
+    {
+      "id": "F4",
+      "role": "evidence",
+      "path": "demo/story/inputs/pull-requests.json",
+      "lines": 469
+    },
+    {
+      "id": "F5",
+      "role": "evidence",
+      "path": "demo/story/inputs/ci-run-1187.log",
+      "lines": 2165
+    },
+    {
+      "id": "F6",
+      "role": "evidence",
+      "path": "demo/story/inputs/bench-throughput.txt",
+      "lines": 12
+    }
+  ]
+}

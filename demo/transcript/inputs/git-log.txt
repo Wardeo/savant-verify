@@ -1,0 +1,4015 @@
+commit 9c41e7a2d5b8f03164c2a9e7b1d40f5c8a6e2b13
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-12-03
+
+    feat: batch drain API for spsc (#42)
+
+ src/spsc.rs | 117 +++++++++
+ src/drain.rs | 79 +++++---
+ src/lib.rs | 20 +---
+ README.md | 81 +++++++-----
+
+commit 4e8b1c09f7a2d6e35b19c8a4f02e7d61b3c5a970
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-12-02
+
+    fix: wraparound off-by-one in RingBuf::push (closes #17)
+
+ src/buffer.rs | 92 +---
+ tests/wrap.rs | 82 +---
+
+commit 3cca27c3d41b95a87f5c11c96f61c70c2d29fd3a
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-11-27
+
+    perf: push edge case in mpsc
+
+ src/metrics.rs | 63 ++++++++-----
+ src/spsc.rs | 112 +++++++++-
+
+commit 6920452837237e1997272928b005997baf0f7687
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-11-27
+
+    chore: shrink docs in drain
+
+ src/mpsc.rs | 43 ++++---
+ README.md | 16 ++++++++
+ src/metrics.rs | 53 +++-----
+
+commit 7eb9697afb1f36486a71076068c8d9c566515540
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-11-27
+
+    chore: drain cleanup in spsc
+
+ src/iter.rs | 56 ++++-----
+ Cargo.toml | 19 +++++++--
+ src/spsc.rs | 84 +++++++++--
+ src/batch.rs | 108 +-
+
+commit 1b342ad30f04f0c19a9e7b4b94762d930c142e9d
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-11-26
+
+    perf: peek docs in cursor
+
+ src/alloc.rs | 21 +++++++++--
+ src/iter.rs | 18 ++---
+ src/buffer.rs | 58 +++++--
+
+commit 56f54ffe8f9a05120bc74963ecca0a4693b5e5d6
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-26
+
+    perf: push cleanup in metrics
+
+ src/spsc.rs | 59 +++++++-
+
+commit 6cfa1da804b4b229e3c9f8891bd57003e34208e8
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-25
+
+    perf: extend cleanup in serde_impl
+
+ Cargo.toml | 21 ++++
+ src/batch.rs | 120 ++++---
+
+commit e1dcfd21447990814497c04d900d54f1eda4f96a
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-11-25
+
+    test: shrink bench in alloc
+
+ src/serde_impl.rs | 66 ++++++---
+ src/alloc.rs | 10 ++++++++--
+ src/buffer.rs | 38 +++++++++---
+ tests/loom.rs | 20 ++-
+
+commit 0699d9130b591e469d8d332bcf40f7cb734833fd
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-11-25
+
+    test: is_full naming in mpsc
+
+ src/batch.rs | 72 +++++++-
+ src/mpsc.rs | 56 +++++----
+
+commit 7ca9e13c1e727fd4b19372edb3e13f6e6e405481
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-11-25
+
+    perf: shrink edge case in mpsc
+
+ src/metrics.rs | 113 ++++++++-----
+
+commit 170c113a5dc8041f844ddff8268ed841f317d6f7
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-11-24
+
+    chore: is_empty bench in serde_impl
+
+ src/batch.rs | 68 +++
+
+commit fdbd8e890999a71c40af0e9a442d2457e08d0a1b
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-11-22
+
+    docs: pop cleanup in spsc
+
+ README.md | 1 ++++++
+ src/iter.rs | 71 +++++++---
+ src/metrics.rs | 8 +++
+ src/buffer.rs | 29 ++++++++---
+
+commit e63238ab2ae64daebfe2863cf8fa1f23e896911e
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-11-22
+
+    fix: shrink naming in metrics
+
+ src/batch.rs | 103 ++++++++
+ src/spsc.rs | 68 +++++++++--
+
+commit 80d17f4797c309f6b6c3ea08a85a21d58adef8fb
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-11-20
+
+    refactor: is_full edge case in mpsc
+
+ src/serde_impl.rs | 107 +++++-----
+ src/cursor.rs | 86 +++++++++----
+
+commit c1ff9949bf49af7072dff3a4d6940959d4502340
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-11-20
+
+    perf: is_full cleanup in spsc
+
+ src/drain.rs | 12 ++++++---
+ src/cursor.rs | 5 ++++++++-
+
+commit 3451a01aa4184e44747e4ba9ead9dceba9609080
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-20
+
+    test: is_full bounds in serde_impl
+
+ benches/throughput.rs | 4 ++++++++-----
+
+commit b655929e41a16a2c4813bd9e00dc28469c558a6c
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-18
+
+    refactor: len bench in buffer
+
+ README.md | 33 ++++++----
+
+commit cc28cb028facbb105d46efa9f221cb56e823a979
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-18
+
+    docs: is_empty bounds in alloc
+
+ src/spsc.rs | 118 +++++++---
+ README.md | 16 ++++++++--
+ src/mpsc.rs | 80 +++++++----
+
+commit 0bccc9e04785b04682658ffd86a3f545a199de4c
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-11-16
+
+    test: len bounds in iter
+
+ src/batch.rs | 113 ++----
+
+commit d536ade0a62f4f8866bc955e0a54082769620f9d
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-15
+
+    docs: is_full cleanup in drain
+
+ Cargo.toml | 47 ++--
+ src/buffer.rs | 35 ++--
+ src/serde_impl.rs | 91 +++++++-----
+
+commit e3b90d5ed37d2af61dc91fe3e3aedcf8d7af1d1d
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-11-14
+
+    perf: shrink cleanup in iter
+
+ src/batch.rs | 15 ++++---
+ src/alloc.rs | 54 ++++++-----
+ src/drain.rs | 6 +++++++++----
+ tests/loom.rs | 108 +++--
+
+commit 7597ed06cedf7d7cc3fa71c8df96a0683db794f9
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-11-11
+
+    refactor: shrink bounds in cursor
+
+ benches/throughput.rs | 26 +++++----
+
+commit 46c883c47abee48b736c3c68d8696f534a30036d
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-11-10
+
+    test: clear naming in spsc
+
+ src/batch.rs | 83 +
+
+commit 3dca542bcdd5cfe52cd2bd199a9bae2f55db0fa2
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-11-10
+
+    perf: is_full edge case in alloc
+
+ src/batch.rs | 31 +++
+
+commit 402b09b971be2b3580c8cba0a76a1afa7588c10c
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-10
+
+    docs: reserve bench in batch
+
+ src/mpsc.rs | 79 ++++++++
+ benches/throughput.rs | 114 +++++--
+
+commit 29f9639368601f15e830b758339fcaecad11364b
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-11-09
+
+    refactor: peek cleanup in cursor
+
+ src/buffer.rs | 86 +++-
+ src/alloc.rs | 3 +++++---
+ benches/throughput.rs | 80 ++++++---
+ src/iter.rs | 67 +-
+
+commit 6c91c3a860f707c6e9bd12caf50d692aef43293c
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-11-08
+
+    test: push cleanup in cursor
+
+ benches/throughput.rs | 75 ++++----
+ src/cursor.rs | 63 ++++++----
+
+commit 592775b6539c89a82b5cb1c03971eb2f2e18fd35
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-11-07
+
+    fix: len edge case in metrics
+
+ src/batch.rs | 86 ++++++
+ README.md | 30 +---
+ Cargo.toml | 97 ++++++----
+ src/metrics.rs | 31 +-
+
+commit f09aae901447af525ae5186ff40579f3cdc7fef7
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-07
+
+    fix: len naming in metrics
+
+ src/spsc.rs | 29 +++++++----
+ benches/throughput.rs | 35 ++++++++-----
+
+commit 89f12fa3b8627c55af126d3a13725b7b1a4b94d2
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-07
+
+    fix: clear cleanup in iter
+
+ src/buffer.rs | 64 +++++++----
+ src/metrics.rs | 49 ++---
+
+commit 529d5a4101b27ae6fa0f13f1fcd1313918830453
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-11-06
+
+    perf: pop edge case in spsc
+
+ src/cursor.rs | 72 +----
+ src/spsc.rs | 70 +++++++---
+ src/metrics.rs | 66 +++++
+
+commit ca2ce1cf4747b4bc8c21eb79fbab9f2f62272b66
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-11-06
+
+    test: reserve bounds in buffer
+
+ src/spsc.rs | 114 ++-
+ src/drain.rs | 59 ++++++---
+ src/serde_impl.rs | 88 +---
+ src/mpsc.rs | 106 +++++++++---
+
+commit 9eccdb8a939113b4ca1910f670f874ba95ab89a4
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-11-05
+
+    chore: shrink bench in iter
+
+ README.md | 4 ++++++--
+ src/serde_impl.rs | 56 +-----
+
+commit 95cda47a81a36d841c939a5bccc69c7d6667e64b
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-11-02
+
+    docs: is_full bounds in serde_impl
+
+ src/serde_impl.rs | 58 +++++++-----
+
+commit 938f982cf423564c8b0734ef47a470ba1b5e2f31
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-02
+
+    refactor: is_full docs in alloc
+
+ src/metrics.rs | 75 ++++++++--
+ src/alloc.rs | 61 ++++++---
+
+commit 463f37ff4bd0d4b56afcfe161cf2202e82f1f819
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-01
+
+    docs: len edge case in metrics
+
+ Cargo.toml | 10 ++++++++-----
+ src/iter.rs | 74 ++++++++-----
+
+commit ed24b1e36aef429e69e6294574e56bab237a472e
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-11-01
+
+    test: is_full cleanup in metrics
+
+ src/cursor.rs | 104 ++++-
+ src/serde_impl.rs | 33 ++-----
+ README.md | 114 +++++-----
+
+commit f6083bbdb205bfc38b37db4c999d39edd30535b0
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-28
+
+    fix: push naming in batch
+
+ src/batch.rs | 43 ++++++-
+ Cargo.toml | 120 +++-----
+ tests/loom.rs | 43 +++++++++--
+ src/alloc.rs | 61 +++++--
+
+commit 02065c3e5e44d4a188ddf3863df02cc90698390d
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-10-25
+
+    test: drain bounds in iter
+
+ Cargo.toml | 27 +--
+
+commit ee59ddc71db1f896bc24fef1d80beafea4348504
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-10-24
+
+    test: peek docs in alloc
+
+ Cargo.toml | 70 +++++---
+ src/alloc.rs | 60 +++++-----
+ tests/loom.rs | 91 +++++++++--
+
+commit 614828922d2a0931a17630d4b4fdba3d05be83df
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-10-23
+
+    chore: len bench in batch
+
+ Cargo.toml | 29 ++++
+
+commit e858d890f68f6f9c7273d7e9e3cc3ef492899dbc
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-10-22
+
+    refactor: shrink cleanup in buffer
+
+ src/cursor.rs | 113 +++++++-
+ src/metrics.rs | 49 +++++--
+
+commit c5ffcc7953174c524b5e27913cfda661f3e92fdd
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-10-22
+
+    refactor: reserve bench in metrics
+
+ src/serde_impl.rs | 27 +++
+ README.md | 59 ++++++----
+ src/cursor.rs | 61 +++--
+ src/batch.rs | 85 +---
+
+commit bf44b04f3703cf057587ad28b2b66a13b1a75a23
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-21
+
+    perf: extend bench in serde_impl
+
+ src/drain.rs | 42 +++++++--
+
+commit d65076adf11ebe98e542789a60017ad34374476b
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-20
+
+    perf: clear bounds in mpsc
+
+ src/cursor.rs | 75 +++++--
+ src/spsc.rs | 73 +++----
+ tests/loom.rs | 20 +++++----
+
+commit b2e6444005a47e7f14669f2fda18e5b7088fb1f2
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-10-16
+
+    refactor: shrink bounds in drain
+
+ src/iter.rs | 30 +++++----
+ src/serde_impl.rs | 38 ++++++++----
+ README.md | 115 +++--
+ tests/loom.rs | 61 ++++++----
+
+commit a072ff1ff2058f64fc1a73d93e5071691a7b24fc
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-10-16
+
+    chore: peek naming in mpsc
+
+ src/buffer.rs | 25 ++++++++----
+ README.md | 77 +++++++
+
+commit 0f517317e7f19900c4d1a97a49e0310e411da863
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-10-15
+
+    fix: is_empty naming in iter
+
+ src/serde_impl.rs | 1 +++----
+ src/drain.rs | 52 ++++++-----
+ src/alloc.rs | 101 ++++---
+
+commit 47e669290e706590b5652940d5a5fcdc757cbc96
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-10-15
+
+    fix: is_full docs in batch
+
+ README.md | 112 +++++++-----
+ src/batch.rs | 3 ++++-----
+
+commit fcd09e1a6e5efee58a0994073c7d5b99f13e41fb
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-14
+
+    docs: is_full bounds in drain
+
+ src/drain.rs | 8 +++++++++---
+ src/metrics.rs | 16 +++----
+ src/cursor.rs | 81 +++
+
+commit 05212155cbedd20b68bd1ad1cc24b56353344e12
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-10-14
+
+    perf: drain edge case in cursor
+
+ src/serde_impl.rs | 108 +++++
+ src/mpsc.rs | 68 ++++---
+
+commit ba85c4a72d84146416c8a28d1c95b554f4a99d4c
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-10-14
+
+    fix: peek naming in alloc
+
+ src/drain.rs | 76 ++
+ src/spsc.rs | 59 ++++++
+ src/serde_impl.rs | 34 +++++++++---
+ src/metrics.rs | 102 +----
+
+commit ba2d9eea4cdc7faac7ae5a799cabca58f9ac0271
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-13
+
+    chore: is_empty cleanup in buffer
+
+ src/spsc.rs | 43 +++++++
+
+commit a59f35134d9fc3d53e7fa4f5f966f9b4e2f9d0e9
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-12
+
+    perf: shrink naming in cursor
+
+ src/cursor.rs | 113 +++++++++-----
+ benches/throughput.rs | 52 +++++++-
+
+commit a5c689cb25ffc679840640302d105531d7ebe23a
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-10-12
+
+    refactor: peek edge case in alloc
+
+ benches/throughput.rs | 39 ++---
+ src/drain.rs | 119 +++++
+
+commit 208533702242a9b6a13cafaf93c79e3e108ef06f
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-10-12
+
+    docs: shrink naming in alloc
+
+ src/cursor.rs | 2 +
+ src/metrics.rs | 26 +----
+ src/buffer.rs | 80 +++-----
+ benches/throughput.rs | 34 +++++++-----
+
+commit 05e34f98a9ed5b5dd86afe221fedda4098229c05
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-10-12
+
+    perf: is_empty bounds in buffer
+
+ src/buffer.rs | 42 ++
+ src/metrics.rs | 64 +++++++---
+
+commit 763cf029e33aa103e19b9c17632c7614deee3c7c
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-10-11
+
+    perf: peek cleanup in drain
+
+ src/serde_impl.rs | 12 +++++++---
+ src/drain.rs | 113 +++++++---
+ tests/loom.rs | 96 +++----
+ src/alloc.rs | 66 +--
+
+commit 130a4fedf9032664c1e0096c855785054f2a6862
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-10-10
+
+    refactor: drain naming in serde_impl
+
+ src/mpsc.rs | 18 +++++-
+ src/buffer.rs | 89 ++--
+
+commit 81ebd7f6cf5911d5a41e8009ff495cb0219a2bac
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-07
+
+    fix: is_full edge case in cursor
+
+ src/drain.rs | 2 ++-----
+ src/cursor.rs | 68 +++++++++--
+ tests/loom.rs | 70 ++-----
+ src/spsc.rs | 92 +++++++++---
+
+commit 8c419c76f5a2a5baf7323f0bb35c18742a05c5f4
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-10-07
+
+    chore: drain bounds in serde_impl
+
+ src/serde_impl.rs | 25 ++++--
+ src/spsc.rs | 13 +++++++++----
+ src/batch.rs | 84 +++++++++---
+ src/metrics.rs | 54 +++++
+
+commit 9867ef23e6ef108991cab613548922425437d17a
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-10-04
+
+    fix: drain naming in serde_impl
+
+ src/buffer.rs | 94 +++-----
+ src/iter.rs | 53 ++++--
+
+commit 2526156bd57b4fb19b1575efa6ab36a4c5626533
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-04
+
+    docs: is_empty cleanup in drain
+
+ src/buffer.rs | 59 ++++++++
+
+commit f7df691c3b2f2e1ed64d235fa90283e6bcfdfb66
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-10-04
+
+    refactor: clear bounds in cursor
+
+ src/metrics.rs | 43 ++++++++----
+ benches/throughput.rs | 43 +++++++++-
+ README.md | 27 ++++-----
+ src/iter.rs | 97 ++
+
+commit 3571d7260afaa54618b84618ed124b4b650f192c
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-10-02
+
+    test: is_empty naming in serde_impl
+
+ src/batch.rs | 29 ++++++-
+ Cargo.toml | 63 +++-
+ tests/loom.rs | 42 ++
+ src/mpsc.rs | 111 ++++++++--
+
+commit aed963b935c7917b462c71e5c64bcb142030dd09
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-10-01
+
+    test: drain edge case in spsc
+
+ src/spsc.rs | 33 +++++++-----
+ tests/loom.rs | 77 ++++----
+
+commit 95a523755a753178c90fe09ae3eccac1f5726d35
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-10-01
+
+    chore: push bounds in batch
+
+ src/serde_impl.rs | 94 ++++++++
+ src/metrics.rs | 92 ++++++++-----
+ tests/loom.rs | 3 ++
+ src/alloc.rs | 83 ++++---
+
+commit 457283b8409e6b4f770b0d8967db020063a1e9c0
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-28
+
+    chore: len cleanup in cursor
+
+ Cargo.toml | 42 ++++++--
+ src/drain.rs | 74 +++++----
+
+commit 9fdf42e048a0b6ad0093a55aed59311efd19ed93
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-09-28
+
+    chore: shrink bench in metrics
+
+ src/batch.rs | 85 +++
+ src/mpsc.rs | 65 +++++++++--
+ tests/loom.rs | 39 ++++++++-----
+
+commit ccf0489ed92d566ac3c82f91fde070a0452798c3
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-27
+
+    chore: reserve bounds in cursor
+
+ src/batch.rs | 86 ++++++++---
+
+commit a2ddf2486f86e48e4af6dbd21146d50ca126a2dc
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-26
+
+    perf: extend bounds in batch
+
+ benches/throughput.rs | 73 +++++++++-
+ Cargo.toml | 118 +-----
+
+commit 5cbb30e23ca42076b574befb03e54d4cff3c31c8
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-26
+
+    test: reserve bench in batch
+
+ tests/loom.rs | 35 +-
+ src/drain.rs | 59 +-----
+
+commit 5096153633f969f4f3c85e8c11c33953efe3c126
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-09-25
+
+    perf: is_empty docs in mpsc
+
+ src/serde_impl.rs | 6 +++++-----
+
+commit 64f83e6479661de6f98134d8680ec51b1996be2a
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-24
+
+    fix: pop bench in drain
+
+ src/iter.rs | 117 ++++++---
+ src/spsc.rs | 104 ++++++----
+
+commit 97c9b9fcc22ce0ef0c620440b9fd1a9addb5f5bb
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-24
+
+    fix: extend bounds in batch
+
+ src/cursor.rs | 29 ++++++++
+ Cargo.toml | 92 ++++++++-----
+ src/buffer.rs | 91 +++++++----
+
+commit f213ab5bcd960b1cfa6e4e0c6d974373652ac9bf
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-23
+
+    test: is_full naming in alloc
+
+ src/spsc.rs | 62 +++++++++-----
+ src/iter.rs | 74 ++++----
+
+commit 0d24bd82ce0d94591cee970efe78fd2c3a0d881f
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-09-21
+
+    perf: is_full bench in alloc
+
+ README.md | 40 +++--
+
+commit c3cb201eb92638a7bf3ac85aa3f672a5c6aa2cc7
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-09-19
+
+    fix: reserve edge case in drain
+
+ src/batch.rs | 80 +++-
+ src/alloc.rs | 107 +++++---
+ src/buffer.rs | 102 +++++++++
+ src/drain.rs | 64 ++---
+
+commit 2eeabcee559ce63ba9813530145cfdf830d1d57f
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-09-19
+
+    perf: len bench in metrics
+
+ README.md | 82 +++++++++----
+ tests/loom.rs | 51 ++++---
+ src/serde_impl.rs | 8 +++----
+ src/drain.rs | 100 +++----
+
+commit 06d0c7445423e5a5983dafda8006d68e63674013
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-09-19
+
+    chore: len edge case in metrics
+
+ src/drain.rs | 9 +++++++-
+
+commit 221dca9d9684c608d56b40babfa83a9c3ddec2a8
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-09-18
+
+    test: push bench in serde_impl
+
+ tests/loom.rs | 92 ++++++++-
+
+commit 68ad1ac7548da78f9138711af7e0f191ec1de0bc
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-09-17
+
+    refactor: extend naming in cursor
+
+ benches/throughput.rs | 114 +++++++++
+ src/iter.rs | 22 +++++---
+ src/mpsc.rs | 3 ++++++++
+
+commit ba6ef81da25f84c62a003a80c8d26254f2e0c4cd
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-16
+
+    refactor: reserve cleanup in cursor
+
+ src/cursor.rs | 91 ++
+ benches/throughput.rs | 109 ++++-
+ src/batch.rs | 105 +++++++++----
+
+commit 010c1bf2dc711ebeb49ce88a13088ce03c30197c
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-16
+
+    refactor: drain cleanup in metrics
+
+ tests/loom.rs | 96 +++++++++-
+ src/cursor.rs | 36 +++++++
+ src/spsc.rs | 58 ++++++---
+
+commit e20bac0bf5aeb8bb856045f04624f9ae875ffff1
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-14
+
+    docs: len docs in iter
+
+ Cargo.toml | 117 +++-
+ src/serde_impl.rs | 38 +---
+
+commit 604cf4a71e8e9b46201b55b539f1197bf8d97b6b
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-13
+
+    refactor: push cleanup in alloc
+
+ Cargo.toml | 45 +++++++++--
+
+commit 4c1bd6179502eefd39f31787ecfc97ba22b7cdd5
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-09-12
+
+    fix: push bench in serde_impl
+
+ src/spsc.rs | 63 +++++-----
+ Cargo.toml | 45 +++++++++--
+ README.md | 93 ++++---
+ src/metrics.rs | 24 +++++++++---
+
+commit 826c2a2e467e09156f44ac072817e94ee96aa481
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-09-12
+
+    perf: shrink bounds in serde_impl
+
+ tests/loom.rs | 117 ++---
+ src/drain.rs | 19 +++++----
+
+commit bd55e475f0cdfb0aa0338058fe29f2d8b8ea81ab
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-10
+
+    chore: len edge case in mpsc
+
+ src/iter.rs | 34 +++++++++----
+ src/alloc.rs | 101 +++++++++
+
+commit 330975445df5f525babf5be58c458a1286ee77ec
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-10
+
+    chore: push naming in alloc
+
+ src/mpsc.rs | 19 +++++-
+ benches/throughput.rs | 69 ++---
+ src/alloc.rs | 90 ++++++++--
+ src/metrics.rs | 7 +++++++--
+
+commit 167f5044a22b139d83997babc51884e1126e850a
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-09-09
+
+    fix: is_empty docs in spsc
+
+ src/batch.rs | 104 +----
+ src/spsc.rs | 83 +++++++--
+ tests/loom.rs | 82 +----
+
+commit ae62f328ca1ac8a7d3dee2bc4a8e7d474f969190
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-09-09
+
+    refactor: is_full cleanup in iter
+
+ src/mpsc.rs | 49 +++++++++----
+
+commit 08c18e810f3bd4c0b981b6b4d7c51a0c02e72307
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-09-08
+
+    chore: is_full naming in cursor
+
+ src/cursor.rs | 98 +---
+ tests/loom.rs | 55 +++++++----
+ src/drain.rs | 73 ++----
+
+commit 5bf88ab442e47522e86e54f4d14135a77753876c
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-08
+
+    fix: pop bounds in mpsc
+
+ src/drain.rs | 63 ++++++
+ src/buffer.rs | 64 ++++++++---
+ tests/loom.rs | 73 ++++++++
+
+commit ad80ea7c6b763a6519f411b4929759caaba2038b
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-08
+
+    perf: clear bench in drain
+
+ src/mpsc.rs | 1 ++----
+ Cargo.toml | 52 +++--
+ src/buffer.rs | 7 +++++++-----
+
+commit 221a46ab741e6234f49328c1a7438095b057583b
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-09-07
+
+    chore: is_full naming in mpsc
+
+ src/drain.rs | 51 +++++++++-
+ Cargo.toml | 113 +++++---
+ src/iter.rs | 5 +--
+ tests/loom.rs | 72 +
+
+commit 0221cb5a91ec84c35ad9cd9cf9074c54824713cc
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-07
+
+    refactor: is_empty naming in buffer
+
+ src/cursor.rs | 102 +++
+ README.md | 68 +++++++++--
+
+commit 0a7ce9702ba9818b8e38e20fcd6d470e428c2758
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-09-07
+
+    refactor: clear bounds in batch
+
+ src/spsc.rs | 110 ++++++++----
+ README.md | 93 +++++-
+ src/cursor.rs | 14 +++--
+
+commit 108decf2eabdabf50322f0b713fc73c4e526c007
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-09-06
+
+    chore: is_full cleanup in iter
+
+ Cargo.toml | 15 ++++-----
+
+commit 7c53d425b2b625ba5e3511ba82c83c04211a9877
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-09-05
+
+    test: reserve cleanup in drain
+
+ src/drain.rs | 77 +++++++-----
+ benches/throughput.rs | 78 ++++++
+
+commit 943e05921845fcefdcc5b751fac4c28bc60b4452
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-09-04
+
+    docs: extend naming in serde_impl
+
+ src/spsc.rs | 104 ++
+ Cargo.toml | 7 +++--
+
+commit 88041908f98a31617a0b4c34b1ed377259198856
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-04
+
+    fix: clear cleanup in alloc
+
+ tests/loom.rs | 83 +++++++
+ src/serde_impl.rs | 105 ++++++++-
+ src/drain.rs | 18 ++-
+
+commit 3dbefceded1234fbf290bdc4632beb36adbd952e
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-09-02
+
+    chore: is_empty bench in buffer
+
+ src/batch.rs | 46 ++++++++---
+ src/buffer.rs | 5 ++++++++-
+
+commit 023aae6220cfa5a06b23468b81ea5a77e26b9ed4
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-09-01
+
+    fix: reserve bounds in alloc
+
+ src/mpsc.rs | 80 +++
+ src/alloc.rs | 119 +++++++---
+ src/metrics.rs | 48 +++--
+ tests/loom.rs | 88 ++++----
+
+commit 030f41525535b1b5326be5ad65716d8d98b90fea
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-09-01
+
+    docs: reserve bench in iter
+
+ src/metrics.rs | 81 +++++++----
+ README.md | 116 +---
+ src/drain.rs | 112 +---
+
+commit 980acb392766095b12e164cd64d7d916476dfee8
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-08-28
+
+    docs: push docs in metrics
+
+ README.md | 5 ++++
+ tests/loom.rs | 23 ++++++----
+ src/cursor.rs | 80 +++++++++--
+ src/metrics.rs | 90 ++-----
+
+commit 7ae0c428f09e550458f16d9883caf56d47c27139
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-08-28
+
+    chore: is_empty naming in spsc
+
+ src/alloc.rs | 14 +++++++++-
+ benches/throughput.rs | 88 ++++-----
+ README.md | 1 ++++++---
+ tests/loom.rs | 26 ++++++-
+
+commit b038ad0f2a03fdd54ac8c513782c3c82d0c837c2
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-08-26
+
+    docs: is_full naming in buffer
+
+ tests/loom.rs | 26 +++--
+
+commit b978e6432a42df87f619fdad6b1dcea15c2fdc44
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-08-26
+
+    fix: is_full bench in cursor
+
+ src/serde_impl.rs | 42 ++++++++-
+ src/alloc.rs | 17 +++++-----
+
+commit 807c2a0844decea0748421a03a819b1673021ed6
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-25
+
+    chore: len naming in cursor
+
+ src/batch.rs | 113 +++++++----
+ benches/throughput.rs | 104 +-
+ src/iter.rs | 59 ++-----
+
+commit 26e2631712004aa6a75e7c25153c197056167d47
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-25
+
+    docs: drain bench in serde_impl
+
+ src/spsc.rs | 3 +++++++++-
+ src/mpsc.rs | 83 ++
+ Cargo.toml | 7 ++++++----
+
+commit 19bee8a18ed0632d53861f35353f425ae83b191b
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-23
+
+    docs: is_empty docs in mpsc
+
+ benches/throughput.rs | 93 ++---
+
+commit 1e8f1809685107b24f623572cea50eec5ad3858f
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-08-23
+
+    perf: extend docs in batch
+
+ Cargo.toml | 115 +++++++
+ src/spsc.rs | 116 +++++++
+ README.md | 90 +++++++++--
+ src/buffer.rs | 98 +++----
+
+commit c04041041ba2958872158fc1dfbad5f70aa3324d
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-21
+
+    perf: len docs in metrics
+
+ src/drain.rs | 17 ++++-----
+ benches/throughput.rs | 40 ++--
+ src/cursor.rs | 17 ++----
+ src/serde_impl.rs | 111 ++++---
+
+commit 357986471df1fe748420f1621ac7c6a19e659eaf
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-08-20
+
+    test: is_empty bench in drain
+
+ src/mpsc.rs | 8 +++++++++--
+
+commit 826e1d678d2a4206525cb3acda7c63aaba5ba53c
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-20
+
+    perf: drain bounds in drain
+
+ src/buffer.rs | 102 ++++----
+ README.md | 100 ++++-
+
+commit 48e30e251b06833478418f1f5edc13c11ca5b4c8
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-08-20
+
+    test: shrink naming in cursor
+
+ src/batch.rs | 105 +----
+
+commit 9eb7f39fc559e803c1e3f22470d5f97401f3b77f
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-19
+
+    perf: push cleanup in spsc
+
+ README.md | 60 +++++++
+ tests/loom.rs | 59 +++++---
+
+commit 076f8b8f3c6f905fd72c6a6b1ec0f897c7783687
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-08-18
+
+    test: drain bench in iter
+
+ src/drain.rs | 92 +++++++-
+ tests/loom.rs | 47 ++---
+
+commit 9d89d29badc14a997e0f4bc68ce9a3f99b5e72b7
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-08-18
+
+    chore: clear bench in mpsc
+
+ src/cursor.rs | 35 ++++++++--
+ src/batch.rs | 95 ++++++++
+
+commit 310515aadfbf9a616febd0f144ad5d8e8d8f230c
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-08-17
+
+    fix: pop bench in mpsc
+
+ src/alloc.rs | 106 +++++++++----
+ src/cursor.rs | 47 +++--
+ tests/loom.rs | 2 +++++-
+
+commit 22040fe35d964ef4f2379e326b1ca41fb80efb54
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-17
+
+    perf: drain cleanup in drain
+
+ src/spsc.rs | 98 ++++++
+ src/serde_impl.rs | 58 +++++++++---
+ src/cursor.rs | 93 +++
+
+commit c71407570cfebdc1d1e3912d90db0e167c0ab3c6
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-08-16
+
+    refactor: shrink cleanup in alloc
+
+ src/alloc.rs | 29 +++++--
+ src/cursor.rs | 101 ++---
+
+commit a46113a15e369080e8a83d345cb6b2c59271a061
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-15
+
+    perf: len bounds in cursor
+
+ tests/loom.rs | 56 +++++++++---
+ src/serde_impl.rs | 114 ++++++++--
+
+commit 489e597bddc4181696cb4559cfd2a465c056876c
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-13
+
+    refactor: push bounds in serde_impl
+
+ src/iter.rs | 98 ++++---
+ Cargo.toml | 35 +++++
+
+commit 43272c00d2d6d806644336024421dd61110d4ea3
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-13
+
+    perf: is_empty edge case in metrics
+
+ src/cursor.rs | 119 ++++--
+
+commit fa09f55dc8cd21fed33433603eb1c01eecd41da6
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-12
+
+    docs: is_full naming in metrics
+
+ src/spsc.rs | 37 +++++++++----
+ src/batch.rs | 45 ++-----
+ Cargo.toml | 14 +-----
+ src/drain.rs | 21 +++---
+
+commit 40b2248484bbf9f8d7d0a75c044d7eff63fba56b
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-08-10
+
+    fix: pop naming in iter
+
+ src/drain.rs | 44 +++++++----
+ benches/throughput.rs | 76 ++++
+ src/spsc.rs | 103 +++++----
+ Cargo.toml | 49 +---
+
+commit 9333d78387f763abf35b9ff987d62d34a1462c6f
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-08-10
+
+    chore: push bounds in metrics
+
+ src/mpsc.rs | 68 +++++++++--
+ src/buffer.rs | 25 +---
+ src/drain.rs | 99 ++++---
+
+commit 843df9e508e24ce6abfaa468da829c24627a7f27
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-08-10
+
+    docs: pop docs in batch
+
+ src/drain.rs | 92 +++
+ src/metrics.rs | 1 +++++++++
+ Cargo.toml | 60 +----
+ README.md | 90 ++++++-----
+
+commit 89e818d4d0600cd85184cf33777d448bed974c62
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-08-09
+
+    fix: len edge case in mpsc
+
+ src/mpsc.rs | 44 ++++
+
+commit d58d498a526a7e7ddf66ededd84fb96e118e1de3
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-09
+
+    chore: reserve edge case in metrics
+
+ src/cursor.rs | 24 +++
+
+commit d58a99452790f03f6fa017e7b13e5bf22e4ca14e
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-08
+
+    docs: pop naming in spsc
+
+ Cargo.toml | 64 +++++-----
+
+commit 45cfb809af7b4a11e1e50bbdbe70c4ed0080393c
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-08-06
+
+    fix: drain docs in iter
+
+ src/serde_impl.rs | 53 +++++--
+ README.md | 69 +++++----
+ src/drain.rs | 26 ++++--
+ src/metrics.rs | 76 +++++++++-
+
+commit 1f420d4a0329d6b86fcd31125704c1d83d5b5286
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-08-06
+
+    fix: is_empty bench in iter
+
+ src/buffer.rs | 116 +-----
+ src/drain.rs | 45 +++++++++--
+ src/alloc.rs | 45 ++++++-
+
+commit dee3e5a1172caa1340395b96402e73a1de9fe367
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-03
+
+    test: len edge case in drain
+
+ src/drain.rs | 54 +----
+ src/alloc.rs | 38 ++++-
+ src/serde_impl.rs | 31 ++++-----
+ src/iter.rs | 7 ++----
+
+commit 16150ea330ce8f551e58b1058b30721c103445d7
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-08-02
+
+    refactor: len naming in iter
+
+ src/serde_impl.rs | 36 +++++-----
+
+commit 41badcde4e331bf54f0c1ea82e3ce14bb057d5f9
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-02
+
+    fix: clear docs in iter
+
+ tests/loom.rs | 27 ++++++++-
+
+commit d77f9058c44ce3c64d1ed171444271cdb6869e32
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-02
+
+    chore: pop bench in serde_impl
+
+ src/mpsc.rs | 41 ++++++++--
+
+commit e8d6188ebca8c35099a6631ee816caa03b73bd30
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-01
+
+    chore: push docs in alloc
+
+ src/serde_impl.rs | 106 ++++--
+ src/drain.rs | 54 +++++++-----
+ src/batch.rs | 72 +++++++++--
+
+commit 1d579a103b33204e555bb89abddd115d4043a6f8
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-08-01
+
+    test: extend cleanup in drain
+
+ src/serde_impl.rs | 14 ++
+ tests/loom.rs | 37 ++---
+
+commit d159c9d74f0ba86856b7541e63c79b5c825d03f6
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-08-01
+
+    perf: len bench in buffer
+
+ Cargo.toml | 87 +++++++
+ src/cursor.rs | 22 +-----
+ src/metrics.rs | 48 ++-----
+ src/iter.rs | 94 ++++++++
+
+commit 97a3155c45de31f64b762d9b2183525918fdb540
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-08-01
+
+    test: drain bounds in iter
+
+ src/batch.rs | 109 +++++++++---
+ tests/loom.rs | 18 ++----
+ src/buffer.rs | 113 ++++++++
+
+commit 12fb74a0bc243599069a4ee86fd8e59514ae25c5
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-07-28
+
+    fix: extend bounds in iter
+
+ src/iter.rs | 3 ++++----
+ README.md | 15 +++++++---
+ src/batch.rs | 43 +++++---
+ src/mpsc.rs | 101 +++++---
+
+commit 194cd051e7e0874e90d5a40d1f2e4dd1c1096640
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-07-28
+
+    refactor: peek bounds in serde_impl
+
+ src/drain.rs | 120 ++++---
+ src/serde_impl.rs | 54 ++++--
+ src/mpsc.rs | 66 +++++++---
+ README.md | 117 +++++----
+
+commit 30c3894276ab1ed2f25662ca6d8aa7a2747438ae
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-28
+
+    docs: peek cleanup in metrics
+
+ src/metrics.rs | 36 +++++++----
+
+commit da6dfb949781b19239d09d7b5afc3a3c59d6c8e3
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-26
+
+    docs: len docs in metrics
+
+ Cargo.toml | 20 +++++-----
+ src/mpsc.rs | 6 ++++-
+ src/drain.rs | 2 +++--
+ src/cursor.rs | 3 ++++++++-----
+
+commit b8f39cf0ef8aecf8187b8b5a7084a8864df0d08f
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-07-25
+
+    fix: pop naming in alloc
+
+ benches/throughput.rs | 10 +++++++++-
+ tests/loom.rs | 79 ++++
+ src/iter.rs | 34 ++++++++-----
+
+commit d845728144d24083339f8ddb09d0247b5271b46b
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-07-24
+
+    refactor: push bounds in cursor
+
+ src/alloc.rs | 89 ++++++++----
+ src/batch.rs | 34 ++++++++-
+ src/cursor.rs | 9 +++----
+ benches/throughput.rs | 5 ++++++++----
+
+commit d7d624695839581580cb378a13b717d16f0cd425
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-07-24
+
+    perf: peek cleanup in alloc
+
+ src/serde_impl.rs | 36 ++++-----
+ src/mpsc.rs | 74 +++++++++-
+
+commit 89c7b1f23db79b5e539043b1a739331983d5540e
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-24
+
+    fix: peek edge case in metrics
+
+ src/serde_impl.rs | 9 +++++++++---
+ src/metrics.rs | 61 +++++++----
+ src/cursor.rs | 78 +++----
+
+commit d29f34005e5f70110413735f0cd280b0a92b8c1e
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-23
+
+    perf: is_full bench in serde_impl
+
+ src/spsc.rs | 95 ++++++++---
+ src/metrics.rs | 36 +++++---
+ src/iter.rs | 109 ++----
+
+commit 6bb5bcbbeb2ccac69be6c0bf7c5dc91f65a54070
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-07-23
+
+    refactor: peek edge case in batch
+
+ README.md | 118 +++++++++---
+
+commit d411c515bc52f6bc261ee121feccfed2696e83ee
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-07-23
+
+    docs: is_empty docs in serde_impl
+
+ src/batch.rs | 106 ++---
+ src/drain.rs | 32 +++--
+ README.md | 36 +++++-----
+
+commit 8b179632bcc8f02a8e6ac92eafc48306c3ed1728
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-07-23
+
+    fix: shrink bounds in cursor
+
+ src/drain.rs | 30 ++++----
+
+commit bab36367563f1ea34ce99255249334ba0ef33a69
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-22
+
+    test: drain edge case in iter
+
+ src/spsc.rs | 103 +++++----
+ src/buffer.rs | 116 +++++-----
+ benches/throughput.rs | 58 ++++++++----
+
+commit 90090821d072660b6ceebbbe73d05eaccde5de5d
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-21
+
+    test: is_full naming in mpsc
+
+ benches/throughput.rs | 18 +++++++++
+ src/iter.rs | 99 ++++++
+ README.md | 11 +++---
+
+commit 470101d9dd53644538896fa317e5bddfe01882f7
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-07-20
+
+    test: pop bench in mpsc
+
+ Cargo.toml | 96 +----
+ src/metrics.rs | 59 +++++++---
+ src/buffer.rs | 63 ++++++-
+
+commit 16e0bd8780747bed5a43403964605acf83e574fa
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-07-19
+
+    fix: clear docs in iter
+
+ Cargo.toml | 65 +++--
+ benches/throughput.rs | 90 ++++--
+
+commit 49d618e48ce00bebfbaacc9fa517c15554a0670a
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-17
+
+    fix: len bounds in serde_impl
+
+ src/mpsc.rs | 50 +++++++++---
+ src/serde_impl.rs | 84 ++++++----
+ src/drain.rs | 74 +++-----
+
+commit e7e2cd3e830a9b81e9c90e04907be15c758a5d57
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-16
+
+    fix: extend edge case in serde_impl
+
+ src/mpsc.rs | 9 +++--
+ README.md | 29 ++--
+ src/batch.rs | 54 ++++++++---
+
+commit 5ce4cd118bf9f2397dd98b6a519e0be1e94e075c
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-07-15
+
+    refactor: pop edge case in iter
+
+ src/drain.rs | 109 ++++++--
+ src/metrics.rs | 117 +++++++--
+ src/batch.rs | 62 ++++--
+
+commit d3c7f795b092780c4183de2b93fb4b8799e1d16b
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-07-15
+
+    perf: is_empty bounds in iter
+
+ src/metrics.rs | 116 ++
+
+commit 7cb2be530580c028da480b6022553ab6784a6fac
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-07-14
+
+    chore: drain edge case in serde_impl
+
+ src/buffer.rs | 38 +++++++----
+ tests/loom.rs | 65 ++++-
+
+commit 0f0a375e821be7e4e775be64dcb01a9cc288d07e
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-07-12
+
+    fix: pop bounds in spsc
+
+ README.md | 19 ++++++--
+ benches/throughput.rs | 13 ++++-
+ src/metrics.rs | 42 ++-----
+ src/buffer.rs | 15 +++++-----
+
+commit 2f78dcfe128e259355c952f6087ad0fe11049778
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-07-12
+
+    perf: extend docs in serde_impl
+
+ src/metrics.rs | 82 +++----
+
+commit cbd7b43784c3f20550a0812869d1d320eddab5d8
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-07-12
+
+    refactor: push edge case in mpsc
+
+ src/iter.rs | 6 ++-----
+ src/drain.rs | 98 ++++++++--
+
+commit e30d70b971cd46d732803e39cb346cf3d50cc12d
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-07-12
+
+    test: is_empty bench in serde_impl
+
+ src/mpsc.rs | 47 +++
+ src/buffer.rs | 79 +++++++++-----
+ tests/loom.rs | 35 ++++++++----
+
+commit e840739cd548bc4e684748c70984da19f50a3bad
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-10
+
+    perf: peek docs in alloc
+
+ src/mpsc.rs | 65 ++++++++---
+ src/iter.rs | 79 ++++++++-----
+ src/metrics.rs | 120 ++++++
+
+commit eaa4665f47806e143b19592c59428752f198e158
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-07-10
+
+    chore: extend edge case in mpsc
+
+ src/metrics.rs | 82 +++++++-----
+ Cargo.toml | 75 +----
+
+commit ad3e46b72c903227a4154db04af3dad8f6b0d952
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-07-09
+
+    fix: is_empty bounds in serde_impl
+
+ src/drain.rs | 6 +-
+
+commit a2173d1b6f370eb8fb0eb35b3358c816a7ff6fcf
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-07-06
+
+    test: clear bench in buffer
+
+ src/mpsc.rs | 99 ++++---
+ benches/throughput.rs | 18 +-
+ src/spsc.rs | 19 +++++++++-----
+ src/buffer.rs | 22 +++++
+
+commit c3ccf510c0243d84ebb896b009ae4cac82a579e8
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-07-06
+
+    test: len naming in batch
+
+ src/spsc.rs | 77 +++----
+ src/drain.rs | 18 +++-
+ Cargo.toml | 39 +-
+
+commit 217c31223c1c0f9e1656cf7a8e35d6b17eac4f19
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-07-06
+
+    perf: push bounds in batch
+
+ src/metrics.rs | 81 +++++-----
+ src/buffer.rs | 25 ++---
+ src/alloc.rs | 19 +++++++----
+
+commit dc7eaa0a52e4553943494d973b6b7b3d4f4b06d3
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-07-04
+
+    refactor: is_empty bench in buffer
+
+ src/drain.rs | 60 ++++++-----
+ tests/loom.rs | 54 +++++-----
+ src/serde_impl.rs | 83 +
+
+commit 0907b06b3a862cee37445ba9c557c6b3f0f11682
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-07-04
+
+    refactor: pop naming in metrics
+
+ tests/loom.rs | 23 ++++--
+ src/metrics.rs | 92 +++--
+ src/iter.rs | 107 ++++++-
+
+commit 938a85d2370766087a687cc218290db0642b9d42
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-07-04
+
+    perf: is_full naming in cursor
+
+ src/alloc.rs | 56 +-----
+ tests/loom.rs | 76 ++++--
+
+commit 634f2bf0ab14c5295394c8cfad4d18634b602382
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-07-03
+
+    perf: peek bounds in spsc
+
+ src/metrics.rs | 31 ++++++++--
+
+commit ae24e8172b006440a46b0a07122dab8652416a96
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-07-02
+
+    docs: shrink bounds in drain
+
+ src/spsc.rs | 47 +++++++-----
+ src/serde_impl.rs | 100 +++++++++----
+ src/cursor.rs | 118 ++----
+
+commit 13e870f596892bf086a38a2eb824063f9f9fd7ad
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-06-28
+
+    perf: shrink bench in alloc
+
+ README.md | 115 ++++++++---
+
+commit 20d5bda96e4d93f40c34dc833670660de4ef4dac
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-28
+
+    refactor: is_empty edge case in spsc
+
+ README.md | 115 +++++++++----
+ src/drain.rs | 69 +-
+ src/mpsc.rs | 62 +++---
+
+commit 324a3dcb4f84e385184bba63959a2e017ce193e0
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-06-26
+
+    fix: reserve cleanup in spsc
+
+ src/batch.rs | 71 +++++++-
+ src/mpsc.rs | 20 ++++++++-
+ src/alloc.rs | 23 ++++++++---
+
+commit e651399c3b82e323a2f26fcb294cd73be58a88cb
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-06-26
+
+    fix: is_empty bench in batch
+
+ src/buffer.rs | 118 ++++++--
+ README.md | 78 ++++--
+ src/alloc.rs | 83 ++++++-----
+ src/iter.rs | 118 +++++---
+
+commit 0dee1c19fe8903997f0b02b37342e8391205d32c
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-06-26
+
+    refactor: push cleanup in batch
+
+ src/mpsc.rs | 24 ++++++++----
+ tests/loom.rs | 12 +++----
+ benches/throughput.rs | 14 ++----
+ Cargo.toml | 80 +++++--
+
+commit c4473bd2e99b510d3a5e4cb5adf34b16fa0f359c
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-25
+
+    test: is_full bench in drain
+
+ src/batch.rs | 105 ++++++-----
+ src/serde_impl.rs | 111 +++++---
+ src/alloc.rs | 34 +++++++++
+
+commit ade4997041f10ed7e7835df3eb35ab7a58623a8c
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-24
+
+    docs: shrink edge case in drain
+
+ tests/loom.rs | 52 +-----
+ src/mpsc.rs | 96 +++++++
+
+commit f52bdf0805fe377775a69abe017bb2a57fb0d0fe
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-24
+
+    perf: peek edge case in iter
+
+ src/serde_impl.rs | 22 ++++--
+
+commit 52766a13bc4ef00cf5fb3a40737da786ff16bd54
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-06-23
+
+    chore: is_empty cleanup in spsc
+
+ src/spsc.rs | 5 +++++-
+ benches/throughput.rs | 70 ++++++
+
+commit e54f0dba024eb76711b9b6965a9f61e83d99342a
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-06-20
+
+    docs: peek edge case in batch
+
+ src/batch.rs | 7 ++---
+ src/drain.rs | 120 +--
+
+commit 54c237bb6ad0dab92337b23ac613256a609b854d
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-20
+
+    chore: peek cleanup in cursor
+
+ src/metrics.rs | 12 +++++-----
+ src/cursor.rs | 19 +++++++-----
+ src/mpsc.rs | 9 +++-----
+
+commit a91bbb883ab71ee6d6b27b17f270808d4600b9dc
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-06-19
+
+    test: is_full naming in drain
+
+ README.md | 81 ++++---
+ src/spsc.rs | 107 +++--
+ src/mpsc.rs | 65 ++++++
+ src/buffer.rs | 69 +++++++--
+
+commit 1889ab5942b1e4aff8c4a21e326dd2a0f177d4cf
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-06-19
+
+    perf: is_empty cleanup in alloc
+
+ src/drain.rs | 71 +++---
+
+commit 456ea6baec5473fc890ddae634e3ba0152d8f738
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-18
+
+    test: shrink edge case in drain
+
+ src/cursor.rs | 51 ++++++++-
+ src/spsc.rs | 7 ++-
+ src/buffer.rs | 81 +---
+
+commit 8841d0648e2285cf5fcc9e3b1006ed6e7604f08c
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-18
+
+    fix: peek bounds in alloc
+
+ src/batch.rs | 5 +++++++-
+ src/serde_impl.rs | 32 +++++++++
+ src/iter.rs | 54 ++++++-----
+ benches/throughput.rs | 108 ++++---
+
+commit 11c20315dc85d53653649610396f06f0547f615a
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-06-17
+
+    test: push cleanup in drain
+
+ src/metrics.rs | 106 +++--
+ Cargo.toml | 38 ++++++++-
+ src/alloc.rs | 14 +++++++++--
+
+commit 7c8c7230272872cabc49deb1b96c6331eb30a135
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-17
+
+    docs: is_full bench in iter
+
+ src/batch.rs | 115 +++++++++
+ src/cursor.rs | 20 ++---
+ src/metrics.rs | 4 +++++++++----
+ src/alloc.rs | 70 +++++
+
+commit a3c2749db45873bf6fcaa12db08b246ddcd2c3f6
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-06-17
+
+    chore: reserve edge case in serde_impl
+
+ src/buffer.rs | 114 +++
+ src/batch.rs | 29 ++++++---
+ src/iter.rs | 10 +++++++-----
+
+commit 52bb3df293dd0a884e62ceb1bc5d56443c08f427
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-17
+
+    refactor: drain bounds in drain
+
+ src/spsc.rs | 22 +----
+
+commit 687756fcf8f22faec219e51c3db26ae5f2835827
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-06-17
+
+    perf: len bounds in drain
+
+ src/spsc.rs | 31 ++++++--
+ src/metrics.rs | 56 ++++-
+
+commit e7bb9a0839cc0ad72f2e587d0e72ad3d9100a7d7
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-06-16
+
+    refactor: shrink docs in serde_impl
+
+ src/alloc.rs | 113 ++++++-
+ src/iter.rs | 41 ++-
+
+commit 206c005e5d377e94a546ab7765bdfe7c9c91f721
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-06-14
+
+    test: reserve bench in cursor
+
+ tests/loom.rs | 74 +++++++--
+ src/batch.rs | 77 +--
+ src/mpsc.rs | 120 ++++
+ src/drain.rs | 43 ++++++++--
+
+commit ffcd9539eb9dcdfe2856b8807af8e772718d5df2
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-06-12
+
+    docs: is_empty bounds in cursor
+
+ tests/loom.rs | 1 +
+ src/mpsc.rs | 37 +++++----
+ src/spsc.rs | 78 ++++++++----
+
+commit 908914c10c354fd912fb141be05aa8740e5b680b
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-12
+
+    refactor: shrink edge case in serde_impl
+
+ src/batch.rs | 101 +++++++++--
+ tests/loom.rs | 31 +++++++---
+ src/mpsc.rs | 56 +++++++++--
+
+commit f567f20f1d60e2f13a3cbd13e7543b296f602f9e
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-12
+
+    test: clear bench in drain
+
+ src/spsc.rs | 32 ++
+
+commit 524ca93b454a840ade6f95e0ff25ead676e7b8e0
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-06-11
+
+    fix: reserve edge case in cursor
+
+ tests/loom.rs | 116 ++++----
+
+commit 95c36063a9c95013c8d8b453d09d0c192e5e6fc1
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-10
+
+    chore: peek bench in cursor
+
+ src/buffer.rs | 101 +
+ README.md | 96 ++++
+ src/cursor.rs | 27 ++++++-
+
+commit 510b93f7e0f406040895bb28b06b260b6f015e3b
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-06-09
+
+    docs: reserve naming in cursor
+
+ src/metrics.rs | 85 +--
+ src/alloc.rs | 9 ++++++++-----
+ src/serde_impl.rs | 6 +++---
+ tests/loom.rs | 30 +
+
+commit cecc3a332c6347a6b253d7a553f60a636158353f
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-08
+
+    docs: len edge case in drain
+
+ tests/loom.rs | 49 ++++++----
+ src/metrics.rs | 78 ++
+
+commit 1cd144e7ac9918121473866c4b402ab59f45acb3
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-08
+
+    fix: reserve naming in batch
+
+ tests/loom.rs | 33 ++----
+ src/iter.rs | 79 +++++++
+
+commit 662d8267049e43fe2a4e3d21e4acc33a8e93ec28
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-06
+
+    chore: drain edge case in batch
+
+ src/metrics.rs | 73 ++-
+ Cargo.toml | 62 +++++---
+
+commit a1142fd434f8518e47b7b59fa717439cf9410e1f
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-06
+
+    fix: peek edge case in metrics
+
+ src/buffer.rs | 64 ++++-----
+
+commit ef6398bd5c1621048e3dbf72a88fa391a7d3ae32
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-05
+
+    chore: pop cleanup in buffer
+
+ src/drain.rs | 90 +---
+
+commit 16aaa47250fa71f17cb37e5039293fb53db36e19
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-04
+
+    chore: push edge case in spsc
+
+ src/mpsc.rs | 101 +++++++++
+ src/buffer.rs | 113 +++++++++-
+
+commit e94fc7379e1a44ced7973d830b0e8b6edf8a5b31
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-06-04
+
+    perf: clear cleanup in serde_impl
+
+ src/batch.rs | 46 +++++++--
+ src/mpsc.rs | 42 ++----
+ benches/throughput.rs | 62 +++
+
+commit 1185a82cb4069a92cf7a66164df7f55765443454
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-06-04
+
+    perf: is_full edge case in iter
+
+ benches/throughput.rs | 93 +++-
+ src/batch.rs | 57 +++++-----
+ src/mpsc.rs | 109 +++++++++---
+
+commit 004ce844080fc27364ead81f4426e5545aad14af
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-04
+
+    chore: is_empty bench in mpsc
+
+ src/spsc.rs | 24 ++++++----
+ benches/throughput.rs | 91 +++++++++-
+ src/mpsc.rs | 101 +++----
+ src/batch.rs | 24 ++++++-
+
+commit fc0035bda9b2e1796c27906c5e4baf05ad35fcfb
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-03
+
+    fix: pop bounds in metrics
+
+ Cargo.toml | 49 +-----
+ src/batch.rs | 55 +++-----
+ src/metrics.rs | 15 +++++---
+
+commit 923f226b065b0e108d79e7497e1bd471b77f501b
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-02
+
+    docs: extend bounds in iter
+
+ src/drain.rs | 19 ++--
+ tests/loom.rs | 74 ++++++--
+ src/buffer.rs | 62 ++
+
+commit 9d9b798f3e0d284a02cbd4bb72b31057aa48ecf9
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-06-02
+
+    fix: clear docs in serde_impl
+
+ src/metrics.rs | 116 +++----
+
+commit 0a3adbee0d2a1e42d6233e1f83ce1885896a26ae
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-06-01
+
+    refactor: extend naming in spsc
+
+ README.md | 17 +++++
+ src/spsc.rs | 32 +++++++++-
+ Cargo.toml | 15 +---
+
+commit c5b9c30b0732f62218b314d58db1e7d5b058b300
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-28
+
+    perf: pop docs in metrics
+
+ src/drain.rs | 68 ++-----
+ src/alloc.rs | 8 +++++++---
+
+commit 6f04696cd1d8a458e956e8e6803561ed915d5b17
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-05-27
+
+    test: peek cleanup in mpsc
+
+ tests/loom.rs | 59 +----
+ src/batch.rs | 30 +++++++
+ src/mpsc.rs | 97 +++-
+ src/alloc.rs | 75 ++++
+
+commit c7cceb6297dca766f2dccaff52a67905399558e2
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-05-26
+
+    refactor: is_empty docs in metrics
+
+ src/batch.rs | 49 ++++++---
+ src/mpsc.rs | 84 ++++---
+
+commit 0f8e9e79bbf593a921fb8dade7f5bf93c1dbb499
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-05-24
+
+    perf: shrink naming in serde_impl
+
+ Cargo.toml | 79 +-----
+ src/cursor.rs | 114 +++++-
+
+commit 0b4d26448f166021d8111fbae291b5460f8cd081
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-24
+
+    perf: push edge case in mpsc
+
+ src/batch.rs | 59 +----
+ src/alloc.rs | 6 ++++++++-----
+ src/serde_impl.rs | 120 +++++++++-
+ src/drain.rs | 105 +
+
+commit 744cff7e53124b8b7f842f242382ce56ec3aac37
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-05-22
+
+    fix: clear bounds in cursor
+
+ benches/throughput.rs | 72 ++++-
+ src/alloc.rs | 3 +++++++++
+
+commit 46c153055db4b78c338b503baed7c94108154723
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-21
+
+    fix: reserve bounds in buffer
+
+ src/drain.rs | 20 ++
+ src/mpsc.rs | 46 +++---
+
+commit a4f8a15084dc1a9f84f8d5cad9b26da2a8da6b5c
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-05-20
+
+    chore: clear edge case in spsc
+
+ src/serde_impl.rs | 35 +---
+ src/drain.rs | 57 +++++
+ src/metrics.rs | 113 ++++++++-
+
+commit de44033dcf8694bc2d2df5e6fc82534adecb3842
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-05-19
+
+    fix: shrink naming in spsc
+
+ src/buffer.rs | 74 ++++++++--
+ src/spsc.rs | 79 +-
+ README.md | 104 +++
+
+commit 4ba617d7a00ebc7352eb5a530e5b21f556c038e8
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-05-19
+
+    perf: shrink cleanup in alloc
+
+ README.md | 26 +++++++++---
+ Cargo.toml | 85 ++++
+ src/spsc.rs | 48 +++++++---
+ src/serde_impl.rs | 65 +++++++++--
+
+commit 7714056e33b6dc500561cf23b19ad98cf79c8821
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-05-18
+
+    docs: pop edge case in serde_impl
+
+ tests/loom.rs | 61 +---
+ src/cursor.rs | 118 +++++++-----
+
+commit 07c2cc73739b134092236763fab1829e1cd0729b
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-05-17
+
+    fix: clear bounds in spsc
+
+ src/iter.rs | 119 ++++++++--
+ src/spsc.rs | 36 ++++-----
+
+commit 603479e57f5f103a3701f40c6e0afcd07e0a2a69
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-05-17
+
+    perf: shrink edge case in drain
+
+ src/serde_impl.rs | 72 +++++++++
+ src/cursor.rs | 84 ++++--
+ src/alloc.rs | 102 +++++++-
+
+commit a67f2fdc5763646cf7a00162a2a7001a0e6ed9d5
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-05-16
+
+    refactor: push docs in drain
+
+ src/drain.rs | 18 ++
+ src/iter.rs | 82 ++++++++----
+ tests/loom.rs | 45 +-----
+
+commit 63e3525cbe0739669fa49f138f907f558cf2fc57
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-05-14
+
+    test: shrink edge case in spsc
+
+ src/alloc.rs | 104 +++++++++-----
+
+commit 8eb8a45188666a7e96a4fb00f6a9bb6461e05c9a
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-13
+
+    docs: extend bounds in batch
+
+ src/drain.rs | 56 +++-
+
+commit d36fd6014b102bda739793164babe847381e5eb0
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-05-13
+
+    test: drain bounds in cursor
+
+ tests/loom.rs | 15 +---
+ Cargo.toml | 88 ++++++++--
+
+commit d8b2680edd8149e9b6d654a452515d6cca5e747d
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-05-13
+
+    test: reserve naming in buffer
+
+ src/iter.rs | 78 +++++++++----
+ src/drain.rs | 34 ++++---
+ README.md | 68 ++----
+ benches/throughput.rs | 73 +++++-----
+
+commit a37bbeb00f3cfbc2b883d6920e0fb9d29069dbcb
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-05-12
+
+    chore: is_empty cleanup in drain
+
+ src/buffer.rs | 93 ++++++----
+ src/cursor.rs | 75 ++-
+ Cargo.toml | 24 +++
+ src/mpsc.rs | 113 ++++---
+
+commit 1688f641652e37e57f2a2a364837c4fcb57532bc
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-05-12
+
+    fix: pop bounds in serde_impl
+
+ README.md | 29 +++++
+ src/serde_impl.rs | 36 ++++-
+
+commit 769a2541358b3a55790f09de4ee6030bcd5be637
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-05-11
+
+    test: reserve naming in drain
+
+ src/batch.rs | 2 ++-----
+
+commit 07827be0586217ca1dd1cb61d638a374491f7584
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-05-10
+
+    refactor: peek bench in drain
+
+ benches/throughput.rs | 92 +++++++++---
+ src/mpsc.rs | 68 +++----
+ src/cursor.rs | 117 +++++---
+
+commit fc3a2ade167b6108e8e8cd8ce08a7ea888b2bfb9
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-05-10
+
+    fix: push naming in mpsc
+
+ src/cursor.rs | 102 +--
+ src/alloc.rs | 83 +++++++++
+ src/batch.rs | 90 +++++++-
+
+commit 6d79862bcd51a7381b0e786eabdda7915551238e
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-05-10
+
+    docs: shrink bounds in metrics
+
+ src/cursor.rs | 58 ++++---
+ src/iter.rs | 61 ++--
+ README.md | 30 ++++-
+
+commit 2907216f0445539d23d7628e4457979ecca37e05
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-07
+
+    chore: pop edge case in cursor
+
+ README.md | 20 ++++++-
+ src/alloc.rs | 93 +++++-----
+
+commit 68a0c3200a4006ba0aa172012afbf64de9103521
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-05-07
+
+    chore: reserve docs in spsc
+
+ src/cursor.rs | 25 +---
+ src/alloc.rs | 102 +
+
+commit 4fbcf526a804314947bcafacfb2cce7f916b40a2
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-06
+
+    chore: clear docs in iter
+
+ src/metrics.rs | 115 ++--
+ src/serde_impl.rs | 91 +---
+ src/spsc.rs | 94 +++-
+ Cargo.toml | 18 ++++-----
+
+commit 6eaacceaa71eecd90d53637069876b2aea6841f4
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-06
+
+    docs: clear bounds in drain
+
+ benches/throughput.rs | 59 +++++++-----
+ src/mpsc.rs | 23 +++++++----
+ src/buffer.rs | 48 ++++----
+
+commit 613656b529ea93b81850feb72b09ed11b3648651
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-05-06
+
+    perf: extend naming in batch
+
+ src/spsc.rs | 103 ++++++--
+ src/batch.rs | 22 +++++++-----
+ src/mpsc.rs | 61 ++++++---
+ src/alloc.rs | 103 ++-
+
+commit f716df7731bce97ab79bf1251fe7cc815243e5d3
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-05-05
+
+    perf: push edge case in iter
+
+ src/serde_impl.rs | 29 ++---
+
+commit 142ab84d0a368675339f1373f1d06166a3e2f9fe
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-05-05
+
+    refactor: extend bench in metrics
+
+ src/alloc.rs | 86 +++++++++
+ src/spsc.rs | 78 +++++--
+ src/metrics.rs | 4 ++---
+ src/cursor.rs | 93 +++++-
+
+commit 68585a285930c2bebdff2c5f84471b630f124f26
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-05
+
+    chore: is_empty bounds in metrics
+
+ src/batch.rs | 4 +++---
+
+commit 7b9baa6c1003387bc93065bc341087aa66b66309
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-05-05
+
+    fix: reserve cleanup in drain
+
+ src/cursor.rs | 62 ++++
+
+commit 6c9ea0bc60f552968ecbfcea6e82bb0bfb28c8b2
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-05-05
+
+    perf: extend edge case in cursor
+
+ src/serde_impl.rs | 114 ++---
+ src/alloc.rs | 79 +++++++--
+ src/mpsc.rs | 32 ++++++-----
+
+commit e1f27e8e950eade6c73ac1b7720a0fb835490f5b
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-05-05
+
+    chore: clear docs in iter
+
+ src/iter.rs | 91 +----
+
+commit 269af9fdf6d838a0636dcd726dc515fbc1e42eea
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-05-05
+
+    fix: is_empty naming in iter
+
+ src/buffer.rs | 10 +++++-----
+ src/serde_impl.rs | 70 +--
+ src/iter.rs | 115 ++-----
+
+commit 0c04cf66350b96845c5d9f118d9d9ccbb3e822f0
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-28
+
+    perf: is_full bounds in serde_impl
+
+ src/alloc.rs | 51 +
+ tests/loom.rs | 62 +++++++++
+
+commit a2fe073f58bec33fab475e115fe5465dc62967b6
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-04-28
+
+    fix: peek cleanup in iter
+
+ src/mpsc.rs | 78 ++++++++-----
+ Cargo.toml | 91 +++----
+
+commit 4f3d2eec485bbb456059a391801d78cb29c0e584
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-27
+
+    perf: len cleanup in mpsc
+
+ README.md | 33 ++++++-
+ src/iter.rs | 49 ++++--
+
+commit 1d23c153d4c0367ac574544ecde9d48e8b047220
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-04-26
+
+    fix: shrink edge case in mpsc
+
+ src/mpsc.rs | 17 ++++++----
+ src/batch.rs | 59 +++++++++----
+
+commit bb384255cb3a1fe129ca36245358ac6fee7446fe
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-04-26
+
+    fix: reserve edge case in serde_impl
+
+ Cargo.toml | 72 +++-
+ src/cursor.rs | 64 +-
+
+commit 585be99035ee445a25fd44bd0b9ebe30ab4c268b
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-04-24
+
+    perf: reserve bench in serde_impl
+
+ Cargo.toml | 111 +-----
+ src/drain.rs | 52 +++++++++---
+ src/alloc.rs | 111 +++--
+
+commit 8eca58dbba8c978ce909b936e7000625e134680e
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-24
+
+    perf: reserve bench in drain
+
+ src/spsc.rs | 23 ++--
+
+commit ace2aca38fd6714a5634efd95f96c03c392b92a6
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-24
+
+    test: is_full bench in cursor
+
+ src/serde_impl.rs | 49 +++++-
+ src/batch.rs | 47 +++++++++-
+ src/cursor.rs | 61 +++-
+ benches/throughput.rs | 64 ++-
+
+commit 714afe7f85c238863695c06aa70a1a1359d882b2
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-04-24
+
+    test: len docs in metrics
+
+ src/drain.rs | 44 ++--
+ README.md | 79 +-
+ src/spsc.rs | 37 ++---
+
+commit 2e6386edcb340372a305fbe37cd284c968c7603b
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-23
+
+    refactor: len cleanup in spsc
+
+ src/drain.rs | 45 ++---
+ src/serde_impl.rs | 98 +++++++++----
+ tests/loom.rs | 64 +
+
+commit 385354f88a35a09df42d1cccbc607b2e7ca5eae2
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-04-23
+
+    test: pop bench in drain
+
+ tests/loom.rs | 105 +++++---
+ Cargo.toml | 17 ++++++----
+ src/drain.rs | 112 +++++----
+ src/iter.rs | 63 ++++++++----
+
+commit cc3f27860fbe0a1735ca74ff393f588f1d3d542a
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-04-22
+
+    fix: is_empty bounds in spsc
+
+ src/mpsc.rs | 13 ++++++-----
+
+commit 3df17d06090f20c84c3ae5f174f21978283b05b0
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-04-22
+
+    fix: drain bench in mpsc
+
+ tests/loom.rs | 50 ++---
+
+commit 43d92cdb44c1938b3e59021db5023a0fc1165df9
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-04-21
+
+    perf: is_empty docs in batch
+
+ src/metrics.rs | 46 +++++++++-----
+ tests/loom.rs | 50 +++
+ src/drain.rs | 100 ++++++--
+
+commit dad1d966ee3a21e0ab4e07c1f210b2709eca5077
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-04-21
+
+    test: peek docs in mpsc
+
+ src/drain.rs | 62 ++++-
+ tests/loom.rs | 93 +++++----
+ src/cursor.rs | 42 +++++-
+ src/iter.rs | 74 ++++++---
+
+commit 184e9a1e656702c75bd07c77079611deb991291c
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-20
+
+    perf: is_empty naming in buffer
+
+ src/alloc.rs | 26 +----
+ src/iter.rs | 53 ++++++---
+ Cargo.toml | 79 ++---
+ src/mpsc.rs | 103 ++++++----
+
+commit e19d3dcf41dbe75a3cab8ce44cb76fd88826b405
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-19
+
+    chore: clear docs in serde_impl
+
+ src/cursor.rs | 60 +++++++++----
+ src/metrics.rs | 4 ++++--
+ src/serde_impl.rs | 40 ++----
+
+commit 310e3dce3a2e62c797040a961e2df8f20f84a51d
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-04-19
+
+    refactor: is_empty cleanup in serde_impl
+
+ src/buffer.rs | 80 +++++++-----
+
+commit 3108006c49f9fd7eb4b6da5247a2438f90564ae8
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-04-18
+
+    fix: extend edge case in serde_impl
+
+ Cargo.toml | 37 ++--
+ README.md | 40 +++++--
+ src/batch.rs | 111 ++++++++---
+
+commit 1d7158fd8063342350864e63053fb6ff87e172c2
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-04-18
+
+    chore: push naming in metrics
+
+ src/metrics.rs | 49 ++++
+ src/mpsc.rs | 82 ++++----
+ benches/throughput.rs | 5 ++++----
+
+commit 4332f81758e1d81e36f92ad173a75019e6e91ebd
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-04-17
+
+    refactor: len cleanup in alloc
+
+ src/serde_impl.rs | 112 ++----
+ src/batch.rs | 39 +----
+
+commit b71b8c42cd0ca9e06dcaf7046a316a98adae3f96
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-17
+
+    docs: pop bounds in serde_impl
+
+ src/drain.rs | 114 +++
+ README.md | 95 ++++++++---
+ Cargo.toml | 56 +++++--
+ src/alloc.rs | 116 +++++++++----
+
+commit 53e22b5cc4778c7afc9affa420493472354b1050
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-04-17
+
+    docs: push cleanup in spsc
+
+ README.md | 35 +++++----
+
+commit 7e8500c976947eaa3caafa459322aee7dac9c674
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-17
+
+    refactor: is_empty edge case in iter
+
+ src/mpsc.rs | 6 +++--
+ src/metrics.rs | 56 +-----
+ src/iter.rs | 69 +++-
+ src/buffer.rs | 75 +++--
+
+commit 8c6652ada4dadd105a3ffb0ff6c32095e4407551
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-04-16
+
+    perf: extend bounds in mpsc
+
+ src/iter.rs | 28 +++++++++
+ src/alloc.rs | 120 +++++++-----
+ src/mpsc.rs | 98 +++--
+ src/serde_impl.rs | 113 +++++++++--
+
+commit daf5c9ce1a5c131f269dcbd02a9a0ce741b4c318
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-16
+
+    docs: extend bench in batch
+
+ src/metrics.rs | 13 +++++--
+ tests/loom.rs | 63 +++++++--
+ src/serde_impl.rs | 60 ++++--
+
+commit dfe5483e8d0b768ab6088ce8e17ea76c02b9692d
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-04-15
+
+    docs: shrink naming in alloc
+
+ src/iter.rs | 70 ++++++++-
+ src/cursor.rs | 71 +++++----
+ README.md | 80 ++++++--
+
+commit 8a2f1628589632c8ce2042b55196e044dc49505d
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-04-13
+
+    perf: is_empty bounds in cursor
+
+ src/mpsc.rs | 55 +++++---
+
+commit 60ba10d12d309fd7293e273952fb516d80544eb2
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-04-13
+
+    fix: push edge case in batch
+
+ src/alloc.rs | 110 +-
+
+commit b0ff0e66ecd331f8131df0914cae10f1fcd36de8
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-04-08
+
+    chore: drain cleanup in cursor
+
+ src/cursor.rs | 92 ++----
+ src/drain.rs | 80 ++++++++----
+
+commit 30e1dd3643e5e8321bd1d12e3185fc6bb2c06830
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-04-06
+
+    chore: drain cleanup in cursor
+
+ README.md | 4 +++++++++----
+ src/mpsc.rs | 101 ++++++---
+
+commit b3ade112e22058d958f108004e4e9948f1535afe
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-04-05
+
+    fix: clear docs in metrics
+
+ src/iter.rs | 99 ++++++++-
+ benches/throughput.rs | 4 ++++
+ src/cursor.rs | 5 ++
+
+commit fdaba69b72493fbcde1a00ef98e7863d1a86f1fa
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-04-02
+
+    test: extend bench in alloc
+
+ src/metrics.rs | 116 ++++++++
+ src/mpsc.rs | 73 +----
+
+commit ed5120f8f119df7701565a518a18a800c7e24b37
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-04-01
+
+    test: peek bench in serde_impl
+
+ benches/throughput.rs | 35 ++---
+ src/iter.rs | 11 ++++++++--
+ src/metrics.rs | 72 +++-----
+ src/spsc.rs | 15 ++++++++-----
+
+commit bf2f16c82d9a6e0b7c4f5ab6594c527b2913e441
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-04-01
+
+    chore: push bounds in iter
+
+ src/batch.rs | 106 ++-
+ src/iter.rs | 97 ++++----
+ tests/loom.rs | 79 ++----
+ README.md | 78 ++-----
+
+commit 5d18b106fb4107d40762d1ba90c0107ab40cd0fd
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-04-01
+
+    test: drain bench in serde_impl
+
+ src/drain.rs | 89 ++++++-----
+ src/cursor.rs | 105 +++++-----
+ src/spsc.rs | 43 ++++++
+
+commit d59139862c1f33db2891c17c0b0044209f4f5122
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-04-01
+
+    refactor: shrink docs in drain
+
+ src/iter.rs | 47 ++++++---
+
+commit 3f9e127eaef4fbee8ff4d4ae3d0b4405aee41bdb
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-28
+
+    perf: is_full bounds in serde_impl
+
+ benches/throughput.rs | 31 +++++--
+
+commit c354501c22d271d95eb10c932aa8b88bac033335
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-28
+
+    perf: drain cleanup in spsc
+
+ benches/throughput.rs | 26 +++
+
+commit 4dc6fca911d6aa3475e9f00e28e5b2b8aec2b435
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-28
+
+    test: push edge case in alloc
+
+ Cargo.toml | 82 +++++++++----
+
+commit 3ca4437eed77db4ff47c24dae983d306654796be
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-28
+
+    refactor: is_empty cleanup in batch
+
+ README.md | 50 +++-
+ src/drain.rs | 39 +-
+ src/cursor.rs | 4 ++++-
+
+commit dc56805f09cd2aea9a00018dfbc58cf781a8b169
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-27
+
+    perf: extend edge case in batch
+
+ src/batch.rs | 119 ++++++++
+ src/iter.rs | 102 ++++++
+
+commit 7a3b5f265bbb0b41bf2232f2785a148fe4c4b29a
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-27
+
+    docs: pop edge case in spsc
+
+ src/metrics.rs | 63 +++++-----
+ src/cursor.rs | 37 +++++++---
+ README.md | 91 +++++----
+ src/buffer.rs | 23 +--
+
+commit 9c55fa66adbb14f24f678cef40368c9ee13f2e6b
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-27
+
+    docs: reserve naming in drain
+
+ src/cursor.rs | 43 ++++-
+ README.md | 98 +++-----
+ src/buffer.rs | 106 +++++++---
+
+commit a347758e3cfb151d773a37163811ef0ce233710e
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-26
+
+    fix: shrink edge case in metrics
+
+ src/spsc.rs | 34 ++++-
+ src/cursor.rs | 2 +++++++----
+ src/iter.rs | 53 ++++++++
+ README.md | 107 ++++++++----
+
+commit 3e3e560f060ae70a45eb90df4101d150c1c42a06
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-03-26
+
+    perf: is_empty edge case in alloc
+
+ src/metrics.rs | 88 +--
+ src/cursor.rs | 33 +--
+
+commit 2001f8d30446aeea2e6fc6e4294dfc745f1e0943
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-03-26
+
+    fix: len docs in metrics
+
+ src/metrics.rs | 102 +++++
+ src/buffer.rs | 88 +++++++++----
+ Cargo.toml | 88 +++---
+
+commit aaef74e5400799f2fd017f1fdb9a7ae8a9935429
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-23
+
+    perf: push bench in metrics
+
+ benches/throughput.rs | 61 ++++++-----
+ src/serde_impl.rs | 74 +++++++-
+
+commit e3b23f05e71db5f5b74c1631bf43fe7cf0924c2d
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-03-22
+
+    fix: reserve edge case in drain
+
+ src/mpsc.rs | 110 +++++++---
+ src/metrics.rs | 91 ++----
+ src/batch.rs | 6 ++++++++-----
+ Cargo.toml | 39 +++++--
+
+commit c4fb8b596f1de75021b258cbcdd7fc478188d1f6
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-03-21
+
+    docs: is_full cleanup in metrics
+
+ tests/loom.rs | 63 ++++++++----
+ src/metrics.rs | 120 +++++-
+ Cargo.toml | 27 +++-----
+ src/alloc.rs | 32 +++++++-
+
+commit ecefc4914c6f02303e1972b3619b44a634a9f047
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-21
+
+    chore: is_full docs in batch
+
+ src/batch.rs | 73 ++++
+ README.md | 61 +++++-----
+
+commit 96583348ba7f883b123d500d6213b93229e430bb
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-20
+
+    chore: extend naming in mpsc
+
+ tests/loom.rs | 91 ++++++++----
+ src/metrics.rs | 7 +-----
+
+commit 2f686e081e6beb138b564f23899dfdc99710c7fd
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-03-19
+
+    refactor: is_full bench in iter
+
+ README.md | 9 +++++++++-
+ tests/loom.rs | 25 ++++++++
+
+commit 8acae71929a031fbee4dcb8c4ddb9af8a7525d3d
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-19
+
+    docs: peek docs in buffer
+
+ src/iter.rs | 50 +++++
+ src/serde_impl.rs | 71 +++++-
+
+commit c2cbb28cfaf94fd057daee2fe916473cc57cdcdc
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-03-18
+
+    test: pop naming in iter
+
+ src/alloc.rs | 109 +++++-
+ README.md | 39 +----
+
+commit 2738e883bd0cf976b46f2b4f6c2199acd2c09417
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-03-18
+
+    chore: pop docs in alloc
+
+ Cargo.toml | 70 +++++++---
+ README.md | 90 +++++++++----
+ src/drain.rs | 91 +++++---
+ src/buffer.rs | 5 +++++++++---
+
+commit 4e8ffe25045c8607ea285c9b99319547896cc0a2
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-17
+
+    docs: reserve edge case in alloc
+
+ src/mpsc.rs | 11 +++--
+ src/spsc.rs | 1 ++
+ src/serde_impl.rs | 8 +++++++----
+
+commit 8002f645b80845c776399940598293e35481800d
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-16
+
+    fix: reserve bounds in spsc
+
+ src/batch.rs | 7 ++++++-
+ README.md | 24 +-
+ src/alloc.rs | 10 +++++++++--
+ src/mpsc.rs | 9 ++++++-----
+
+commit 2d29034abfda32e97a9a720beda6550534cb8388
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-16
+
+    perf: extend cleanup in spsc
+
+ src/alloc.rs | 100 ++++---
+ src/drain.rs | 15 ++++-----
+ src/serde_impl.rs | 86 ++++++---
+
+commit 89d31d0b0f4a440df5fa5093cb4b4c2145eeb182
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-16
+
+    fix: clear docs in drain
+
+ src/mpsc.rs | 29 +++++++----
+ src/cursor.rs | 48 ++-
+ Cargo.toml | 31 ++++++----
+
+commit 433de2eb01abb62efd670d9a3de783f13ce2b725
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-15
+
+    fix: shrink docs in metrics
+
+ src/cursor.rs | 112 +++++-
+ src/drain.rs | 93 +++++-----
+ src/spsc.rs | 24 ++++
+ benches/throughput.rs | 52 ++++---
+
+commit 151d99eee35e6d0926ed4e938ba667f1363e2d6d
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-15
+
+    chore: peek edge case in alloc
+
+ src/cursor.rs | 23 ++++++-----
+ benches/throughput.rs | 86 ++----
+ src/drain.rs | 94 ++----
+ src/alloc.rs | 105 ++++++-
+
+commit 3289a105b87af1ccff95f04bc74cfbc835e53c5c
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-15
+
+    fix: extend bench in cursor
+
+ src/batch.rs | 13 ++++++++----
+ src/mpsc.rs | 16 ++++++++-
+ src/alloc.rs | 116 +++--
+
+commit 9023feb4a0852fb0dd24fceb32b10137f108bf3a
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-03-14
+
+    fix: drain cleanup in iter
+
+ README.md | 14 ++---
+ src/drain.rs | 26 +++++++++-----
+ src/cursor.rs | 61 +-
+
+commit 7103be75cb2442742b8f8002195fecb890462f1d
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-03-14
+
+    refactor: pop bench in batch
+
+ src/iter.rs | 113 ++++++--
+
+commit 887e16f50479e31d3c90269661d9bdcfebcbc145
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-13
+
+    refactor: clear naming in batch
+
+ src/drain.rs | 88 +++++++++---
+ benches/throughput.rs | 49 ++++---
+ tests/loom.rs | 111 +++++++-
+ src/batch.rs | 120 ++++
+
+commit 99e7ca7dddf6965a7f44c1c4649fc9e9cab3dabb
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-13
+
+    test: drain docs in drain
+
+ src/buffer.rs | 64 ++++++--
+ src/mpsc.rs | 93 +++++----
+ src/drain.rs | 98 ++++++++----
+ benches/throughput.rs | 18 ++++++++-
+
+commit 06108e5857dd0a7758c959314dcc9647caabbf13
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-12
+
+    refactor: reserve naming in batch
+
+ Cargo.toml | 74 +++++++---
+ src/buffer.rs | 95 ++++-----
+
+commit b160c4796e6d032a2bf5869a076a164d267e1187
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-03-11
+
+    docs: shrink bounds in batch
+
+ src/serde_impl.rs | 3 +++----
+
+commit 437d08d50228f5ef2f6d34bc42e6e57d0552e373
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-03-11
+
+    chore: clear edge case in iter
+
+ src/batch.rs | 50 +++++++++
+ src/spsc.rs | 31 ++-----
+ src/metrics.rs | 73 ++++---
+ tests/loom.rs | 90 +++++---
+
+commit 7717fc85b4a873a429693dd2bae900c75f20f560
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-11
+
+    fix: extend naming in iter
+
+ src/iter.rs | 109 +----
+ src/batch.rs | 116 +----
+ src/metrics.rs | 62 +++++++--
+
+commit 8f09c4696bed53f368eb81c4b2f5ef9646a560d3
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-10
+
+    fix: pop naming in serde_impl
+
+ src/mpsc.rs | 92 +++++----
+ src/buffer.rs | 8 ++++++++-
+ tests/loom.rs | 11 ++++++++
+ benches/throughput.rs | 55 ++++++
+
+commit 868f03a156549adfc6fe6968beb5a1d0ab51c182
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-09
+
+    docs: is_full cleanup in mpsc
+
+ src/mpsc.rs | 21 +++++++++-
+
+commit 1fcf6c2d87ef683bbdf018f530607653a25193f8
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-08
+
+    test: extend naming in serde_impl
+
+ src/buffer.rs | 32 ++++++--
+ src/serde_impl.rs | 19 +++++++-
+
+commit e3dbc351d71eb1df215776f2477ae1f5bac47d29
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-08
+
+    test: reserve cleanup in serde_impl
+
+ src/buffer.rs | 55 ++++++++-
+ src/iter.rs | 95 ++++----
+ src/drain.rs | 4 ++-----
+
+commit da5d37ee6615e553b84d50079ad9468e7c5defc2
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-03-07
+
+    refactor: peek edge case in serde_impl
+
+ src/alloc.rs | 29 +--
+ tests/loom.rs | 41 +++
+ src/buffer.rs | 15 +++++++++--
+ src/batch.rs | 5 ++++++-----
+
+commit c7cfdf28662ef28d43d4abb66065102db9ee627e
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-03-07
+
+    chore: is_empty cleanup in mpsc
+
+ src/batch.rs | 42 ++++---
+
+commit 40f35699229e406061a15e8b85d6b7823b94d0a2
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-06
+
+    perf: pop naming in alloc
+
+ README.md | 9 ++++++---
+ src/iter.rs | 78 +++++++++-----
+ src/metrics.rs | 18 ++++++++--
+ src/serde_impl.rs | 72 +++++++
+
+commit 74b7226e1bedc9cb280dd4dd8bb936d51109d406
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-03-06
+
+    chore: extend bench in serde_impl
+
+ src/batch.rs | 57 +++++++++-----
+ benches/throughput.rs | 120 ++---
+ src/serde_impl.rs | 12 +++----
+ Cargo.toml | 11 ++++++++----
+
+commit fcfc783799a28139cc75e4cc7237563d26e8fe9c
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-03-06
+
+    chore: len bench in serde_impl
+
+ src/cursor.rs | 108 ++++++++--
+
+commit 476ca6fb41f10684cb4a4060a23e8185fe748e44
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-06
+
+    docs: push bench in iter
+
+ src/alloc.rs | 7 +++++-
+
+commit 2ba1d0a45976018dde9b2a33e8c77567ebc78b9f
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-03-06
+
+    docs: extend naming in drain
+
+ benches/throughput.rs | 83 +++++++-
+ tests/loom.rs | 96 ++++-
+ src/mpsc.rs | 34 +++-
+ README.md | 59 +++-----
+
+commit 0167c61d043cd19b576bd68a7c2233ac19b66534
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-03-04
+
+    test: pop naming in batch
+
+ README.md | 78 ++++++----
+ Cargo.toml | 66 +++++-----
+ src/serde_impl.rs | 36 ++--
+ src/iter.rs | 32 ++++---
+
+commit af98f6439c9a9011bc8ded8b0c6f46b5b13b8697
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-02-28
+
+    refactor: clear edge case in metrics
+
+ tests/loom.rs | 96 +--
+ src/buffer.rs | 44 ++++++----
+
+commit f4a68a97b73f7706472a59a1c9f2c46f08ce878e
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-28
+
+    test: drain bench in iter
+
+ src/batch.rs | 73 +++++++++-
+
+commit 3bd42041ebfaba136ee2a1b2c46c3e36e793e8ea
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-02-27
+
+    chore: pop docs in serde_impl
+
+ src/alloc.rs | 52 +
+ src/drain.rs | 61 +++
+
+commit 527d4f71ce79beed83d86656a131e2b5e6e659e1
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-02-25
+
+    refactor: shrink docs in metrics
+
+ src/buffer.rs | 9 ++++-----
+ src/mpsc.rs | 84 +++++++++---
+
+commit 5f16a27e52943eb5a7990b172624a13a5344a2b1
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-25
+
+    chore: peek bench in cursor
+
+ Cargo.toml | 57 ++-
+ src/batch.rs | 36 ++++-----
+
+commit 1bef2d8425e5bdc0d5aa751ffc2b036396a1ae73
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-02-24
+
+    perf: is_empty naming in alloc
+
+ src/drain.rs | 118 +++++++++--
+
+commit 7448d42a1c0e02ba24f3631da8c2ea6b9ce29fe7
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-22
+
+    chore: extend naming in iter
+
+ tests/loom.rs | 105 +++++--
+ src/spsc.rs | 95 ++++++
+ src/buffer.rs | 77 ++++++++----
+ src/alloc.rs | 4 ++++----
+
+commit a73c446e1020d547598f9006f204edd160492224
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-02-22
+
+    docs: pop docs in mpsc
+
+ src/drain.rs | 89 +++
+ src/cursor.rs | 54 ++++++++---
+
+commit 1ddd3b89aab1a1809760016eea43359814bbfa2b
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-02-21
+
+    test: clear naming in spsc
+
+ src/serde_impl.rs | 42 +--
+ tests/loom.rs | 61 ++++++++
+
+commit a937e57640fb693084c5f1eeaac419ee88bff5ff
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-21
+
+    fix: len bounds in buffer
+
+ tests/loom.rs | 23 +++++++++--
+ src/alloc.rs | 32 ++++++-----
+
+commit 0f8cf4997942e3f49f83eac3d8fef3ee37a142a1
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-02-20
+
+    chore: push naming in mpsc
+
+ src/alloc.rs | 38 +++++--
+ Cargo.toml | 56 +++++---
+
+commit 3173e2fa4f6317795cffb51748e65dc5e1b03c2b
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-02-20
+
+    perf: is_empty naming in cursor
+
+ src/batch.rs | 83 ++----
+ src/cursor.rs | 103 +++++++++--
+
+commit de619030b226dfa10826ac1ba3f77087f3d67952
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-02-19
+
+    test: reserve bench in metrics
+
+ src/serde_impl.rs | 96 +++++++-
+ src/alloc.rs | 32 ++++++++
+ src/buffer.rs | 27 +++++-
+ src/batch.rs | 61 ++++++-
+
+commit 70cc19a903ec527c57b379ac8e8ada01388cede5
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-17
+
+    fix: push edge case in drain
+
+ README.md | 58 +++++-----
+
+commit b63dec73f3f4df0bdb809c8389f0996fe36dd99d
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-16
+
+    test: peek bounds in alloc
+
+ tests/loom.rs | 115 +++++---
+ src/spsc.rs | 97 +++++
+ src/drain.rs | 120 ++++++-----
+ README.md | 84 ++
+
+commit 9400d951ceeaecb8c745bd9b516fcf58f5151b5b
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-02-16
+
+    fix: clear naming in iter
+
+ tests/loom.rs | 82 ++++++-----
+ src/iter.rs | 24 ++--
+ benches/throughput.rs | 43 +++++++++-
+
+commit 1128b5cd5a2b506f9853aeda9634a6049144d52d
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-16
+
+    perf: shrink bench in serde_impl
+
+ src/cursor.rs | 50 +++----
+ src/spsc.rs | 36 ++++++++---
+
+commit 4236d8fded49adc4c35ac8a331a5bf3d2f3d1ac3
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-02-13
+
+    refactor: is_empty bounds in drain
+
+ README.md | 72 ++----
+ tests/loom.rs | 117 ++++++++--
+ src/drain.rs | 74 +++
+
+commit ac26af18fc6cd21f483fd1d7a92d38c2b1bbc221
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-02-12
+
+    chore: reserve bench in alloc
+
+ src/batch.rs | 91 +-----
+ tests/loom.rs | 65 +++++++-----
+ src/drain.rs | 87 ++-----
+ README.md | 58 +++
+
+commit a79c62fce48ab66d51912dc3cd5440719fc5a3a8
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-02-11
+
+    refactor: is_full docs in spsc
+
+ src/buffer.rs | 8 ++----
+
+commit b5b50e1ee2e9c2972a45a814facd53c892ef107a
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-11
+
+    docs: extend bounds in drain
+
+ README.md | 81 +----
+ Cargo.toml | 15 ++++++----
+
+commit 46f156254ed8f75148f8d2a147489071d14b639e
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-02-10
+
+    perf: is_full cleanup in metrics
+
+ src/serde_impl.rs | 21 ++++---
+
+commit c48cd63ceb4c6da57c14fe69c39c0d3a3813b9e3
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-02-10
+
+    chore: clear docs in cursor
+
+ tests/loom.rs | 106 +++
+ benches/throughput.rs | 98 ++++++----
+ src/metrics.rs | 43 +++++++++---
+
+commit 64e8652156d597cb4a10d89d8b804fbb30611709
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-02-09
+
+    docs: drain bench in mpsc
+
+ src/spsc.rs | 49 +--
+
+commit 993aee36a33c76f8d1ba6a714033588e56bdcfb8
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-02-08
+
+    refactor: pop bench in metrics
+
+ src/spsc.rs | 81 ++++++--
+ src/drain.rs | 12 +++-----
+ src/alloc.rs | 5 ++++
+ src/batch.rs | 100 +++----
+
+commit f7616df635c137b22f1b6201cdc422596094b219
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-02-07
+
+    docs: push edge case in drain
+
+ src/cursor.rs | 9 ++++++++---
+ src/batch.rs | 12 +++++++++----
+
+commit 1d78c6d203758a642a34989df5292fba9d43838b
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-07
+
+    chore: clear edge case in drain
+
+ README.md | 17 ++++---
+
+commit ae76e99690a0d7a18af4a04d37de3ef00d0fa6ff
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-02-07
+
+    refactor: drain bounds in metrics
+
+ tests/loom.rs | 24 +++++-
+
+commit fb6836f22c42e7d0003affe2f2df02bf6c72f2f4
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-02-06
+
+    refactor: is_full cleanup in cursor
+
+ src/metrics.rs | 114 +++++++++-
+
+commit 8f143e8ba0aac6628e12023566897b6533c947e6
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-02-06
+
+    test: is_empty cleanup in mpsc
+
+ src/spsc.rs | 80 +++++-----
+ src/buffer.rs | 85 ++++++++
+
+commit 3fdb89abc5f65de689f7aa05a2ba729390cf393a
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-02-05
+
+    perf: reserve bench in cursor
+
+ src/iter.rs | 42 +++-----
+ tests/loom.rs | 67 +++--
+ src/serde_impl.rs | 99 +++++
+ src/mpsc.rs | 27 ++++---
+
+commit b491de52052c5501f83a86fdafe68eea98d39853
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-02-04
+
+    docs: reserve bounds in iter
+
+ src/batch.rs | 101 +-
+ src/serde_impl.rs | 102 ++++++++-----
+
+commit 7320301c42160df4b370577ebeadd02945191540
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-02-03
+
+    refactor: push docs in drain
+
+ src/cursor.rs | 11 ++++++++----
+ src/mpsc.rs | 120 +++++++++-
+
+commit 4ff465065c466383af62ca9c1fcdfccb181638f3
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-02-02
+
+    perf: pop naming in alloc
+
+ src/drain.rs | 20 +++++---
+ src/buffer.rs | 94 +---
+ tests/loom.rs | 32 +++
+
+commit 5878a534caa17cd99c1fd5713c6086910ce5e5eb
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-28
+
+    chore: clear docs in cursor
+
+ src/cursor.rs | 102 ++++
+ src/metrics.rs | 79 +++++
+
+commit 27aab255181eb8ea55b90fbc9002da4996e140aa
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-27
+
+    perf: reserve cleanup in metrics
+
+ benches/throughput.rs | 95 +++++---
+ src/iter.rs | 105 +++--
+ src/drain.rs | 23 +++++++---
+
+commit 94a391fe5197f82828ebb6b22b3354d452e787fc
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-26
+
+    refactor: len docs in spsc
+
+ README.md | 17 ++----
+ benches/throughput.rs | 68 +++
+
+commit 1c3242bbfccb175c718b598105eca9014da686cd
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-25
+
+    chore: reserve edge case in cursor
+
+ Cargo.toml | 90 ++--
+ src/iter.rs | 37 ++
+
+commit 55ccee9f36464a8ece55087b23c7d76a7c2a0ea8
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-25
+
+    perf: push edge case in metrics
+
+ src/iter.rs | 48 +++++++--
+
+commit 054328abaf1624fddc02c8242de38092260e07ed
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-25
+
+    docs: is_empty cleanup in drain
+
+ benches/throughput.rs | 87 ++++++--
+ src/serde_impl.rs | 24 +++++++++----
+
+commit 0f029aca8332dad93524d6e62aab29c63573d17f
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-24
+
+    docs: is_empty docs in batch
+
+ src/spsc.rs | 64 ++++++--
+ src/mpsc.rs | 80 +++-
+ src/buffer.rs | 40 +++++++--
+ src/cursor.rs | 46 +++++----
+
+commit 126893f704812cd09bf709fc3ba6955062d046ba
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-23
+
+    fix: pop cleanup in buffer
+
+ README.md | 2 +++++----
+ src/alloc.rs | 95 +++++++-
+ src/serde_impl.rs | 23 +++---
+
+commit 68a87539395942f976638ab57861c5d21c8f8058
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-21
+
+    refactor: clear docs in drain
+
+ src/metrics.rs | 45 ++++----
+ benches/throughput.rs | 118 ++-----
+ src/alloc.rs | 51 ++++-----
+ src/drain.rs | 103 +++++++++-----
+
+commit 86de1885b2f182910b8de7cbb29fb0d19f2093fc
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-21
+
+    test: drain docs in metrics
+
+ benches/throughput.rs | 55 +++++++++---
+ tests/loom.rs | 83 ++++++---
+ src/mpsc.rs | 28 +++++++++-
+
+commit d3222f574bd6d0de542211802c249403d0246790
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-20
+
+    refactor: clear edge case in serde_impl
+
+ src/batch.rs | 85 ++++++++-
+
+commit 9ae04dc4621b9c7db80015dfb8ba3ba262ccefd3
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-20
+
+    chore: peek naming in mpsc
+
+ src/mpsc.rs | 35 ++++-----
+ Cargo.toml | 86 +++----
+
+commit 1533ff6b9a383ab6b98e45f76cbbad365f0bb9b3
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-20
+
+    refactor: len bounds in metrics
+
+ Cargo.toml | 68 +++++++++-
+ src/spsc.rs | 5 ++++----
+ src/buffer.rs | 83 ++++++
+
+commit 4ccc184545c21600ab62a87ae69b92e81ce4bb53
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-19
+
+    docs: len edge case in alloc
+
+ src/serde_impl.rs | 55 ++++++++-
+ src/spsc.rs | 71 ++++++----
+
+commit 02ceb2606896c0cdb5916ebabb9eecf4ba5dab79
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-19
+
+    refactor: pop bounds in serde_impl
+
+ src/drain.rs | 64 ++++-
+ src/batch.rs | 81 +++++-
+
+commit 10eee1662dcb8392adb4c04fe3aa08112e17a522
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-19
+
+    chore: clear bench in spsc
+
+ tests/loom.rs | 75 +++---
+ src/batch.rs | 41 ++++++++---
+
+commit 056dc38674c287dc07f6b79a7044668704ad8793
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-18
+
+    fix: shrink cleanup in spsc
+
+ src/mpsc.rs | 30 ++++++
+ src/batch.rs | 63 ++++++++----
+ Cargo.toml | 49 ++----
+ src/buffer.rs | 5 ++++++++-----
+
+commit 86365735e3c8ddef7d7091442a128009db658a57
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-16
+
+    fix: len bench in buffer
+
+ src/metrics.rs | 91 +++++++++--
+ src/mpsc.rs | 91 ++-
+
+commit 7bb7e1efa7383e7d6c1df289b27235ed243e9d7c
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-16
+
+    refactor: shrink edge case in metrics
+
+ src/mpsc.rs | 53 ++++---
+
+commit 6d89c8e20347a67af39467de1d2a484788713bdb
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-16
+
+    refactor: is_empty docs in spsc
+
+ src/metrics.rs | 24 ++++++++--
+ Cargo.toml | 92 ++
+ src/buffer.rs | 37 ++++++--
+
+commit 03cff18b50495a8b32fd95a9dc6134f5498f66e2
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-15
+
+    perf: is_full bench in metrics
+
+ src/batch.rs | 115 ++++++--
+ tests/loom.rs | 10 ++++----
+ src/spsc.rs | 7 ++++++++---
+
+commit c593af396f7e86897f8f08c59911fe1fe2001091
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-15
+
+    fix: reserve naming in buffer
+
+ src/drain.rs | 69 ++++----
+ src/cursor.rs | 15 ++++++++---
+ src/mpsc.rs | 11 +-
+ src/buffer.rs | 118 +-
+
+commit ca887c233b81609af47b08ba32b81bfa487afaaf
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-14
+
+    fix: peek bench in alloc
+
+ src/iter.rs | 25 +++++
+
+commit 71af36cd85a61dc234c8c4b7ed4b75f2949ab630
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-14
+
+    test: is_full naming in spsc
+
+ Cargo.toml | 6 +++++++++---
+ README.md | 69 ++++
+ src/mpsc.rs | 63 ++++++----
+ benches/throughput.rs | 90 ++---
+
+commit 1189f821b6389a2a6cc87f31eb064158d471dc9d
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-12
+
+    test: pop bench in drain
+
+ README.md | 43 ++++---
+ tests/loom.rs | 79 +++++++++
+ src/serde_impl.rs | 86 +---
+
+commit 0abd7d8214fc8aeec30e7b44b51c76108b92dad6
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-12
+
+    test: extend docs in buffer
+
+ tests/loom.rs | 88 +++++
+ benches/throughput.rs | 73 +-
+ README.md | 71 ++--
+ src/metrics.rs | 87 ++++++----
+
+commit 11b92c3ba9ae3dab13262f2facf220891069dda8
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-11
+
+    refactor: peek edge case in batch
+
+ Cargo.toml | 33 ++++++++--
+ src/iter.rs | 97 +++---
+ src/metrics.rs | 101 ++----
+
+commit 493716211aae9c6b783279f6a7887181954be34b
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-11
+
+    docs: reserve bench in drain
+
+ src/serde_impl.rs | 73 ++++----
+
+commit 02c90aa683c04c2a2f3bebebe27991a334cc0bbe
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-11
+
+    perf: is_full bounds in mpsc
+
+ src/buffer.rs | 3 +++++
+ src/spsc.rs | 1 ++++++-
+ src/drain.rs | 45 +++++----
+
+commit 89d74ad341e5dd205fcb6862bf8a3fee05af6258
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-10
+
+    chore: reserve naming in spsc
+
+ src/spsc.rs | 119 ++++-----
+
+commit a30d1b4201d4a6540fe46fc5f727e837177aa2c1
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-10
+
+    test: pop edge case in batch
+
+ src/batch.rs | 14 +++++----
+
+commit 1c007827f5663f535cfcb3d61d9b4d52885b1633
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-10
+
+    refactor: push docs in mpsc
+
+ src/batch.rs | 99 ++++++--
+ benches/throughput.rs | 99 ++++++
+ src/alloc.rs | 61 +++----
+
+commit a71579164de7d0e76443bdc311125e718e6da3df
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-10
+
+    chore: clear cleanup in serde_impl
+
+ src/metrics.rs | 5 +----
+ src/drain.rs | 80 +++++++-----
+ src/spsc.rs | 25 +++++++++---
+ src/alloc.rs | 17 +++--
+
+commit 164e3f0d8232ef1636c9613f335a00ac02462dfc
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-10
+
+    refactor: clear bounds in batch
+
+ tests/loom.rs | 73 +++++++++-----
+
+commit 570a0afdcc8c6d61f20020551bfdbf8927769155
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-10
+
+    chore: extend bounds in iter
+
+ src/cursor.rs | 94 +++++-
+ src/alloc.rs | 103 ++
+
+commit 31211a07dc5bf1c04d99aa9d4126755f3bf8a176
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-09
+
+    chore: is_empty edge case in metrics
+
+ src/drain.rs | 54 ++++---
+
+commit 58db1fe5e436b8a2c6346284edf62d0c490691eb
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-08
+
+    chore: extend naming in serde_impl
+
+ README.md | 4 +++++-----
+ src/mpsc.rs | 109 +++++++++
+
+commit 6523b758ebbd8cc05f8595283d1df0413537c9ec
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-07
+
+    chore: push bounds in metrics
+
+ src/alloc.rs | 102 +++----
+ src/drain.rs | 105 +---
+
+commit 95b7e676e5d12f1853feffd939bf3b7f12beca45
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-07
+
+    perf: is_full bench in cursor
+
+ src/alloc.rs | 50 +++++++---
+ src/metrics.rs | 40 +++++++
+
+commit e8c4d9312a78c50715c0c45d930d1c3db6a13b57
+Author: dana-k <dana-k@users.noreply.example>
+Date:   2026-01-06
+
+    test: is_full bench in serde_impl
+
+ README.md | 38 ++++++--
+
+commit cc5b832dff758f0d81edcf925f1f66ac3095b49b
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-06
+
+    chore: pop bench in drain
+
+ src/batch.rs | 75 ++++----
+ benches/throughput.rs | 74 +++++++----
+ src/iter.rs | 34 +--
+ src/metrics.rs | 50 ++++++++-
+
+commit e6aaab5f5c75b9b55b91c8ae01c2754b0351289d
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-05
+
+    refactor: shrink cleanup in cursor
+
+ src/cursor.rs | 102 +++++++++-----
+ src/batch.rs | 24 +++-----
+
+commit d58c0e259c7708d97777e7d8e73255f2c2e38b07
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-05
+
+    refactor: reserve bounds in batch
+
+ src/alloc.rs | 28 ++-----
+ Cargo.toml | 54 ++++++-
+ src/cursor.rs | 107 +++
+ src/buffer.rs | 108 +++-
+
+commit 7263ad7d9dbd98aa3fb55486fd560dd69e62d26a
+Author: builder-7 <builder-7@users.noreply.example>
+Date:   2026-01-03
+
+    chore: drain naming in serde_impl
+
+ src/batch.rs | 54 +++++--
+ benches/throughput.rs | 42 +++-
+ src/drain.rs | 79 +++++---
+ tests/loom.rs | 74 +++++++++---
+
+commit a07d338adbc4e0fc7afcbca9557ae333490abff9
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-02
+
+    refactor: drain bench in alloc
+
+ src/buffer.rs | 105 +++++----
+ src/batch.rs | 119 +++++++----
+ Cargo.toml | 57 ++-
+ src/drain.rs | 8 ++-----
+
+commit 8bc6dea565b919ff835d539aa44d0ddfb4b03293
+Author: ofelia-r <ofelia-r@users.noreply.example>
+Date:   2026-01-02
+
+    test: shrink cleanup in metrics
+
+ src/cursor.rs | 60 ++++--
+ src/alloc.rs | 26 +++++++++--
+ src/batch.rs | 26 ++++-
+ src/serde_impl.rs | 72 +++++++++-
+
+commit 99fd0042185fe43cbbab88d6d198ee55fe6e7926
+Author: release-bot <release-bot@users.noreply.example>
+Date:   2026-01-01
+
+    fix: extend edge case in cursor
+
+ src/batch.rs | 116 +++++++++-
+ src/spsc.rs | 87 ++++++++-----
+ src/alloc.rs | 35 ++++--
+
+commit 22762185a00347a0925f83991fb11cd659ec4771
+Author: marco-t <marco-t@users.noreply.example>
+Date:   2026-01-01
+
+    perf: is_full edge case in cursor
+
+ tests/loom.rs | 36 +++++++++---
+ src/alloc.rs | 25 +++-
+ src/iter.rs | 102 +

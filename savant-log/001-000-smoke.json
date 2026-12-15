@@ -1,0 +1,53 @@
+{
+  "when_utc": "2026-12-15T18:22:47+00:00",
+  "endpoint": "https://api.subq.ai/v1/chat/completions",
+  "http_status": 200,
+  "elapsed_seconds": 2.2,
+  "prompt_file": "prompts/000-smoke.md",
+  "context_files": [],
+  "request": {
+    "model": "subq-savant-1.4",
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Savant, writing production code for an open-source Rust project. Return each file you write as a block that starts with a line '=== FILE: <relative path> ===' and ends with a line '=== END FILE ==='. Write complete files, never fragments or placeholders. Outside file blocks, keep notes short."
+      },
+      {
+        "role": "user",
+        "content": "Reply with exactly the text: savant online\n"
+      }
+    ],
+    "reasoning_effort": "low"
+  },
+  "response": {
+    "id": "chatcmpl-mxp14eva_jfpiyj",
+    "object": "chat.completion",
+    "created": 1797358965,
+    "model": "subq-savant-1.4",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "savant online",
+          "reasoning": "rt1.prd1.F/7Ox6U2SHposu8V5bvhAyVQbFvBkRW5RhT+SWqDt6yxllxQbZoQ3BHMfgYOMpDiAvkX7f3JJWq/YZsNuNBa/C7u+IxBQEHmGoYAcK8983tWq2KfmzpY+9ku/8bQSI/2hwb/c+LtZvm+wdE=",
+          "refusal": null
+        },
+        "finish_reason": "stop",
+        "logprobs": null
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 107,
+      "completion_tokens": 24,
+      "total_tokens": 131,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 19
+      }
+    },
+    "metadata": {}
+  }
+}

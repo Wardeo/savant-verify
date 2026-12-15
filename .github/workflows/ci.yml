@@ -1,0 +1,45 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - name: fmt, clippy, test, wasm (PASS/FAIL/NOT-RUN per step)
+        run: tools/check.sh
+      - name: Replay committed demo runs (no API key, no network)
+        run: tools/replay-demos.sh
+
+  surfaces:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --locked --version 0.13.1
+      - name: Build WebAssembly for the browser and VS Code
+        run: |
+          wasm-pack build crates/web --release --target web --out-dir ../../web/pkg
+          wasm-pack build crates/web --release --target nodejs --out-dir ../../vscode/wasm
+      - name: Package the VS Code extension
+        working-directory: vscode
+        run: npx --yes @vscode/vsce@3.2.1 package --no-dependencies --out savant-verify.vsix
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: savant-verify-vscode
+          path: vscode/savant-verify.vsix

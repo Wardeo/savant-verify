@@ -1,0 +1,12 @@
+# cargo bench -- throughput (v0.3 baseline vs feat/batch-drain)
+
+buffer       baseline 867 Mops/s   new 892 Mops/s   change +2.9%
+cursor       baseline 889 Mops/s   new 891 Mops/s   change +0.2%
+drain        baseline 1002 Mops/s   new 1004 Mops/s   change +0.2%
+iter         baseline 989 Mops/s   new 1009 Mops/s   change +2.0%
+spsc         baseline 911 Mops/s   new 801 Mops/s   change -12.1%
+mpsc         baseline 1063 Mops/s   new 1053 Mops/s   change -0.9%
+batch        baseline 946 Mops/s   new 933 Mops/s   change -1.4%
+metrics      baseline 1166 Mops/s   new 1163 Mops/s   change -0.3%
+serde_impl   baseline 1057 Mops/s   new 1078 Mops/s   change +2.0%
+alloc        baseline 808 Mops/s   new 806 Mops/s   change -0.2%

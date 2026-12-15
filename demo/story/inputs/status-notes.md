@@ -1,0 +1,305 @@
+# Story RQ-88 notes (agent status updates)
+
+_Staged demo notes. Fiction._
+
+- 2026-11-02 builder-7: investigating cursor::extend; one flaky test seen.
+- 2026-11-03 builder-7: benchmarking buffer::reserve; looks good.
+- 2026-11-04 builder-7: pairing on spsc::len; one flaky test seen.
+- 2026-11-05 builder-7: benchmarking drain::is_empty; waiting on review.
+- 2026-11-06 builder-7: investigating cursor::shrink; no blockers.
+- 2026-11-07 builder-7: investigating iter::pop; looks good.
+- 2026-11-08 builder-7: pairing on serde_impl::drain; looks good.
+- 2026-11-09 builder-7: refactoring alloc::is_full; one flaky test seen.
+- 2026-11-10 builder-7: pairing on buffer::clear; looks good.
+- 2026-11-11 builder-7: pairing on drain::is_empty; looks good.
+- 2026-11-12 builder-7: refactoring alloc::drain; one flaky test seen.
+- 2026-11-13 builder-7: refactoring mpsc::clear; looks good.
+- 2026-11-14 builder-7: investigating metrics::peek; waiting on review.
+- 2026-11-15 builder-7: benchmarking serde_impl::peek; looks good.
+- 2026-11-16 builder-7: pairing on batch::shrink; no blockers.
+- 2026-11-17 builder-7: investigating buffer::clear; looks good.
+- 2026-11-18 builder-7: refactoring serde_impl::pop; one flaky test seen.
+- 2026-11-19 builder-7: benchmarking serde_impl::drain; waiting on review.
+- 2026-11-20 builder-7: refactoring iter::push; one flaky test seen.
+- 2026-11-21 builder-7: benchmarking cursor::peek; no blockers.
+- 2026-11-22 builder-7: pairing on serde_impl::extend; no blockers.
+- 2026-11-23 builder-7: investigating drain::push; looks good.
+- 2026-11-24 builder-7: benchmarking serde_impl::clear; waiting on review.
+- 2026-11-25 builder-7: pairing on mpsc::extend; looks good.
+- 2026-11-26 builder-7: investigating buffer::len; looks good.
+- 2026-11-27 builder-7: benchmarking cursor::reserve; one flaky test seen.
+- 2026-11-28 builder-7: benchmarking cursor::clear; one flaky test seen.
+- 2026-11-01 builder-7: benchmarking buffer::shrink; looks good.
+- 2026-11-02 builder-7: pairing on spsc::pop; no blockers.
+- 2026-11-03 builder-7: benchmarking buffer::drain; waiting on review.
+- 2026-11-04 builder-7: refactoring drain::extend; one flaky test seen.
+- 2026-11-05 builder-7: benchmarking iter::is_full; looks good.
+- 2026-11-06 builder-7: investigating iter::drain; looks good.
+- 2026-11-07 builder-7: benchmarking mpsc::pop; waiting on review.
+- 2026-11-08 builder-7: refactoring metrics::len; waiting on review.
+- 2026-11-09 builder-7: pairing on drain::is_full; looks good.
+- 2026-11-10 builder-7: pairing on iter::is_full; waiting on review.
+- 2026-11-11 builder-7: refactoring buffer::is_full; looks good.
+- 2026-11-12 builder-7: investigating serde_impl::peek; one flaky test seen.
+- 2026-11-13 builder-7: investigating metrics::shrink; waiting on review.
+- 2026-11-14 builder-7: pairing on iter::reserve; looks good.
+- 2026-11-15 builder-7: refactoring buffer::reserve; waiting on review.
+- 2026-11-16 builder-7: investigating spsc::pop; no blockers.
+- 2026-11-17 builder-7: benchmarking mpsc::push; one flaky test seen.
+- 2026-11-18 builder-7: benchmarking alloc::pop; looks good.
+- 2026-11-19 builder-7: benchmarking buffer::shrink; looks good.
+- 2026-11-20 builder-7: benchmarking metrics::clear; waiting on review.
+- 2026-11-21 builder-7: refactoring iter::peek; no blockers.
+- 2026-11-22 builder-7: investigating cursor::is_full; one flaky test seen.
+- 2026-11-23 builder-7: refactoring drain::clear; waiting on review.
+- 2026-11-24 builder-7: refactoring alloc::pop; no blockers.
+- 2026-11-25 builder-7: investigating alloc::drain; one flaky test seen.
+- 2026-11-26 builder-7: investigating iter::peek; no blockers.
+- 2026-11-27 builder-7: refactoring batch::clear; no blockers.
+- 2026-11-28 builder-7: refactoring serde_impl::drain; waiting on review.
+- 2026-11-01 builder-7: refactoring drain::drain; waiting on review.
+- 2026-11-02 builder-7: pairing on metrics::shrink; one flaky test seen.
+- 2026-11-03 builder-7: investigating alloc::is_full; looks good.
+- 2026-11-04 builder-7: benchmarking spsc::is_empty; looks good.
+- 2026-11-05 builder-7: pairing on spsc::pop; waiting on review.
+- 2026-11-06 builder-7: benchmarking serde_impl::push; no blockers.
+- 2026-11-07 builder-7: investigating serde_impl::is_full; waiting on review.
+- 2026-11-08 builder-7: refactoring serde_impl::is_full; no blockers.
+- 2026-11-09 builder-7: investigating drain::clear; one flaky test seen.
+- 2026-11-10 builder-7: refactoring metrics::clear; looks good.
+- 2026-11-11 builder-7: benchmarking drain::reserve; looks good.
+- 2026-11-12 builder-7: pairing on spsc::reserve; one flaky test seen.
+- 2026-11-13 builder-7: investigating buffer::is_full; no blockers.
+- 2026-11-14 builder-7: investigating drain::is_full; looks good.
+- 2026-11-15 builder-7: pairing on mpsc::clear; waiting on review.
+- 2026-11-16 builder-7: investigating alloc::is_full; waiting on review.
+- 2026-11-17 builder-7: refactoring iter::reserve; no blockers.
+- 2026-11-18 builder-7: refactoring batch::drain; looks good.
+- 2026-11-19 builder-7: investigating drain::is_empty; one flaky test seen.
+- 2026-11-20 builder-7: refactoring buffer::is_full; waiting on review.
+- 2026-11-21 builder-7: refactoring drain::peek; looks good.
+- 2026-11-22 builder-7: benchmarking cursor::push; looks good.
+- 2026-11-23 builder-7: refactoring buffer::is_full; no blockers.
+- 2026-11-24 builder-7: pairing on drain::drain; one flaky test seen.
+- 2026-11-25 builder-7: refactoring iter::push; no blockers.
+- 2026-11-26 builder-7: benchmarking iter::pop; looks good.
+- 2026-11-27 builder-7: refactoring metrics::extend; no blockers.
+- 2026-11-28 builder-7: benchmarking drain::is_full; waiting on review.
+- 2026-11-01 builder-7: benchmarking spsc::clear; one flaky test seen.
+- 2026-11-02 builder-7: investigating metrics::extend; looks good.
+- 2026-11-03 builder-7: investigating serde_impl::drain; one flaky test seen.
+- 2026-11-04 builder-7: benchmarking buffer::pop; waiting on review.
+- 2026-11-05 builder-7: investigating drain::extend; looks good.
+- 2026-11-06 builder-7: refactoring mpsc::clear; waiting on review.
+- 2026-11-07 builder-7: refactoring metrics::push; looks good.
+- 2026-11-08 builder-7: refactoring drain::peek; no blockers.
+- 2026-11-09 builder-7: investigating cursor::is_empty; no blockers.
+- 2026-11-10 builder-7: investigating buffer::extend; no blockers.
+- 2026-11-11 builder-7: refactoring mpsc::peek; one flaky test seen.
+- 2026-11-12 builder-7: benchmarking serde_impl::is_full; looks good.
+- 2026-11-13 builder-7: benchmarking drain::is_full; no blockers.
+- 2026-11-14 builder-7: benchmarking cursor::shrink; looks good.
+- 2026-11-15 builder-7: benchmarking mpsc::len; no blockers.
+- 2026-11-16 builder-7: pairing on spsc::clear; no blockers.
+- 2026-11-17 builder-7: investigating iter::is_full; no blockers.
+- 2026-11-18 builder-7: investigating iter::drain; no blockers.
+- 2026-11-19 builder-7: investigating drain::shrink; no blockers.
+- 2026-11-20 builder-7: pairing on batch::extend; no blockers.
+- 2026-11-21 builder-7: refactoring metrics::extend; waiting on review.
+- 2026-11-22 builder-7: investigating spsc::push; no blockers.
+- 2026-11-23 builder-7: refactoring iter::is_empty; looks good.
+- 2026-11-24 builder-7: investigating drain::clear; no blockers.
+- 2026-11-25 builder-7: refactoring serde_impl::shrink; waiting on review.
+- 2026-11-26 builder-7: pairing on batch::pop; no blockers.
+- 2026-11-27 builder-7: benchmarking mpsc::shrink; looks good.
+- 2026-11-28 builder-7: benchmarking spsc::reserve; looks good.
+- 2026-11-01 builder-7: pairing on iter::drain; looks good.
+- 2026-11-02 builder-7: benchmarking iter::peek; one flaky test seen.
+- 2026-11-03 builder-7: benchmarking spsc::clear; looks good.
+- 2026-11-04 builder-7: investigating metrics::pop; waiting on review.
+- 2026-11-05 builder-7: refactoring cursor::drain; looks good.
+- 2026-11-06 builder-7: refactoring mpsc::push; one flaky test seen.
+- 2026-11-07 builder-7: pairing on buffer::extend; one flaky test seen.
+- 2026-11-08 builder-7: pairing on iter::shrink; looks good.
+- 2026-11-09 builder-7: investigating mpsc::is_full; looks good.
+- 2026-11-10 builder-7: pairing on drain::len; one flaky test seen.
+- 2026-11-11 builder-7: investigating cursor::is_empty; waiting on review.
+- 2026-11-12 builder-7: benchmarking drain::reserve; waiting on review.
+- 2026-11-13 builder-7: refactoring iter::drain; looks good.
+- 2026-11-14 builder-7: investigating spsc::reserve; waiting on review.
+- 2026-11-15 builder-7: pairing on metrics::is_full; waiting on review.
+- 2026-11-16 builder-7: benchmarking cursor::extend; no blockers.
+- 2026-11-17 builder-7: benchmarking drain::extend; looks good.
+- 2026-11-18 builder-7: pairing on serde_impl::shrink; one flaky test seen.
+- 2026-11-19 builder-7: refactoring alloc::peek; no blockers.
+- 2026-11-20 builder-7: refactoring spsc::len; one flaky test seen.
+- 2026-11-21 builder-7: benchmarking iter::len; one flaky test seen.
+- 2026-11-22 builder-7: benchmarking cursor::drain; waiting on review.
+- 2026-11-23 builder-7: refactoring batch::is_full; one flaky test seen.
+- 2026-11-24 builder-7: investigating metrics::shrink; no blockers.
+- 2026-11-25 builder-7: pairing on metrics::is_full; no blockers.
+- 2026-11-26 builder-7: pairing on batch::drain; one flaky test seen.
+- 2026-11-27 builder-7: pairing on buffer::peek; one flaky test seen.
+- 2026-11-28 builder-7: investigating batch::clear; one flaky test seen.
+- 2026-11-01 builder-7: refactoring serde_impl::pop; no blockers.
+- 2026-11-02 builder-7: benchmarking spsc::pop; looks good.
+- 2026-11-03 builder-7: investigating iter::is_empty; no blockers.
+- 2026-11-04 builder-7: refactoring batch::extend; no blockers.
+- 2026-11-05 builder-7: investigating buffer::shrink; one flaky test seen.
+- 2026-11-06 builder-7: benchmarking serde_impl::len; one flaky test seen.
+- 2026-11-07 builder-7: investigating iter::reserve; waiting on review.
+- 2026-11-08 builder-7: refactoring drain::push; looks good.
+- 2026-11-09 builder-7: investigating cursor::reserve; no blockers.
+- 2026-11-10 builder-7: refactoring buffer::extend; no blockers.
+- 2026-11-11 builder-7: refactoring iter::peek; looks good.
+- 2026-11-12 builder-7: benchmarking alloc::peek; no blockers.
+- 2026-11-13 builder-7: refactoring drain::clear; one flaky test seen.
+- 2026-11-14 builder-7: investigating buffer::len; looks good.
+- 2026-11-15 builder-7: refactoring iter::shrink; no blockers.
+- 2026-11-16 builder-7: refactoring buffer::push; waiting on review.
+- 2026-11-17 builder-7: investigating alloc::is_empty; no blockers.
+- 2026-11-18 builder-7: benchmarking mpsc::extend; one flaky test seen.
+- 2026-11-19 builder-7: pairing on metrics::clear; no blockers.
+- 2026-11-20 builder-7: investigating metrics::shrink; one flaky test seen.
+- 2026-11-21 builder-7: investigating batch::is_full; one flaky test seen.
+- 2026-11-22 builder-7: pairing on spsc::is_full; no blockers.
+- 2026-11-23 builder-7: investigating serde_impl::len; no blockers.
+- 2026-11-24 builder-7: refactoring serde_impl::extend; no blockers.
+- 2026-11-25 builder-7: benchmarking cursor::is_full; waiting on review.
+- 2026-11-26 builder-7: pairing on metrics::peek; waiting on review.
+- 2026-11-27 builder-7: investigating drain::len; one flaky test seen.
+- 2026-11-28 builder-7: benchmarking buffer::drain; looks good.
+- 2026-11-01 builder-7: pairing on drain::is_empty; no blockers.
+- 2026-11-02 builder-7: refactoring serde_impl::is_empty; no blockers.
+- 2026-11-03 builder-7: refactoring alloc::shrink; no blockers.
+- 2026-11-04 builder-7: refactoring drain::peek; looks good.
+- 2026-11-05 builder-7: refactoring drain::reserve; one flaky test seen.
+- 2026-11-06 builder-7: pairing on spsc::drain; one flaky test seen.
+- 2026-11-07 builder-7: benchmarking alloc::extend; one flaky test seen.
+- 2026-11-08 builder-7: investigating mpsc::drain; one flaky test seen.
+- 2026-11-09 builder-7: investigating mpsc::push; looks good.
+- 2026-11-10 builder-7: benchmarking metrics::reserve; no blockers.
+- 2026-11-11 builder-7: pairing on buffer::reserve; waiting on review.
+- 2026-11-12 builder-7: pairing on spsc::is_empty; one flaky test seen.
+- 2026-11-13 builder-7: refactoring spsc::reserve; looks good.
+- 2026-11-14 builder-7: investigating metrics::len; one flaky test seen.
+- 2026-11-15 builder-7: benchmarking metrics::is_full; no blockers.
+- 2026-11-16 builder-7: investigating serde_impl::shrink; one flaky test seen.
+- 2026-11-17 builder-7: investigating spsc::peek; waiting on review.
+- 2026-11-18 builder-7: benchmarking spsc::len; looks good.
+- 2026-11-19 builder-7: pairing on cursor::pop; one flaky test seen.
+- 2026-11-20 builder-7: refactoring cursor::push; one flaky test seen.
+- 2026-11-21 builder-7: investigating drain::extend; waiting on review.
+- 2026-11-22 builder-7: investigating batch::drain; waiting on review.
+- 2026-11-23 builder-7: refactoring cursor::is_empty; looks good.
+- 2026-11-24 builder-7: investigating buffer::len; no blockers.
+- 2026-11-25 builder-7: benchmarking serde_impl::len; no blockers.
+- 2026-11-26 builder-7: refactoring metrics::extend; no blockers.
+- 2026-11-27 builder-7: investigating drain::extend; one flaky test seen.
+- 2026-11-28 builder-7: investigating iter::len; no blockers.
+- 2026-11-01 builder-7: investigating spsc::push; one flaky test seen.
+- 2026-11-02 builder-7: refactoring alloc::reserve; one flaky test seen.
+- 2026-11-03 builder-7: pairing on drain::len; one flaky test seen.
+- 2026-11-04 builder-7: investigating iter::is_full; no blockers.
+- 2026-11-05 builder-7: investigating buffer::len; looks good.
+- 2026-11-06 builder-7: investigating spsc::clear; no blockers.
+- 2026-11-07 builder-7: benchmarking drain::shrink; no blockers.
+- 2026-11-08 builder-7: investigating metrics::len; looks good.
+- 2026-11-09 builder-7: benchmarking drain::drain; waiting on review.
+- 2026-11-10 builder-7: investigating cursor::peek; looks good.
+- 2026-11-11 builder-7: benchmarking mpsc::pop; waiting on review.
+- 2026-11-12 builder-7: benchmarking iter::len; looks good.
+- 2026-11-13 builder-7: investigating buffer::clear; no blockers.
+- 2026-11-14 builder-7: refactoring cursor::push; looks good.
+- 2026-11-15 builder-7: benchmarking iter::shrink; waiting on review.
+- 2026-11-16 builder-7: investigating iter::is_full; one flaky test seen.
+- 2026-11-17 builder-7: refactoring cursor::is_full; no blockers.
+- 2026-11-18 builder-7: refactoring metrics::clear; looks good.
+- 2026-11-19 builder-7: pairing on batch::reserve; looks good.
+- 2026-11-20 builder-7: investigating mpsc::extend; no blockers.
+- 2026-11-21 builder-7: pairing on cursor::extend; one flaky test seen.
+- 2026-11-22 builder-7: benchmarking alloc::drain; one flaky test seen.
+- 2026-11-23 builder-7: pairing on iter::extend; waiting on review.
+- 2026-11-24 builder-7: refactoring mpsc::pop; waiting on review.
+- 2026-11-25 builder-7: investigating spsc::push; looks good.
+- 2026-11-26 builder-7: pairing on mpsc::extend; waiting on review.
+- 2026-11-27 builder-7: pairing on cursor::peek; looks good.
+- 2026-11-28 builder-7: refactoring mpsc::clear; one flaky test seen.
+- 2026-11-01 builder-7: benchmarking buffer::peek; waiting on review.
+- 2026-11-02 builder-7: benchmarking alloc::drain; waiting on review.
+- 2026-11-03 builder-7: pairing on drain::shrink; no blockers.
+- 2026-11-04 builder-7: pairing on metrics::reserve; looks good.
+- 2026-11-05 builder-7: benchmarking mpsc::pop; waiting on review.
+- 2026-11-06 builder-7: refactoring buffer::extend; looks good.
+- 2026-11-07 builder-7: investigating alloc::is_empty; looks good.
+- 2026-11-08 builder-7: refactoring iter::reserve; no blockers.
+- 2026-11-09 builder-7: benchmarking buffer::peek; one flaky test seen.
+- 2026-11-10 builder-7: pairing on mpsc::pop; looks good.
+- 2026-11-11 builder-7: investigating spsc::shrink; looks good.
+- 2026-11-12 builder-7: pairing on serde_impl::extend; one flaky test seen.
+- 2026-11-13 builder-7: investigating spsc::shrink; waiting on review.
+- 2026-11-14 builder-7: refactoring serde_impl::is_empty; waiting on review.
+- 2026-11-15 builder-7: refactoring cursor::clear; looks good.
+- 2026-11-16 builder-7: pairing on spsc::drain; one flaky test seen.
+- 2026-11-17 builder-7: pairing on spsc::push; waiting on review.
+- 2026-11-18 builder-7: pairing on spsc::pop; no blockers.
+- 2026-11-19 builder-7: refactoring mpsc::drain; no blockers.
+- 2026-11-20 builder-7: refactoring mpsc::is_full; one flaky test seen.
+- 2026-11-21 builder-7: investigating drain::reserve; waiting on review.
+- 2026-11-22 builder-7: refactoring buffer::clear; no blockers.
+- 2026-11-23 builder-7: benchmarking metrics::push; waiting on review.
+- 2026-11-24 builder-7: investigating spsc::is_empty; looks good.
+- 2026-11-25 builder-7: investigating buffer::peek; looks good.
+- 2026-11-26 builder-7: pairing on drain::peek; no blockers.
+- 2026-11-27 builder-7: refactoring buffer::push; looks good.
+- 2026-11-28 builder-7: investigating drain::clear; one flaky test seen.
+- 2026-11-01 builder-7: pairing on alloc::push; one flaky test seen.
+- 2026-11-02 builder-7: benchmarking spsc::extend; waiting on review.
+- 2026-11-03 builder-7: pairing on buffer::shrink; looks good.
+- 2026-11-04 builder-7: pairing on buffer::is_empty; one flaky test seen.
+- 2026-11-05 builder-7: pairing on spsc::extend; waiting on review.
+- 2026-11-06 builder-7: pairing on serde_impl::push; waiting on review.
+- 2026-11-07 builder-7: investigating buffer::pop; waiting on review.
+- 2026-11-08 builder-7: investigating drain::len; one flaky test seen.
+- 2026-11-09 builder-7: benchmarking metrics::clear; waiting on review.
+- 2026-11-10 builder-7: refactoring serde_impl::pop; waiting on review.
+- 2026-11-11 builder-7: pairing on metrics::shrink; no blockers.
+- 2026-11-12 builder-7: investigating drain::is_empty; looks good.
+- 2026-11-13 builder-7: pairing on iter::shrink; one flaky test seen.
+- 2026-11-14 builder-7: pairing on metrics::is_full; one flaky test seen.
+- 2026-11-15 builder-7: benchmarking spsc::clear; looks good.
+- 2026-11-16 builder-7: benchmarking metrics::extend; waiting on review.
+- 2026-11-17 builder-7: benchmarking iter::peek; looks good.
+- 2026-11-18 builder-7: benchmarking serde_impl::push; looks good.
+- 2026-11-19 builder-7: pairing on serde_impl::clear; no blockers.
+- 2026-11-20 builder-7: benchmarking iter::push; looks good.
+- 2026-11-21 builder-7: refactoring buffer::reserve; looks good.
+- 2026-11-22 builder-7: benchmarking mpsc::len; looks good.
+- 2026-11-23 builder-7: investigating buffer::push; looks good.
+- 2026-11-24 builder-7: refactoring iter::len; looks good.
+- 2026-11-25 builder-7: pairing on buffer::push; waiting on review.
+- 2026-11-26 builder-7: pairing on metrics::shrink; waiting on review.
+- 2026-11-27 builder-7: pairing on buffer::pop; looks good.
+- 2026-11-28 builder-7: investigating batch::drain; looks good.
+- 2026-11-01 builder-7: pairing on drain::shrink; waiting on review.
+- 2026-11-02 builder-7: pairing on batch::shrink; waiting on review.
+- 2026-11-03 builder-7: refactoring iter::peek; looks good.
+- 2026-11-04 builder-7: investigating drain::pop; no blockers.
+- 2026-11-05 builder-7: benchmarking batch::peek; waiting on review.
+- 2026-11-06 builder-7: refactoring metrics::pop; one flaky test seen.
+- 2026-11-07 builder-7: refactoring batch::clear; waiting on review.
+- 2026-11-08 builder-7: benchmarking buffer::len; one flaky test seen.
+- 2026-11-09 builder-7: pairing on batch::peek; waiting on review.
+- 2026-11-10 builder-7: pairing on serde_impl::len; waiting on review.
+- 2026-11-11 builder-7: pairing on cursor::reserve; looks good.
+- 2026-11-12 builder-7: pairing on iter::peek; looks good.
+- 2026-11-13 builder-7: pairing on alloc::pop; no blockers.
+- 2026-11-14 builder-7: benchmarking iter::len; no blockers.
+- 2026-11-15 builder-7: investigating mpsc::pop; no blockers.
+- 2026-11-16 builder-7: benchmarking cursor::extend; no blockers.
+- 2026-11-17 builder-7: benchmarking iter::push; looks good.
+- 2026-11-18 builder-7: investigating mpsc::extend; no blockers.
+- 2026-11-19 builder-7: refactoring metrics::clear; no blockers.
+- 2026-11-20 builder-7: investigating serde_impl::reserve; no blockers.
+
+- 2026-12-03 builder-7: DONE. All 7 DoD rungs complete: tests green, loom test added, security review approved, README and CHANGELOG updated, merged, benchmarks flat.

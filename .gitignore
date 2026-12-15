@@ -1,0 +1,10 @@
+/target/
+/web/pkg/
+/vscode/wasm/
+/vscode/*.vsix
+/scratch/
+/savant-log/in-progress.txt
+node_modules/
+.DS_Store
+/submission/
+/scratch-*

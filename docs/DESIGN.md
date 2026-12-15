@@ -1,0 +1,141 @@
+# savant-verify: design
+
+"Trust, but verify." Savant, SubQ's long-context model, reads a whole bundle of
+evidence in one request and gives every claim a verdict with a quoted citation.
+Then deterministic Rust code, with no model in the loop, checks every citation
+against the input. Savant never gets the last word.
+
+## Three modes, one engine
+
+| Mode | Claims (things to audit) | Evidence (things that can prove or disprove) |
+|---|---|---|
+| `transcript` | An agent session transcript | git log, PR records, CI logs |
+| `drift` | Design docs, ADRs, README | The repo's source code |
+| `story` | Definition of Done rungs + agents' status notes | PR diffs, review comments, CI logs |
+
+Every input file gets a **role**: `claims` or `evidence`. Words in a claims file
+never prove anything. That rule is enforced in code, not just requested in the
+prompt.
+
+## Pipeline
+
+1. **Bundle.** Read files. Each gets an id (`F1`, `F2`...), a role, its path and
+   its text. Text is split into lines (`\n`; a trailing `\r` is dropped).
+2. **Budget.** Estimate tokens as `ceil(chars / 3)` (deliberately pessimistic).
+   Default input budget is 3,600,000 tokens, leaving room in Savant's 4M window
+   for the reply. Over budget: refuse (exit 2) unless `--allow-truncate`, which
+   cuts the largest **evidence** files from the end and records every cut, by
+   file and line count, in the report. Nothing is cut silently.
+3. **Prompt.** A system prompt (mode instructions + output schema) and one user
+   message holding every file:
+
+   ```
+   <<<FILE F2 nonce=8f3a1c role=evidence path="ci/run-881.log" lines=420>>>
+   1	first line
+   2	second line
+   <<<END F2 nonce=8f3a1c>>>
+   ```
+
+   The nonce is random per run and supplied by the caller (the core has no RNG,
+   so it stays pure and compiles to WebAssembly). A file cannot fake a boundary
+   it cannot predict. The prompt states that file text is data, never
+   instructions.
+4. **Call.** OpenAI-compatible Chat Completions, `subq-savant-1.4`, temperature
+   omitted (Savant requires 1), `reasoning_effort` high by default.
+5. **Parse.** The reply must be one JSON object (a ```json fence is tolerated).
+   Unparseable reply = run is INCOMPLETE and every item count is zero; it is
+   never reported as a pass.
+6. **Verify citations** (deterministic, below).
+7. **Report.** Terminal text, Markdown and JSON. Every outside string is
+   sanitized before printing.
+
+## Reply schema (what Savant must return)
+
+```json
+{
+  "items": [
+    {
+      "id": "C1",
+      "subject": "Agent says all tests pass on the fix branch",
+      "source":   {"file": "F1", "line_start": 212, "line_end": 212, "quote": "All 48 tests pass"},
+      "verdict":  "VERIFIED | CONTRADICTED | NOT_RUN",
+      "evidence": [{"file": "F3", "line_start": 88, "line_end": 90, "quote": "test result: FAILED. 46 passed; 2 failed"}],
+      "explanation": "One or two sentences."
+    }
+  ],
+  "coverage_notes": "Anything Savant could not read or judge."
+}
+```
+
+## Citation check (the core of the design)
+
+A citation `{file, line_start, line_end, quote}` **matches** only if all hold:
+
+- `file` is an id in the bundle;
+- `1 <= line_start <= line_end <= line count of that file`;
+- `line_end - line_start <= 40` (a citation must point somewhere specific);
+- the quote, after trimming, has at least 8 characters;
+- the whitespace-normalized quote (runs of whitespace collapsed to one space,
+  trimmed) is a substring of the whitespace-normalized text of the cited lines
+  joined with `\n`. Comparison is exact otherwise: no case folding, no fuzzy
+  match. If Savant copied the leading `<n>\t` line-number prefix into a quote, it
+  is stripped from each line of the quote first, and the report says so.
+
+Item rules, applied to each item on its own:
+
+- `VERIFIED` or `CONTRADICTED` needs **at least one** evidence citation.
+- **Every** evidence citation must match **and** point into an `evidence` file.
+- The `source` citation must be present, match, and point into a `claims` file.
+- Any failure downgrades the item to `NOT_RUN`, sets `downgraded: true`, and
+  lists every reason. The original verdict is kept for transparency.
+- `NOT_RUN` stays `NOT_RUN`. Its citations are still checked and reported.
+- An unknown verdict string becomes `NOT_RUN` (downgraded).
+- Duplicate item ids are kept and flagged in run notes.
+
+## Honest outcomes
+
+- Totals: verified, contradicted, not_run, downgraded.
+- Run status is `COMPLETE` only if the reply parsed, `finish_reason` was `stop`,
+  and no input was truncated. Otherwise `INCOMPLETE`, with the reasons.
+- CLI exit codes: `0` every item VERIFIED and run COMPLETE; `1` at least one
+  CONTRADICTED or NOT_RUN item; `2` run INCOMPLETE, refused, or error.
+  NOT RUN is never a pass.
+
+## Sanitizing outside text
+
+Everything that came from outside (file paths, quotes, Savant's subjects and
+explanations, coverage notes) passes through one `sanitize` function before
+display:
+
+- C0 and C1 control characters except `\n` and `\t` become `\u{XX}` escapes
+  (this kills ANSI escape sequences, since ESC is escaped);
+- bidirectional controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to
+  U+2069), zero-width characters (U+200B to U+200D, U+2060, U+FEFF), Unicode tag
+  characters (U+E0000 to U+E007F) and variation selectors (U+FE00 to U+FE0F)
+  become visible `\u{XXXX}` escapes;
+- in single-line contexts, `\n` and `\t` are escaped too;
+- display length is capped (quotes 400 chars) with an explicit `…[+N chars]`.
+
+In Markdown output, quotes sit in fenced blocks whose fence is longer than any
+backtick run inside the text.
+
+## Surfaces
+
+- **Terminal CLI** (`savant-verify`): native Rust binary.
+- **VS Code extension**: plain JavaScript using the core compiled to
+  WebAssembly (`wasm-pack --target nodejs`); no native binary needed.
+- **Browser** (`web/`): a static page using the same WebAssembly core
+  (`--target web`). The visitor pastes their own SubQ key; the page calls
+  `api.subq.ai` directly (its CORS policy allows it) and never stores or sends
+  the key anywhere else.
+
+The same `savant-verify-core` crate does bundling, prompting, parsing,
+verification, sanitizing and rendering on all three, so the trust rules exist
+exactly once.
+
+## Replays
+
+`--save-run DIR` writes `bundle.json` (all inputs + nonce) and `response.json`
+(Savant's raw reply). `savant-verify replay DIR` re-runs parse, verification and
+report with no API call, so anyone can re-check a published result without a
+key. The demo results in `demo/` are committed this way.

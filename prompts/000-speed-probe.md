@@ -1,0 +1,1 @@
+Throughput probe. Write one Rust file, `scratch/probe.rs`, about 150 lines: a small, well-commented `LineIndex` struct that maps byte offsets to (line, column) pairs and back, with unit tests. Return it as a file block.

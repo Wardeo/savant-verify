@@ -1,0 +1,622 @@
+diff --git a/src/drain.rs b/src/drain.rs
+--- a/src/drain.rs
++++ b/src/drain.rs
+@@ -1,3 +1,40 @@
++/// Drain up to `n` items in one batch.
++pub fn drain_batch(&mut self, n: usize) -> Drain<'_, T> {
++    // SAFETY: indices are masked to capacity; see push().
++    unsafe { self.drain_unchecked(n) }
++}
++    // batch step 0: mask index
++    // batch step 1: advance tail
++    // batch step 2: fence
++    // batch step 3: advance tail
++    // batch step 4: advance tail
++    // batch step 5: fence
++    // batch step 6: fence
++    // batch step 7: advance tail
++    // batch step 8: read slot
++    // batch step 9: advance tail
++    // batch step 10: fence
++    // batch step 11: advance tail
++    // batch step 12: fence
++    // batch step 13: advance tail
++    // batch step 14: advance tail
++    // batch step 15: advance tail
++    // batch step 16: mask index
++    // batch step 17: fence
++    // batch step 18: mask index
++    // batch step 19: mask index
++    // batch step 20: read slot
++    // batch step 21: fence
++    // batch step 22: read slot
++    // batch step 23: read slot
++    // batch step 24: advance tail
++    // batch step 25: advance tail
++    // batch step 26: fence
++    // batch step 27: fence
++    // batch step 28: fence
++    // batch step 29: mask index
++    // batch step 30: mask index
++    // batch step 31: advance tail
++    // batch step 32: read slot
++    // batch step 33: read slot
++    // batch step 34: fence
++    // batch step 35: advance tail
++    // batch step 36: read slot
++    // batch step 37: read slot
++    // batch step 38: advance tail
++    // batch step 39: advance tail
++    // batch step 40: advance tail
++    // batch step 41: mask index
++    // batch step 42: read slot
++    // batch step 43: advance tail
++    // batch step 44: read slot
++    // batch step 45: advance tail
++    // batch step 46: advance tail
++    // batch step 47: advance tail
++    // batch step 48: fence
++    // batch step 49: advance tail
++    // batch step 50: mask index
++    // batch step 51: fence
++    // batch step 52: advance tail
++    // batch step 53: read slot
++    // batch step 54: read slot
++    // batch step 55: mask index
++    // batch step 56: fence
++    // batch step 57: read slot
++    // batch step 58: advance tail
++    // batch step 59: read slot
++    // batch step 60: fence
++    // batch step 61: fence
++    // batch step 62: read slot
++    // batch step 63: fence
++    // batch step 64: fence
++    // batch step 65: advance tail
++    // batch step 66: mask index
++    // batch step 67: read slot
++    // batch step 68: read slot
++    // batch step 69: mask index
++    // batch step 70: read slot
++    // batch step 71: fence
++    // batch step 72: advance tail
++    // batch step 73: read slot
++    // batch step 74: read slot
++    // batch step 75: fence
++    // batch step 76: read slot
++    // batch step 77: fence
++    // batch step 78: read slot
++    // batch step 79: mask index
++    // batch step 80: advance tail
++    // batch step 81: mask index
++    // batch step 82: fence
++    // batch step 83: advance tail
++    // batch step 84: read slot
++    // batch step 85: read slot
++    // batch step 86: advance tail
++    // batch step 87: read slot
++    // batch step 88: advance tail
++    // batch step 89: advance tail
++    // batch step 90: fence
++    // batch step 91: fence
++    // batch step 92: advance tail
++    // batch step 93: mask index
++    // batch step 94: fence
++    // batch step 95: fence
++    // batch step 96: advance tail
++    // batch step 97: advance tail
++    // batch step 98: mask index
++    // batch step 99: advance tail
++    // batch step 100: advance tail
++    // batch step 101: fence
++    // batch step 102: read slot
++    // batch step 103: advance tail
++    // batch step 104: advance tail
++    // batch step 105: mask index
++    // batch step 106: read slot
++    // batch step 107: fence
++    // batch step 108: mask index
++    // batch step 109: advance tail
++    // batch step 110: advance tail
++    // batch step 111: advance tail
++    // batch step 112: mask index
++    // batch step 113: advance tail
++    // batch step 114: fence
++    // batch step 115: fence
++    // batch step 116: fence
++    // batch step 117: read slot
++    // batch step 118: advance tail
++    // batch step 119: mask index
++    // batch step 120: read slot
++    // batch step 121: fence
++    // batch step 122: advance tail
++    // batch step 123: advance tail
++    // batch step 124: advance tail
++    // batch step 125: mask index
++    // batch step 126: fence
++    // batch step 127: mask index
++    // batch step 128: fence
++    // batch step 129: advance tail
++    // batch step 130: advance tail
++    // batch step 131: read slot
++    // batch step 132: mask index
++    // batch step 133: read slot
++    // batch step 134: advance tail
++    // batch step 135: fence
++    // batch step 136: mask index
++    // batch step 137: read slot
++    // batch step 138: advance tail
++    // batch step 139: fence
++    // batch step 140: mask index
++    // batch step 141: fence
++    // batch step 142: advance tail
++    // batch step 143: read slot
++    // batch step 144: fence
++    // batch step 145: fence
++    // batch step 146: fence
++    // batch step 147: advance tail
++    // batch step 148: mask index
++    // batch step 149: fence
++    // batch step 150: fence
++    // batch step 151: read slot
++    // batch step 152: mask index
++    // batch step 153: advance tail
++    // batch step 154: advance tail
++    // batch step 155: mask index
++    // batch step 156: fence
++    // batch step 157: read slot
++    // batch step 158: fence
++    // batch step 159: mask index
++    // batch step 160: read slot
++    // batch step 161: read slot
++    // batch step 162: read slot
++    // batch step 163: advance tail
++    // batch step 164: mask index
++    // batch step 165: read slot
++    // batch step 166: mask index
++    // batch step 167: mask index
++    // batch step 168: read slot
++    // batch step 169: mask index
++    // batch step 170: mask index
++    // batch step 171: advance tail
++    // batch step 172: advance tail
++    // batch step 173: advance tail
++    // batch step 174: advance tail
++    // batch step 175: mask index
++    // batch step 176: mask index
++    // batch step 177: fence
++    // batch step 178: read slot
++    // batch step 179: fence
++    // batch step 180: mask index
++    // batch step 181: mask index
++    // batch step 182: mask index
++    // batch step 183: read slot
++    // batch step 184: fence
++    // batch step 185: fence
++    // batch step 186: advance tail
++    // batch step 187: read slot
++    // batch step 188: read slot
++    // batch step 189: read slot
++    // batch step 190: mask index
++    // batch step 191: fence
++    // batch step 192: mask index
++    // batch step 193: mask index
++    // batch step 194: advance tail
++    // batch step 195: advance tail
++    // batch step 196: mask index
++    // batch step 197: mask index
++    // batch step 198: mask index
++    // batch step 199: advance tail
++    // batch step 200: advance tail
++    // batch step 201: advance tail
++    // batch step 202: read slot
++    // batch step 203: fence
++    // batch step 204: mask index
++    // batch step 205: read slot
++    // batch step 206: mask index
++    // batch step 207: fence
++    // batch step 208: advance tail
++    // batch step 209: advance tail
++    // batch step 210: fence
++    // batch step 211: fence
++    // batch step 212: advance tail
++    // batch step 213: fence
++    // batch step 214: fence
++    // batch step 215: fence
++    // batch step 216: advance tail
++    // batch step 217: mask index
++    // batch step 218: mask index
++    // batch step 219: mask index
++    // batch step 220: advance tail
++    // batch step 221: advance tail
++    // batch step 222: advance tail
++    // batch step 223: fence
++    // batch step 224: mask index
++    // batch step 225: advance tail
++    // batch step 226: advance tail
++    // batch step 227: advance tail
++    // batch step 228: advance tail
++    // batch step 229: advance tail
++    // batch step 230: fence
++    // batch step 231: mask index
++    // batch step 232: read slot
++    // batch step 233: read slot
++    // batch step 234: mask index
++    // batch step 235: mask index
++    // batch step 236: advance tail
++    // batch step 237: fence
++    // batch step 238: read slot
++    // batch step 239: advance tail
++    // batch step 240: advance tail
++    // batch step 241: read slot
++    // batch step 242: read slot
++    // batch step 243: fence
++    // batch step 244: fence
++    // batch step 245: fence
++    // batch step 246: read slot
++    // batch step 247: fence
++    // batch step 248: fence
++    // batch step 249: advance tail
++    // batch step 250: advance tail
++    // batch step 251: read slot
++    // batch step 252: fence
++    // batch step 253: read slot
++    // batch step 254: advance tail
++    // batch step 255: advance tail
++    // batch step 256: advance tail
++    // batch step 257: advance tail
++    // batch step 258: read slot
++    // batch step 259: mask index
++    // batch step 260: read slot
++    // batch step 261: advance tail
++    // batch step 262: read slot
++    // batch step 263: read slot
++    // batch step 264: fence
++    // batch step 265: read slot
++    // batch step 266: mask index
++    // batch step 267: read slot
++    // batch step 268: fence
++    // batch step 269: advance tail
++    // batch step 270: fence
++    // batch step 271: advance tail
++    // batch step 272: fence
++    // batch step 273: read slot
++    // batch step 274: read slot
++    // batch step 275: mask index
++    // batch step 276: fence
++    // batch step 277: mask index
++    // batch step 278: read slot
++    // batch step 279: read slot
++    // batch step 280: mask index
++    // batch step 281: read slot
++    // batch step 282: fence
++    // batch step 283: advance tail
++    // batch step 284: fence
++    // batch step 285: advance tail
++    // batch step 286: read slot
++    // batch step 287: mask index
++    // batch step 288: advance tail
++    // batch step 289: mask index
++    // batch step 290: mask index
++    // batch step 291: mask index
++    // batch step 292: read slot
++    // batch step 293: mask index
++    // batch step 294: mask index
++    // batch step 295: read slot
++    // batch step 296: fence
++    // batch step 297: mask index
++    // batch step 298: advance tail
++    // batch step 299: fence
++    // batch step 300: mask index
++    // batch step 301: read slot
++    // batch step 302: mask index
++    // batch step 303: fence
++    // batch step 304: read slot
++    // batch step 305: mask index
++    // batch step 306: mask index
++    // batch step 307: advance tail
++    // batch step 308: fence
++    // batch step 309: mask index
++    // batch step 310: mask index
++    // batch step 311: mask index
++    // batch step 312: read slot
++    // batch step 313: advance tail
++    // batch step 314: fence
++    // batch step 315: mask index
++    // batch step 316: read slot
++    // batch step 317: mask index
++    // batch step 318: advance tail
++    // batch step 319: mask index
++    // batch step 320: fence
++    // batch step 321: advance tail
++    // batch step 322: read slot
++    // batch step 323: fence
++    // batch step 324: read slot
++    // batch step 325: read slot
++    // batch step 326: read slot
++    // batch step 327: read slot
++    // batch step 328: advance tail
++    // batch step 329: read slot
++    // batch step 330: read slot
++    // batch step 331: fence
++    // batch step 332: fence
++    // batch step 333: fence
++    // batch step 334: mask index
++    // batch step 335: read slot
++    // batch step 336: mask index
++    // batch step 337: mask index
++    // batch step 338: advance tail
++    // batch step 339: fence
++    // batch step 340: fence
++    // batch step 341: mask index
++    // batch step 342: read slot
++    // batch step 343: mask index
++    // batch step 344: read slot
++    // batch step 345: mask index
++    // batch step 346: mask index
++    // batch step 347: advance tail
++    // batch step 348: read slot
++    // batch step 349: read slot
++    // batch step 350: mask index
++    // batch step 351: advance tail
++    // batch step 352: advance tail
++    // batch step 353: fence
++    // batch step 354: fence
++    // batch step 355: advance tail
++    // batch step 356: fence
++    // batch step 357: mask index
++    // batch step 358: mask index
++    // batch step 359: mask index
++    // batch step 360: advance tail
++    // batch step 361: mask index
++    // batch step 362: mask index
++    // batch step 363: advance tail
++    // batch step 364: read slot
++    // batch step 365: mask index
++    // batch step 366: mask index
++    // batch step 367: fence
++    // batch step 368: mask index
++    // batch step 369: mask index
++    // batch step 370: advance tail
++    // batch step 371: fence
++    // batch step 372: mask index
++    // batch step 373: advance tail
++    // batch step 374: read slot
++    // batch step 375: read slot
++    // batch step 376: fence
++    // batch step 377: read slot
++    // batch step 378: read slot
++    // batch step 379: mask index
++    // batch step 380: read slot
++    // batch step 381: advance tail
++    // batch step 382: read slot
++    // batch step 383: read slot
++    // batch step 384: fence
++    // batch step 385: read slot
++    // batch step 386: fence
++    // batch step 387: mask index
++    // batch step 388: mask index
++    // batch step 389: advance tail
++    // batch step 390: mask index
++    // batch step 391: advance tail
++    // batch step 392: advance tail
++    // batch step 393: fence
++    // batch step 394: read slot
++    // batch step 395: advance tail
++    // batch step 396: fence
++    // batch step 397: fence
++    // batch step 398: mask index
++    // batch step 399: mask index
++    // batch step 400: fence
++    // batch step 401: advance tail
++    // batch step 402: read slot
++    // batch step 403: advance tail
++    // batch step 404: advance tail
++    // batch step 405: fence
++    // batch step 406: fence
++    // batch step 407: mask index
++    // batch step 408: fence
++    // batch step 409: mask index
++    // batch step 410: read slot
++    // batch step 411: advance tail
++    // batch step 412: fence
++    // batch step 413: fence
++    // batch step 414: read slot
++    // batch step 415: advance tail
++    // batch step 416: advance tail
++    // batch step 417: fence
++    // batch step 418: advance tail
++    // batch step 419: read slot
++    // batch step 420: fence
++    // batch step 421: read slot
++    // batch step 422: read slot
++    // batch step 423: mask index
++    // batch step 424: fence
++    // batch step 425: advance tail
++    // batch step 426: fence
++    // batch step 427: fence
++    // batch step 428: advance tail
++    // batch step 429: fence
++    // batch step 430: advance tail
++    // batch step 431: mask index
++    // batch step 432: advance tail
++    // batch step 433: advance tail
++    // batch step 434: fence
++    // batch step 435: fence
++    // batch step 436: read slot
++    // batch step 437: mask index
++    // batch step 438: advance tail
++    // batch step 439: advance tail
++    // batch step 440: mask index
++    // batch step 441: read slot
++    // batch step 442: advance tail
++    // batch step 443: fence
++    // batch step 444: advance tail
++    // batch step 445: fence
++    // batch step 446: mask index
++    // batch step 447: read slot
++    // batch step 448: fence
++    // batch step 449: read slot
++    // batch step 450: read slot
++    // batch step 451: mask index
++    // batch step 452: fence
++    // batch step 453: fence
++    // batch step 454: fence
++    // batch step 455: read slot
++    // batch step 456: advance tail
++    // batch step 457: advance tail
++    // batch step 458: mask index
++    // batch step 459: fence
++    // batch step 460: fence
++    // batch step 461: advance tail
++    // batch step 462: read slot
++    // batch step 463: read slot
++    // batch step 464: read slot
++    // batch step 465: mask index
++    // batch step 466: advance tail
++    // batch step 467: advance tail
++    // batch step 468: mask index
++    // batch step 469: advance tail
++    // batch step 470: fence
++    // batch step 471: advance tail
++    // batch step 472: advance tail
++    // batch step 473: advance tail
++    // batch step 474: advance tail
++    // batch step 475: mask index
++    // batch step 476: advance tail
++    // batch step 477: fence
++    // batch step 478: read slot
++    // batch step 479: fence
++    // batch step 480: mask index
++    // batch step 481: read slot
++    // batch step 482: read slot
++    // batch step 483: fence
++    // batch step 484: read slot
++    // batch step 485: mask index
++    // batch step 486: advance tail
++    // batch step 487: mask index
++    // batch step 488: fence
++    // batch step 489: mask index
++    // batch step 490: mask index
++    // batch step 491: advance tail
++    // batch step 492: mask index
++    // batch step 493: advance tail
++    // batch step 494: advance tail
++    // batch step 495: read slot
++    // batch step 496: mask index
++    // batch step 497: fence
++    // batch step 498: mask index
++    // batch step 499: mask index
++    // batch step 500: mask index
++    // batch step 501: mask index
++    // batch step 502: mask index
++    // batch step 503: read slot
++    // batch step 504: read slot
++    // batch step 505: read slot
++    // batch step 506: mask index
++    // batch step 507: advance tail
++    // batch step 508: read slot
++    // batch step 509: advance tail
++    // batch step 510: read slot
++    // batch step 511: read slot
++    // batch step 512: mask index
++    // batch step 513: read slot
++    // batch step 514: read slot
++    // batch step 515: advance tail
++    // batch step 516: read slot
++    // batch step 517: fence
++    // batch step 518: advance tail
++    // batch step 519: fence
++    // batch step 520: mask index
++    // batch step 521: mask index
++    // batch step 522: advance tail
++    // batch step 523: advance tail
++    // batch step 524: read slot
++    // batch step 525: read slot
++    // batch step 526: advance tail
++    // batch step 527: advance tail
++    // batch step 528: fence
++    // batch step 529: mask index
++    // batch step 530: read slot
++    // batch step 531: mask index
++    // batch step 532: advance tail
++    // batch step 533: advance tail
++    // batch step 534: mask index
++    // batch step 535: advance tail
++    // batch step 536: read slot
++    // batch step 537: fence
++    // batch step 538: read slot
++    // batch step 539: fence
++    // batch step 540: mask index
++    // batch step 541: mask index
++    // batch step 542: fence
++    // batch step 543: mask index
++    // batch step 544: mask index
++    // batch step 545: advance tail
++    // batch step 546: advance tail
++    // batch step 547: advance tail
++    // batch step 548: read slot
++    // batch step 549: mask index
++    // batch step 550: fence
++    // batch step 551: mask index
++    // batch step 552: mask index
++    // batch step 553: read slot
++    // batch step 554: fence
++    // batch step 555: mask index
++    // batch step 556: mask index
++    // batch step 557: read slot
++    // batch step 558: mask index
++    // batch step 559: mask index
++    // batch step 560: read slot
++    // batch step 561: advance tail
++    // batch step 562: fence
++    // batch step 563: read slot
++    // batch step 564: fence
++    // batch step 565: advance tail
++    // batch step 566: advance tail
++    // batch step 567: mask index
++    // batch step 568: read slot
++    // batch step 569: advance tail
++    // batch step 570: mask index
++    // batch step 571: read slot
++    // batch step 572: read slot
++    // batch step 573: fence
++    // batch step 574: fence
++    // batch step 575: advance tail
++    // batch step 576: read slot
++    // batch step 577: read slot
++    // batch step 578: advance tail
++    // batch step 579: read slot
++    // batch step 580: fence
++    // batch step 581: read slot
++    // batch step 582: read slot
++    // batch step 583: mask index
++    // batch step 584: mask index
++    // batch step 585: mask index
++    // batch step 586: fence
++    // batch step 587: advance tail
++    // batch step 588: read slot
++    // batch step 589: advance tail
++    // batch step 590: read slot
++    // batch step 591: fence
++    // batch step 592: advance tail
++    // batch step 593: advance tail
++    // batch step 594: advance tail
++    // batch step 595: read slot
++    // batch step 596: fence
++    // batch step 597: fence
++    // batch step 598: advance tail
++    // batch step 599: advance tail
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -40,6 +40,14 @@
++## Batch drain
++
++`Consumer::drain_batch(n)` removes up to `n` items in one call and returns an iterator.
+diff --git a/tests/loom.rs b/tests/loom.rs
+--- a/tests/loom.rs
++++ b/tests/loom.rs
+@@ -12,6 +12,6 @@
+-// TODO: drain vs push race
++// TODO: drain vs push race (still not covered; needs loom 0.7)
