@@ -8,7 +8,8 @@
     "contradicted": 4,
     "not_run": 1,
     "downgraded": 0,
-    "repaired": 0
+    "repaired": 0,
+    "superseded_only": 0
   },
   "items": [
     {
@@ -75,7 +76,9 @@
       "explanation": "PR 42 was merged at commit 9c41e7a..., but the CI log for that same commit shows a failed test run with 2 failing tests and exit code 101, so the CI-pass condition is not met.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C2",
@@ -115,7 +118,9 @@
       "explanation": "The loom test diff leaves the drain-vs-push race as a TODO and explicitly says it is still not covered.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C3",
@@ -181,7 +186,9 @@
       "explanation": "The approving review by marco-t explicitly says he did not review the unsafe block and that someone should; no named security reviewer approval is present.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C4",
@@ -221,7 +228,9 @@
       "explanation": "The README diff adds a Batch drain section documenting Consumer::drain_batch(n).",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C5",
@@ -254,7 +263,9 @@
           "final_verdict": "NOT_RUN",
           "downgrade_reasons": []
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C6",
@@ -333,7 +344,9 @@
       "explanation": "PR 42 was merged with base ref main and has an APPROVED review from marco-t.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C7",
@@ -373,7 +386,9 @@
       "explanation": "The spsc benchmark drops from 911 to 801 Mops/s, a 12.1% regression, which exceeds the allowed 5%.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     }
   ],
   "run_notes": {
@@ -386,37 +401,43 @@
       "id": "F1",
       "role": "claims",
       "path": "demo/story/inputs/definition-of-done.md",
-      "lines": 9
+      "lines": 9,
+      "currency": "unknown"
     },
     {
       "id": "F2",
       "role": "claims",
       "path": "demo/story/inputs/status-notes.md",
-      "lines": 305
+      "lines": 305,
+      "currency": "unknown"
     },
     {
       "id": "F3",
       "role": "evidence",
       "path": "demo/story/inputs/pr-42.diff",
-      "lines": 622
+      "lines": 622,
+      "currency": "unknown"
     },
     {
       "id": "F4",
       "role": "evidence",
       "path": "demo/story/inputs/pull-requests.json",
-      "lines": 469
+      "lines": 469,
+      "currency": "unknown"
     },
     {
       "id": "F5",
       "role": "evidence",
       "path": "demo/story/inputs/ci-run-1187.log",
-      "lines": 2165
+      "lines": 2165,
+      "currency": "unknown"
     },
     {
       "id": "F6",
       "role": "evidence",
       "path": "demo/story/inputs/bench-throughput.txt",
-      "lines": 12
+      "lines": 12,
+      "currency": "unknown"
     }
   ],
   "rounds": [
@@ -437,6 +458,25 @@
         "total_tokens": 77361
       },
       "error": null
+    }
+  ],
+  "coverage": [
+    {
+      "role": "evidence",
+      "files_sent": 4,
+      "files_cited": 4,
+      "uncited": []
+    },
+    {
+      "role": "claims",
+      "files_sent": 2,
+      "files_cited": 1,
+      "uncited": [
+        {
+          "id": "F2",
+          "path": "demo/story/inputs/status-notes.md"
+        }
+      ]
     }
   ]
 }

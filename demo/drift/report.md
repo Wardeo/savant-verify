@@ -1023,6 +1023,90 @@ directories. This behavior is disabled by default.
 
 Audited 25 concrete promises from README.md, GUIDE.md and FAQ.md against the supplied evidence files. Four show drift: the scope of `-uuu`, the semantics of `-w`, the meaning of `--no-encoding`, and the stale `--type-list` example for `make`. Installation, release timing, licensing and Rust-version claims were omitted because they are not checkable from the provided evidence.\u{0A}Skipped inputs (…[+3133 chars]
 
+## Coverage
+
+**Coverage: 13 of 88 evidence files cited**
+
+Uncited evidence files (75):
+
+- F5 crates/cli/src/escape.rs
+- F6 crates/cli/src/hostname.rs
+- F7 crates/cli/src/human.rs
+- F8 crates/cli/src/lib.rs
+- F9 crates/cli/src/pattern.rs
+- F10 crates/cli/src/process.rs
+- F11 crates/cli/src/wtr.rs
+- F12 crates/core/flags/complete/bash.rs
+- F13 crates/core/flags/complete/fish.rs
+- F14 crates/core/flags/complete/mod.rs
+- F15 crates/core/flags/complete/powershell.rs
+- F16 crates/core/flags/complete/zsh.rs
+- F19 crates/core/flags/doc/help.rs
+- F20 crates/core/flags/doc/man.rs
+- F21 crates/core/flags/doc/mod.rs
+- F22 crates/core/flags/doc/version.rs
+- F25 crates/core/flags/mod.rs
+- F27 crates/core/haystack.rs
+- F28 crates/core/logger.rs
+- F29 crates/core/main.rs
+- F30 crates/core/messages.rs
+- F32 crates/globset/benches/bench.rs
+- F33 crates/globset/src/fnv.rs
+- F34 crates/globset/src/glob.rs
+- F35 crates/globset/src/lib.rs
+- F36 crates/globset/src/pathutil.rs
+- F37 crates/globset/src/serde_impl.rs
+- F38 crates/grep/examples/simplegrep.rs
+- F39 crates/grep/src/lib.rs
+- F40 crates/ignore/examples/walk.rs
+- F43 crates/ignore/src/gitignore.rs
+- F44 crates/ignore/src/lib.rs
+- F45 crates/ignore/src/overrides.rs
+- F46 crates/ignore/src/pathutil.rs
+- F48 crates/ignore/src/walk.rs
+- F49 crates/ignore/tests/gitignore_matched_path_or_any_parents_tests.rs
+- F50 crates/matcher/src/interpolate.rs
+- F51 crates/matcher/src/lib.rs
+- F52 crates/matcher/tests/test_matcher.rs
+- F53 crates/matcher/tests/tests.rs
+- F54 crates/matcher/tests/util.rs
+- F55 crates/pcre2/src/error.rs
+- F56 crates/pcre2/src/lib.rs
+- F57 crates/pcre2/src/matcher.rs
+- F59 crates/printer/src/counter.rs
+- F60 crates/printer/src/hyperlink.rs
+- F61 crates/printer/src/hyperlink_aliases.rs
+- F62 crates/printer/src/json.rs
+- F63 crates/printer/src/jsont.rs
+- F64 crates/printer/src/lib.rs
+- F65 crates/printer/src/macros.rs
+- F66 crates/printer/src/path.rs
+- F67 crates/printer/src/standard.rs
+- F68 crates/printer/src/stats.rs
+- F69 crates/printer/src/summary.rs
+- F70 crates/printer/src/util.rs
+- F71 crates/regex/src/ast.rs
+- F72 crates/regex/src/ban.rs
+- F74 crates/regex/src/error.rs
+- F75 crates/regex/src/lib.rs
+- F76 crates/regex/src/literal.rs
+- F77 crates/regex/src/matcher.rs
+- F78 crates/regex/src/non_matching.rs
+- F79 crates/regex/src/strip.rs
+- F80 crates/searcher/examples/search-stdin.rs
+- F81 crates/searcher/src/lib.rs
+- F82 crates/searcher/src/line_buffer.rs
+- F83 crates/searcher/src/lines.rs
+- F84 crates/searcher/src/macros.rs
+- F85 crates/searcher/src/searcher/core.rs
+- F86 crates/searcher/src/searcher/glue.rs
+- F87 crates/searcher/src/searcher/mmap.rs
+- F89 crates/searcher/src/sink.rs
+- F90 crates/searcher/src/testutil.rs
+- F91 build.rs
+
+**Coverage: 3 of 3 claims files cited**
+
 ## Files
 
 - F1 claims README.md (524 lines)

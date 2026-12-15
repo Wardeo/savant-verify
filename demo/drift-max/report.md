@@ -1587,6 +1587,129 @@ Quote:
 
 Skipped inputs (56):\u{0A}  - [extension not in --ext list] crates/cli/Cargo.toml\u{0A}  - [extension not in --ext list] crates/cli/LICENSE-MIT\u{0A}  - [extension not in --ext list] crates/cli/README.md\u{0A}  - [extension not in --ext list] crates/cli/UNLICENSE\u{0A}  - [extension not in --ext list] crates/core/README.md\u{0A}  - [extension not in --ext list] crates/core/flags/complete/encodings…[+3292 chars]
 
+## Coverage
+
+**Coverage: 22 of 220 evidence files cited**
+
+Uncited evidence files (198):
+
+- F17 crates/cli/src/escape.rs
+- F18 crates/cli/src/hostname.rs
+- F19 crates/cli/src/human.rs
+- F20 crates/cli/src/lib.rs
+- F21 crates/cli/src/pattern.rs
+- F22 crates/cli/src/process.rs
+- F23 crates/cli/src/wtr.rs
+- F24 crates/core/flags/complete/bash.rs
+- F25 crates/core/flags/complete/fish.rs
+- F26 crates/core/flags/complete/mod.rs
+- F27 crates/core/flags/complete/powershell.rs
+- F28 crates/core/flags/complete/zsh.rs
+- F31 crates/core/flags/doc/help.rs
+- F32 crates/core/flags/doc/man.rs
+- F33 crates/core/flags/doc/mod.rs
+- F34 crates/core/flags/doc/version.rs
+- F37 crates/core/flags/mod.rs
+- F39 crates/core/haystack.rs
+- F40 crates/core/logger.rs
+- F42 crates/core/messages.rs
+- F44 crates/globset/benches/bench.rs
+- F45 crates/globset/src/fnv.rs
+- F48 crates/globset/src/pathutil.rs
+- F49 crates/globset/src/serde_impl.rs
+- F50 crates/grep/examples/simplegrep.rs
+- F51 crates/grep/src/lib.rs
+- F52 crates/ignore/examples/walk.rs
+- F56 crates/ignore/src/lib.rs
+- F57 crates/ignore/src/overrides.rs
+- F58 crates/ignore/src/pathutil.rs
+- F61 crates/ignore/tests/gitignore_matched_path_or_any_parents_tests.rs
+- F62 crates/matcher/src/interpolate.rs
+- F63 crates/matcher/src/lib.rs
+- F64 crates/matcher/tests/test_matcher.rs
+- F65 crates/matcher/tests/tests.rs
+- F66 crates/matcher/tests/util.rs
+- F67 crates/pcre2/src/error.rs
+- F68 crates/pcre2/src/lib.rs
+- F69 crates/pcre2/src/matcher.rs
+- F71 crates/printer/src/counter.rs
+- F72 crates/printer/src/hyperlink.rs
+- F73 crates/printer/src/hyperlink_aliases.rs
+- F74 crates/printer/src/json.rs
+- F75 crates/printer/src/jsont.rs
+- F76 crates/printer/src/lib.rs
+- F77 crates/printer/src/macros.rs
+- F78 crates/printer/src/path.rs
+- F80 crates/printer/src/stats.rs
+- F82 crates/printer/src/util.rs
+- F83 crates/regex/src/ast.rs
+- F84 crates/regex/src/ban.rs
+- F86 crates/regex/src/error.rs
+- F87 crates/regex/src/lib.rs
+- F88 crates/regex/src/literal.rs
+- F90 crates/regex/src/non_matching.rs
+- F91 crates/regex/src/strip.rs
+- F92 crates/searcher/examples/search-stdin.rs
+- F93 crates/searcher/src/lib.rs
+- F94 crates/searcher/src/line_buffer.rs
+- F95 crates/searcher/src/lines.rs
+- F96 crates/searcher/src/macros.rs
+- F97 crates/searcher/src/searcher/core.rs
+- F98 crates/searcher/src/searcher/glue.rs
+- F99 crates/searcher/src/searcher/mmap.rs
+- F101 crates/searcher/src/sink.rs
+- F102 crates/searcher/src/testutil.rs
+- F103 tests/binary.rs
+- F104 tests/feature.rs
+- F105 tests/hay.rs
+- F106 tests/json.rs
+- F107 tests/macros.rs
+- F108 tests/misc.rs
+- F109 tests/multiline.rs
+- F110 tests/regression.rs
+- F111 tests/tests.rs
+- F112 tests/util.rs
+- F113 build.rs
+- F114 src/builders.rs
+- F115 src/bytes.rs
+- F116 src/error.rs
+- F117 src/find_byte.rs
+- F119 src/pattern.rs
+- F120 src/regex/bytes.rs
+- F121 src/regex/mod.rs
+- F122 src/regex/string.rs
+- F123 src/regexset/bytes.rs
+- F124 src/regexset/mod.rs
+- F125 src/regexset/string.rs
+- F126 src/dfa/accel.rs
+- F127 src/dfa/automaton.rs
+- F128 src/dfa/dense.rs
+- F129 src/dfa/determinize.rs
+- F130 src/dfa/minimize.rs
+- F131 src/dfa/mod.rs
+- F132 src/dfa/onepass.rs
+- F133 src/dfa/regex.rs
+- F134 src/dfa/remapper.rs
+- F135 src/dfa/search.rs
+- F136 src/dfa/sparse.rs
+- F137 src/dfa/special.rs
+- ... and 98 more not shown; report.json lists all of them
+
+**Coverage: 5 of 15 claims files cited**
+
+Uncited claims files (10):
+
+- F5 crates/cli/README.md
+- F6 crates/core/README.md
+- F8 crates/grep/README.md
+- F9 crates/ignore/README.md
+- F10 crates/matcher/README.md
+- F11 crates/pcre2/README.md
+- F12 crates/printer/README.md
+- F13 crates/regex/README.md
+- F14 crates/searcher/README.md
+- F15 /deps/regex/README.md
+
 ## Files
 
 - F1 claims README.md (524 lines)

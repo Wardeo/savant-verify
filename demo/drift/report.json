@@ -8,7 +8,8 @@
     "contradicted": 4,
     "not_run": 1,
     "downgraded": 1,
-    "repaired": 9
+    "repaired": 9,
+    "superseded_only": 0
   },
   "items": [
     {
@@ -49,7 +50,9 @@
       "explanation": "The README says `-uuu` disables all automatic filtering. The flag documentation says `-uuu` still skips symbolic links and suppresses binary matches unless `--follow` or `--text` is also given. This is drift in the documented scope of `-uuu`.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C2",
@@ -89,7 +92,9 @@
       "explanation": "The guide promises full word-boundary wrapping (`\\b(?:pattern)\\b`), but the implementation wraps patterns with half word boundaries (`WordStartHalf`/`WordEndHalf`). The behavior differs for patterns that begin or end with non-word characters.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C3",
@@ -154,7 +159,9 @@
             "evidence citation 2: hint: the exact quote does appear in F18 at line 1603 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C4",
@@ -194,7 +201,9 @@
       "explanation": "The guide's example shows expanded literal names and omits the `.am`/`.in` patterns. The actual built-in `make` type uses bracketed case globs and includes more patterns, so the documented example output is stale.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C5",
@@ -244,7 +253,9 @@
             "evidence citation 1: hint: the exact quote does appear in F18 at line 5256 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C6",
@@ -284,7 +295,9 @@
       "explanation": "The decompression command table contains commands for every format named in the README (and also `uncompress` for `.Z`).",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C7",
@@ -337,7 +350,9 @@
       "explanation": "Custom ignore files (`.rgignore`) are checked before `.ignore`, which is checked before `.gitignore`, matching the guide's precedence order.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C8",
@@ -387,7 +402,9 @@
             "evidence citation 1: hint: the exact quote does appear in F17 at line 84 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C9",
@@ -437,7 +454,9 @@
             "evidence citation 1: hint: this quote does not appear anywhere in F17"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C10",
@@ -487,7 +506,9 @@
             "evidence citation 1: hint: this quote does not appear anywhere in F17"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C11",
@@ -527,7 +548,9 @@
       "explanation": "The preprocessor command is spawned with the path as an argument and the file opened as stdin.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C12",
@@ -587,7 +610,9 @@
             "repair round 2 did not return this item; kept earlier version"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C13",
@@ -627,7 +652,9 @@
       "explanation": "The flag documentation says the same: type settings are not persisted across invocations.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C14",
@@ -677,7 +704,9 @@
             "evidence citation 1: hint: the exact quote does appear in F47 at line 381 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C15",
@@ -717,7 +746,9 @@
       "explanation": "The `--replace` documentation explicitly says no ripgrep flag modifies files.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C16",
@@ -793,7 +824,9 @@
             "evidence citation 1: hint: the exact quote does appear in F23 at line 1150 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C17",
@@ -833,7 +866,9 @@
       "explanation": "The flag documentation confirms the same one/two/three `-u` equivalences.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C18",
@@ -886,7 +921,9 @@
       "explanation": "The accepted color choices and the `Auto` default match the FAQ.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C19",
@@ -936,7 +973,9 @@
             "evidence citation 1: hint: this quote does not appear anywhere in F58"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C20",
@@ -976,7 +1015,9 @@
       "explanation": "When a sort mode is present, ripgrep forces the thread count to one.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C21",
@@ -1016,7 +1057,9 @@
       "explanation": "The `--null` documentation confirms NUL termination after printed paths and the `xargs` use case.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C22",
@@ -1056,7 +1099,9 @@
       "explanation": "The searcher documentation describes the mmap/slice strategy as checking only the first few KB plus match regions, while the reader strategy checks the whole buffer.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C23",
@@ -1096,7 +1141,9 @@
       "explanation": "The searcher's BOM-sniffing option is enabled by default and seamlessly searches UTF-16 input.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C24",
@@ -1159,7 +1206,9 @@
             "evidence citation 2: hint: the exact quote does appear in F18 at line 1603 (one match), so this looks like a line-number slip; the verdict still stands as NOT RUN"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C25",
@@ -1199,7 +1248,9 @@
       "explanation": "The `--follow` documentation states that following links is disabled by default.",
       "missing_evidence": null,
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     }
   ],
   "run_notes": {
@@ -1212,547 +1263,638 @@
       "id": "F1",
       "role": "claims",
       "path": "README.md",
-      "lines": 524
+      "lines": 524,
+      "currency": "unknown"
     },
     {
       "id": "F2",
       "role": "claims",
       "path": "GUIDE.md",
-      "lines": 1022
+      "lines": 1022,
+      "currency": "unknown"
     },
     {
       "id": "F3",
       "role": "claims",
       "path": "FAQ.md",
-      "lines": 1046
+      "lines": 1046,
+      "currency": "unknown"
     },
     {
       "id": "F4",
       "role": "evidence",
       "path": "crates/cli/src/decompress.rs",
-      "lines": 530
+      "lines": 530,
+      "currency": "unknown"
     },
     {
       "id": "F5",
       "role": "evidence",
       "path": "crates/cli/src/escape.rs",
-      "lines": 159
+      "lines": 159,
+      "currency": "unknown"
     },
     {
       "id": "F6",
       "role": "evidence",
       "path": "crates/cli/src/hostname.rs",
-      "lines": 85
+      "lines": 85,
+      "currency": "unknown"
     },
     {
       "id": "F7",
       "role": "evidence",
       "path": "crates/cli/src/human.rs",
-      "lines": 149
+      "lines": 149,
+      "currency": "unknown"
     },
     {
       "id": "F8",
       "role": "evidence",
       "path": "crates/cli/src/lib.rs",
-      "lines": 295
+      "lines": 295,
+      "currency": "unknown"
     },
     {
       "id": "F9",
       "role": "evidence",
       "path": "crates/cli/src/pattern.rs",
-      "lines": 181
+      "lines": 181,
+      "currency": "unknown"
     },
     {
       "id": "F10",
       "role": "evidence",
       "path": "crates/cli/src/process.rs",
-      "lines": 316
+      "lines": 316,
+      "currency": "unknown"
     },
     {
       "id": "F11",
       "role": "evidence",
       "path": "crates/cli/src/wtr.rs",
-      "lines": 149
+      "lines": 149,
+      "currency": "unknown"
     },
     {
       "id": "F12",
       "role": "evidence",
       "path": "crates/core/flags/complete/bash.rs",
-      "lines": 107
+      "lines": 107,
+      "currency": "unknown"
     },
     {
       "id": "F13",
       "role": "evidence",
       "path": "crates/core/flags/complete/fish.rs",
-      "lines": 68
+      "lines": 68,
+      "currency": "unknown"
     },
     {
       "id": "F14",
       "role": "evidence",
       "path": "crates/core/flags/complete/mod.rs",
-      "lines": 10
+      "lines": 10,
+      "currency": "unknown"
     },
     {
       "id": "F15",
       "role": "evidence",
       "path": "crates/core/flags/complete/powershell.rs",
-      "lines": 86
+      "lines": 86,
+      "currency": "unknown"
     },
     {
       "id": "F16",
       "role": "evidence",
       "path": "crates/core/flags/complete/zsh.rs",
-      "lines": 23
+      "lines": 23,
+      "currency": "unknown"
     },
     {
       "id": "F17",
       "role": "evidence",
       "path": "crates/core/flags/config.rs",
-      "lines": 170
+      "lines": 170,
+      "currency": "unknown"
     },
     {
       "id": "F18",
       "role": "evidence",
       "path": "crates/core/flags/defs.rs",
-      "lines": 7675
+      "lines": 7675,
+      "currency": "unknown"
     },
     {
       "id": "F19",
       "role": "evidence",
       "path": "crates/core/flags/doc/help.rs",
-      "lines": 259
+      "lines": 259,
+      "currency": "unknown"
     },
     {
       "id": "F20",
       "role": "evidence",
       "path": "crates/core/flags/doc/man.rs",
-      "lines": 110
+      "lines": 110,
+      "currency": "unknown"
     },
     {
       "id": "F21",
       "role": "evidence",
       "path": "crates/core/flags/doc/mod.rs",
-      "lines": 38
+      "lines": 38,
+      "currency": "unknown"
     },
     {
       "id": "F22",
       "role": "evidence",
       "path": "crates/core/flags/doc/version.rs",
-      "lines": 177
+      "lines": 177,
+      "currency": "unknown"
     },
     {
       "id": "F23",
       "role": "evidence",
       "path": "crates/core/flags/hiargs.rs",
-      "lines": 1471
+      "lines": 1471,
+      "currency": "unknown"
     },
     {
       "id": "F24",
       "role": "evidence",
       "path": "crates/core/flags/lowargs.rs",
-      "lines": 758
+      "lines": 758,
+      "currency": "unknown"
     },
     {
       "id": "F25",
       "role": "evidence",
       "path": "crates/core/flags/mod.rs",
-      "lines": 302
+      "lines": 302,
+      "currency": "unknown"
     },
     {
       "id": "F26",
       "role": "evidence",
       "path": "crates/core/flags/parse.rs",
-      "lines": 476
+      "lines": 476,
+      "currency": "unknown"
     },
     {
       "id": "F27",
       "role": "evidence",
       "path": "crates/core/haystack.rs",
-      "lines": 160
+      "lines": 160,
+      "currency": "unknown"
     },
     {
       "id": "F28",
       "role": "evidence",
       "path": "crates/core/logger.rs",
-      "lines": 72
+      "lines": 72,
+      "currency": "unknown"
     },
     {
       "id": "F29",
       "role": "evidence",
       "path": "crates/core/main.rs",
-      "lines": 483
+      "lines": 483,
+      "currency": "unknown"
     },
     {
       "id": "F30",
       "role": "evidence",
       "path": "crates/core/messages.rs",
-      "lines": 139
+      "lines": 139,
+      "currency": "unknown"
     },
     {
       "id": "F31",
       "role": "evidence",
       "path": "crates/core/search.rs",
-      "lines": 447
+      "lines": 447,
+      "currency": "unknown"
     },
     {
       "id": "F32",
       "role": "evidence",
       "path": "crates/globset/benches/bench.rs",
-      "lines": 113
+      "lines": 113,
+      "currency": "unknown"
     },
     {
       "id": "F33",
       "role": "evidence",
       "path": "crates/globset/src/fnv.rs",
-      "lines": 30
+      "lines": 30,
+      "currency": "unknown"
     },
     {
       "id": "F34",
       "role": "evidence",
       "path": "crates/globset/src/glob.rs",
-      "lines": 1558
+      "lines": 1558,
+      "currency": "unknown"
     },
     {
       "id": "F35",
       "role": "evidence",
       "path": "crates/globset/src/lib.rs",
-      "lines": 1022
+      "lines": 1022,
+      "currency": "unknown"
     },
     {
       "id": "F36",
       "role": "evidence",
       "path": "crates/globset/src/pathutil.rs",
-      "lines": 129
+      "lines": 129,
+      "currency": "unknown"
     },
     {
       "id": "F37",
       "role": "evidence",
       "path": "crates/globset/src/serde_impl.rs",
-      "lines": 128
+      "lines": 128,
+      "currency": "unknown"
     },
     {
       "id": "F38",
       "role": "evidence",
       "path": "crates/grep/examples/simplegrep.rs",
-      "lines": 69
+      "lines": 69,
+      "currency": "unknown"
     },
     {
       "id": "F39",
       "role": "evidence",
       "path": "crates/grep/src/lib.rs",
-      "lines": 21
+      "lines": 21,
+      "currency": "unknown"
     },
     {
       "id": "F40",
       "role": "evidence",
       "path": "crates/ignore/examples/walk.rs",
-      "lines": 64
+      "lines": 64,
+      "currency": "unknown"
     },
     {
       "id": "F41",
       "role": "evidence",
       "path": "crates/ignore/src/default_types.rs",
-      "lines": 351
+      "lines": 351,
+      "currency": "unknown"
     },
     {
       "id": "F42",
       "role": "evidence",
       "path": "crates/ignore/src/dir.rs",
-      "lines": 1222
+      "lines": 1222,
+      "currency": "unknown"
     },
     {
       "id": "F43",
       "role": "evidence",
       "path": "crates/ignore/src/gitignore.rs",
-      "lines": 817
+      "lines": 817,
+      "currency": "unknown"
     },
     {
       "id": "F44",
       "role": "evidence",
       "path": "crates/ignore/src/lib.rs",
-      "lines": 548
+      "lines": 548,
+      "currency": "unknown"
     },
     {
       "id": "F45",
       "role": "evidence",
       "path": "crates/ignore/src/overrides.rs",
-      "lines": 267
+      "lines": 267,
+      "currency": "unknown"
     },
     {
       "id": "F46",
       "role": "evidence",
       "path": "crates/ignore/src/pathutil.rs",
-      "lines": 142
+      "lines": 142,
+      "currency": "unknown"
     },
     {
       "id": "F47",
       "role": "evidence",
       "path": "crates/ignore/src/types.rs",
-      "lines": 584
+      "lines": 584,
+      "currency": "unknown"
     },
     {
       "id": "F48",
       "role": "evidence",
       "path": "crates/ignore/src/walk.rs",
-      "lines": 2310
+      "lines": 2310,
+      "currency": "unknown"
     },
     {
       "id": "F49",
       "role": "evidence",
       "path": "crates/ignore/tests/gitignore_matched_path_or_any_parents_tests.rs",
-      "lines": 298
+      "lines": 298,
+      "currency": "unknown"
     },
     {
       "id": "F50",
       "role": "evidence",
       "path": "crates/matcher/src/interpolate.rs",
-      "lines": 331
+      "lines": 331,
+      "currency": "unknown"
     },
     {
       "id": "F51",
       "role": "evidence",
       "path": "crates/matcher/src/lib.rs",
-      "lines": 1370
+      "lines": 1370,
+      "currency": "unknown"
     },
     {
       "id": "F52",
       "role": "evidence",
       "path": "crates/matcher/tests/test_matcher.rs",
-      "lines": 232
+      "lines": 232,
+      "currency": "unknown"
     },
     {
       "id": "F53",
       "role": "evidence",
       "path": "crates/matcher/tests/tests.rs",
-      "lines": 3
+      "lines": 3,
+      "currency": "unknown"
     },
     {
       "id": "F54",
       "role": "evidence",
       "path": "crates/matcher/tests/util.rs",
-      "lines": 96
+      "lines": 96,
+      "currency": "unknown"
     },
     {
       "id": "F55",
       "role": "evidence",
       "path": "crates/pcre2/src/error.rs",
-      "lines": 48
+      "lines": 48,
+      "currency": "unknown"
     },
     {
       "id": "F56",
       "role": "evidence",
       "path": "crates/pcre2/src/lib.rs",
-      "lines": 16
+      "lines": 16,
+      "currency": "unknown"
     },
     {
       "id": "F57",
       "role": "evidence",
       "path": "crates/pcre2/src/matcher.rs",
-      "lines": 500
+      "lines": 500,
+      "currency": "unknown"
     },
     {
       "id": "F58",
       "role": "evidence",
       "path": "crates/printer/src/color.rs",
-      "lines": 376
+      "lines": 376,
+      "currency": "unknown"
     },
     {
       "id": "F59",
       "role": "evidence",
       "path": "crates/printer/src/counter.rs",
-      "lines": 97
+      "lines": 97,
+      "currency": "unknown"
     },
     {
       "id": "F60",
       "role": "evidence",
       "path": "crates/printer/src/hyperlink.rs",
-      "lines": 1009
+      "lines": 1009,
+      "currency": "unknown"
     },
     {
       "id": "F61",
       "role": "evidence",
       "path": "crates/printer/src/hyperlink_aliases.rs",
-      "lines": 85
+      "lines": 85,
+      "currency": "unknown"
     },
     {
       "id": "F62",
       "role": "evidence",
       "path": "crates/printer/src/json.rs",
-      "lines": 1027
+      "lines": 1027,
+      "currency": "unknown"
     },
     {
       "id": "F63",
       "role": "evidence",
       "path": "crates/printer/src/jsont.rs",
-      "lines": 290
+      "lines": 290,
+      "currency": "unknown"
     },
     {
       "id": "F64",
       "role": "evidence",
       "path": "crates/printer/src/lib.rs",
-      "lines": 104
+      "lines": 104,
+      "currency": "unknown"
     },
     {
       "id": "F65",
       "role": "evidence",
       "path": "crates/printer/src/macros.rs",
-      "lines": 24
+      "lines": 24,
+      "currency": "unknown"
     },
     {
       "id": "F66",
       "role": "evidence",
       "path": "crates/printer/src/path.rs",
-      "lines": 176
+      "lines": 176,
+      "currency": "unknown"
     },
     {
       "id": "F67",
       "role": "evidence",
       "path": "crates/printer/src/standard.rs",
-      "lines": 3842
+      "lines": 3842,
+      "currency": "unknown"
     },
     {
       "id": "F68",
       "role": "evidence",
       "path": "crates/printer/src/stats.rs",
-      "lines": 171
+      "lines": 171,
+      "currency": "unknown"
     },
     {
       "id": "F69",
       "role": "evidence",
       "path": "crates/printer/src/summary.rs",
-      "lines": 1166
+      "lines": 1166,
+      "currency": "unknown"
     },
     {
       "id": "F70",
       "role": "evidence",
       "path": "crates/printer/src/util.rs",
-      "lines": 589
+      "lines": 589,
+      "currency": "unknown"
     },
     {
       "id": "F71",
       "role": "evidence",
       "path": "crates/regex/src/ast.rs",
-      "lines": 216
+      "lines": 216,
+      "currency": "unknown"
     },
     {
       "id": "F72",
       "role": "evidence",
       "path": "crates/regex/src/ban.rs",
-      "lines": 83
+      "lines": 83,
+      "currency": "unknown"
     },
     {
       "id": "F73",
       "role": "evidence",
       "path": "crates/regex/src/config.rs",
-      "lines": 360
+      "lines": 360,
+      "currency": "unknown"
     },
     {
       "id": "F74",
       "role": "evidence",
       "path": "crates/regex/src/error.rs",
-      "lines": 94
+      "lines": 94,
+      "currency": "unknown"
     },
     {
       "id": "F75",
       "role": "evidence",
       "path": "crates/regex/src/lib.rs",
-      "lines": 18
+      "lines": 18,
+      "currency": "unknown"
     },
     {
       "id": "F76",
       "role": "evidence",
       "path": "crates/regex/src/literal.rs",
-      "lines": 1021
+      "lines": 1021,
+      "currency": "unknown"
     },
     {
       "id": "F77",
       "role": "evidence",
       "path": "crates/regex/src/matcher.rs",
-      "lines": 668
+      "lines": 668,
+      "currency": "unknown"
     },
     {
       "id": "F78",
       "role": "evidence",
       "path": "crates/regex/src/non_matching.rs",
-      "lines": 159
+      "lines": 159,
+      "currency": "unknown"
     },
     {
       "id": "F79",
       "role": "evidence",
       "path": "crates/regex/src/strip.rs",
-      "lines": 170
+      "lines": 170,
+      "currency": "unknown"
     },
     {
       "id": "F80",
       "role": "evidence",
       "path": "crates/searcher/examples/search-stdin.rs",
-      "lines": 34
+      "lines": 34,
+      "currency": "unknown"
     },
     {
       "id": "F81",
       "role": "evidence",
       "path": "crates/searcher/src/lib.rs",
-      "lines": 106
+      "lines": 106,
+      "currency": "unknown"
     },
     {
       "id": "F82",
       "role": "evidence",
       "path": "crates/searcher/src/line_buffer.rs",
-      "lines": 957
+      "lines": 957,
+      "currency": "unknown"
     },
     {
       "id": "F83",
       "role": "evidence",
       "path": "crates/searcher/src/lines.rs",
-      "lines": 466
+      "lines": 466,
+      "currency": "unknown"
     },
     {
       "id": "F84",
       "role": "evidence",
       "path": "crates/searcher/src/macros.rs",
-      "lines": 25
+      "lines": 25,
+      "currency": "unknown"
     },
     {
       "id": "F85",
       "role": "evidence",
       "path": "crates/searcher/src/searcher/core.rs",
-      "lines": 641
+      "lines": 641,
+      "currency": "unknown"
     },
     {
       "id": "F86",
       "role": "evidence",
       "path": "crates/searcher/src/searcher/glue.rs",
-      "lines": 1542
+      "lines": 1542,
+      "currency": "unknown"
     },
     {
       "id": "F87",
       "role": "evidence",
       "path": "crates/searcher/src/searcher/mmap.rs",
-      "lines": 105
+      "lines": 105,
+      "currency": "unknown"
     },
     {
       "id": "F88",
       "role": "evidence",
       "path": "crates/searcher/src/searcher/mod.rs",
-      "lines": 1053
+      "lines": 1053,
+      "currency": "unknown"
     },
     {
       "id": "F89",
       "role": "evidence",
       "path": "crates/searcher/src/sink.rs",
-      "lines": 663
+      "lines": 663,
+      "currency": "unknown"
     },
     {
       "id": "F90",
       "role": "evidence",
       "path": "crates/searcher/src/testutil.rs",
-      "lines": 797
+      "lines": 797,
+      "currency": "unknown"
     },
     {
       "id": "F91",
       "role": "evidence",
       "path": "build.rs",
-      "lines": 46
+      "lines": 46,
+      "currency": "unknown"
     }
   ],
   "rounds": [
@@ -1773,6 +1915,321 @@
         "total_tokens": 527516
       },
       "error": null
+    }
+  ],
+  "coverage": [
+    {
+      "role": "evidence",
+      "files_sent": 88,
+      "files_cited": 13,
+      "uncited": [
+        {
+          "id": "F5",
+          "path": "crates/cli/src/escape.rs"
+        },
+        {
+          "id": "F6",
+          "path": "crates/cli/src/hostname.rs"
+        },
+        {
+          "id": "F7",
+          "path": "crates/cli/src/human.rs"
+        },
+        {
+          "id": "F8",
+          "path": "crates/cli/src/lib.rs"
+        },
+        {
+          "id": "F9",
+          "path": "crates/cli/src/pattern.rs"
+        },
+        {
+          "id": "F10",
+          "path": "crates/cli/src/process.rs"
+        },
+        {
+          "id": "F11",
+          "path": "crates/cli/src/wtr.rs"
+        },
+        {
+          "id": "F12",
+          "path": "crates/core/flags/complete/bash.rs"
+        },
+        {
+          "id": "F13",
+          "path": "crates/core/flags/complete/fish.rs"
+        },
+        {
+          "id": "F14",
+          "path": "crates/core/flags/complete/mod.rs"
+        },
+        {
+          "id": "F15",
+          "path": "crates/core/flags/complete/powershell.rs"
+        },
+        {
+          "id": "F16",
+          "path": "crates/core/flags/complete/zsh.rs"
+        },
+        {
+          "id": "F19",
+          "path": "crates/core/flags/doc/help.rs"
+        },
+        {
+          "id": "F20",
+          "path": "crates/core/flags/doc/man.rs"
+        },
+        {
+          "id": "F21",
+          "path": "crates/core/flags/doc/mod.rs"
+        },
+        {
+          "id": "F22",
+          "path": "crates/core/flags/doc/version.rs"
+        },
+        {
+          "id": "F25",
+          "path": "crates/core/flags/mod.rs"
+        },
+        {
+          "id": "F27",
+          "path": "crates/core/haystack.rs"
+        },
+        {
+          "id": "F28",
+          "path": "crates/core/logger.rs"
+        },
+        {
+          "id": "F29",
+          "path": "crates/core/main.rs"
+        },
+        {
+          "id": "F30",
+          "path": "crates/core/messages.rs"
+        },
+        {
+          "id": "F32",
+          "path": "crates/globset/benches/bench.rs"
+        },
+        {
+          "id": "F33",
+          "path": "crates/globset/src/fnv.rs"
+        },
+        {
+          "id": "F34",
+          "path": "crates/globset/src/glob.rs"
+        },
+        {
+          "id": "F35",
+          "path": "crates/globset/src/lib.rs"
+        },
+        {
+          "id": "F36",
+          "path": "crates/globset/src/pathutil.rs"
+        },
+        {
+          "id": "F37",
+          "path": "crates/globset/src/serde_impl.rs"
+        },
+        {
+          "id": "F38",
+          "path": "crates/grep/examples/simplegrep.rs"
+        },
+        {
+          "id": "F39",
+          "path": "crates/grep/src/lib.rs"
+        },
+        {
+          "id": "F40",
+          "path": "crates/ignore/examples/walk.rs"
+        },
+        {
+          "id": "F43",
+          "path": "crates/ignore/src/gitignore.rs"
+        },
+        {
+          "id": "F44",
+          "path": "crates/ignore/src/lib.rs"
+        },
+        {
+          "id": "F45",
+          "path": "crates/ignore/src/overrides.rs"
+        },
+        {
+          "id": "F46",
+          "path": "crates/ignore/src/pathutil.rs"
+        },
+        {
+          "id": "F48",
+          "path": "crates/ignore/src/walk.rs"
+        },
+        {
+          "id": "F49",
+          "path": "crates/ignore/tests/gitignore_matched_path_or_any_parents_tests.rs"
+        },
+        {
+          "id": "F50",
+          "path": "crates/matcher/src/interpolate.rs"
+        },
+        {
+          "id": "F51",
+          "path": "crates/matcher/src/lib.rs"
+        },
+        {
+          "id": "F52",
+          "path": "crates/matcher/tests/test_matcher.rs"
+        },
+        {
+          "id": "F53",
+          "path": "crates/matcher/tests/tests.rs"
+        },
+        {
+          "id": "F54",
+          "path": "crates/matcher/tests/util.rs"
+        },
+        {
+          "id": "F55",
+          "path": "crates/pcre2/src/error.rs"
+        },
+        {
+          "id": "F56",
+          "path": "crates/pcre2/src/lib.rs"
+        },
+        {
+          "id": "F57",
+          "path": "crates/pcre2/src/matcher.rs"
+        },
+        {
+          "id": "F59",
+          "path": "crates/printer/src/counter.rs"
+        },
+        {
+          "id": "F60",
+          "path": "crates/printer/src/hyperlink.rs"
+        },
+        {
+          "id": "F61",
+          "path": "crates/printer/src/hyperlink_aliases.rs"
+        },
+        {
+          "id": "F62",
+          "path": "crates/printer/src/json.rs"
+        },
+        {
+          "id": "F63",
+          "path": "crates/printer/src/jsont.rs"
+        },
+        {
+          "id": "F64",
+          "path": "crates/printer/src/lib.rs"
+        },
+        {
+          "id": "F65",
+          "path": "crates/printer/src/macros.rs"
+        },
+        {
+          "id": "F66",
+          "path": "crates/printer/src/path.rs"
+        },
+        {
+          "id": "F67",
+          "path": "crates/printer/src/standard.rs"
+        },
+        {
+          "id": "F68",
+          "path": "crates/printer/src/stats.rs"
+        },
+        {
+          "id": "F69",
+          "path": "crates/printer/src/summary.rs"
+        },
+        {
+          "id": "F70",
+          "path": "crates/printer/src/util.rs"
+        },
+        {
+          "id": "F71",
+          "path": "crates/regex/src/ast.rs"
+        },
+        {
+          "id": "F72",
+          "path": "crates/regex/src/ban.rs"
+        },
+        {
+          "id": "F74",
+          "path": "crates/regex/src/error.rs"
+        },
+        {
+          "id": "F75",
+          "path": "crates/regex/src/lib.rs"
+        },
+        {
+          "id": "F76",
+          "path": "crates/regex/src/literal.rs"
+        },
+        {
+          "id": "F77",
+          "path": "crates/regex/src/matcher.rs"
+        },
+        {
+          "id": "F78",
+          "path": "crates/regex/src/non_matching.rs"
+        },
+        {
+          "id": "F79",
+          "path": "crates/regex/src/strip.rs"
+        },
+        {
+          "id": "F80",
+          "path": "crates/searcher/examples/search-stdin.rs"
+        },
+        {
+          "id": "F81",
+          "path": "crates/searcher/src/lib.rs"
+        },
+        {
+          "id": "F82",
+          "path": "crates/searcher/src/line_buffer.rs"
+        },
+        {
+          "id": "F83",
+          "path": "crates/searcher/src/lines.rs"
+        },
+        {
+          "id": "F84",
+          "path": "crates/searcher/src/macros.rs"
+        },
+        {
+          "id": "F85",
+          "path": "crates/searcher/src/searcher/core.rs"
+        },
+        {
+          "id": "F86",
+          "path": "crates/searcher/src/searcher/glue.rs"
+        },
+        {
+          "id": "F87",
+          "path": "crates/searcher/src/searcher/mmap.rs"
+        },
+        {
+          "id": "F89",
+          "path": "crates/searcher/src/sink.rs"
+        },
+        {
+          "id": "F90",
+          "path": "crates/searcher/src/testutil.rs"
+        },
+        {
+          "id": "F91",
+          "path": "build.rs"
+        }
+      ]
+    },
+    {
+      "role": "claims",
+      "files_sent": 3,
+      "files_cited": 3,
+      "uncited": []
     }
   ]
 }

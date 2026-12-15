@@ -274,6 +274,16 @@ Quote:
 
 Audited all 7 DoD rungs in F1. Agent status notes in F2 were treated as claims, not evidence.
 
+## Coverage
+
+**Coverage: 4 of 4 evidence files cited**
+
+**Coverage: 1 of 2 claims files cited**
+
+Uncited claims files (1):
+
+- F2 demo/story/inputs/status-notes.md
+
 ## Files
 
 - F1 claims demo/story/inputs/definition-of-done.md (9 lines)

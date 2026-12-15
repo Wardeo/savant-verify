@@ -302,6 +302,16 @@ Quote:
 
 Audited the substantive outcome claims in the transcript. The many code-reading and thinking turns do not assert completed work beyond the items listed.
 
+## Coverage
+
+**Coverage: 3 of 4 evidence files cited**
+
+Uncited evidence files (1):
+
+- F5 demo/transcript/inputs/ci-run-1102.log
+
+**Coverage: 1 of 1 claims files cited**
+
 ## Files
 
 - F1 claims demo/transcript/inputs/session.md (43261 lines)

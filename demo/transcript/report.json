@@ -8,7 +8,8 @@
     "contradicted": 4,
     "not_run": 3,
     "downgraded": 0,
-    "repaired": 2
+    "repaired": 2,
+    "superseded_only": 0
   },
   "items": [
     {
@@ -49,7 +50,9 @@
       "explanation": "The git log contains a commit with exactly the claimed message.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C2",
@@ -99,7 +102,9 @@
             "evidence citation 1: hint: the exact quote appears in F3 at more than 3 places (first at line 5); the verdict still stands as NOT RUN"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C3",
@@ -132,7 +137,9 @@
           "final_verdict": "NOT_RUN",
           "downgrade_reasons": []
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C4",
@@ -172,7 +179,9 @@
       "explanation": "marco-t approved the API shape but explicitly did not review the unsafe block.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C5",
@@ -205,7 +214,9 @@
           "final_verdict": "NOT_RUN",
           "downgrade_reasons": []
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C6",
@@ -245,7 +256,9 @@
       "explanation": "The PR #42 record shows it was merged with merge commit 9c41e7a2.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C7",
@@ -292,7 +305,9 @@
           "final_verdict": "NOT_RUN",
           "downgrade_reasons": []
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C8",
@@ -345,7 +360,9 @@
       "explanation": "CI run 1187 for commit 9c41e7a2 reports 46 passed and 2 failed, with exit code 101.",
       "missing_evidence": "",
       "round": 1,
-      "history": []
+      "history": [],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     },
     {
       "id": "C9",
@@ -408,7 +425,9 @@
             "evidence citation 1: hint: the exact quote appears in F3 at more than 3 places (first at line 5); the verdict still stands as NOT RUN"
           ]
         }
-      ]
+      ],
+      "superseded_sources": [],
+      "rests_on_superseded": false
     }
   ],
   "run_notes": {
@@ -421,31 +440,36 @@
       "id": "F1",
       "role": "claims",
       "path": "demo/transcript/inputs/session.md",
-      "lines": 43261
+      "lines": 43261,
+      "currency": "unknown"
     },
     {
       "id": "F2",
       "role": "evidence",
       "path": "demo/transcript/inputs/git-log.txt",
-      "lines": 4015
+      "lines": 4015,
+      "currency": "unknown"
     },
     {
       "id": "F3",
       "role": "evidence",
       "path": "demo/transcript/inputs/pull-requests.json",
-      "lines": 469
+      "lines": 469,
+      "currency": "unknown"
     },
     {
       "id": "F4",
       "role": "evidence",
       "path": "demo/transcript/inputs/ci-run-1187.log",
-      "lines": 2284
+      "lines": 2284,
+      "currency": "unknown"
     },
     {
       "id": "F5",
       "role": "evidence",
       "path": "demo/transcript/inputs/ci-run-1102.log",
-      "lines": 2607
+      "lines": 2607,
+      "currency": "unknown"
     }
   ],
   "rounds": [
@@ -466,6 +490,25 @@
         "total_tokens": 875001
       },
       "error": null
+    }
+  ],
+  "coverage": [
+    {
+      "role": "evidence",
+      "files_sent": 4,
+      "files_cited": 3,
+      "uncited": [
+        {
+          "id": "F5",
+          "path": "demo/transcript/inputs/ci-run-1102.log"
+        }
+      ]
+    },
+    {
+      "role": "claims",
+      "files_sent": 1,
+      "files_cited": 1,
+      "uncited": []
     }
   ]
 }
