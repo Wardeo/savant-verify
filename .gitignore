@@ -9,3 +9,6 @@ node_modules/
 /submission/
 /scratch-*
 /web/demo/
+/vscode/test/node_modules/
+/vscode/test/.vscode-test/
+__pycache__/

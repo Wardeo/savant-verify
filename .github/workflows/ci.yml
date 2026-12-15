@@ -39,6 +39,13 @@ jobs:
       - name: Package the VS Code extension
         working-directory: vscode
         run: npx --yes @vscode/vsce@3.2.1 package --no-dependencies --out savant-verify.vsix
+      - name: Test the packaged extension in a real VS Code (every demo)
+        working-directory: vscode/test
+        run: |
+          npm install --no-audit --no-fund
+          unzip -q ../savant-verify.vsix -d "$RUNNER_TEMP/vsix"
+          EXT_DIR="$RUNNER_TEMP/vsix/extension" WORKSPACE="$GITHUB_WORKSPACE" \
+            xvfb-run -a -s "-screen 0 1920x1080x24" node run.js
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: savant-verify-vscode

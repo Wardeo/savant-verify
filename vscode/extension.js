@@ -17,6 +17,12 @@ let diagnostics;
 let wasm;
 let uriByPath = new Map();
 
+// Replayed runs may come from another machine or folder. A finding is placed
+// on a workspace file only when its text is exactly what Savant read;
+// otherwise it goes on a read-only copy of the bundled text (review fix R9).
+const BUNDLE_SCHEME = "savant-verify-bundle";
+const bundledText = new Map();
+
 function core() {
   if (!wasm) wasm = require("./wasm/savant_verify_web.js");
   return wasm;
@@ -26,6 +32,11 @@ function activate(context) {
   output = vscode.window.createOutputChannel("Savant Verify");
   diagnostics = vscode.languages.createDiagnosticCollection("savant-verify");
   context.subscriptions.push(output, diagnostics);
+  context.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(BUNDLE_SCHEME, {
+      provideTextDocumentContent: (uri) => bundledText.get(uri.query) || "",
+    })
+  );
 
   context.subscriptions.push(
     vscode.commands.registerCommand("savantVerify.setKey", () => setKey(context)),
@@ -34,8 +45,29 @@ function activate(context) {
     vscode.commands.registerCommand("savantVerify.clear", () => {
       diagnostics.clear();
       output.appendLine("Findings cleared.");
-    })
+    }),
+    vscode.commands.registerCommand("savantVerify.menu", showMenu)
   );
+
+  // A status-bar entry, so every action is one click away without the
+  // Command Palette.
+  const button = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
+  button.text = "$(checklist) Savant Verify";
+  button.tooltip = "Audit claims against evidence, or open a saved run";
+  button.command = "savantVerify.menu";
+  button.show();
+  context.subscriptions.push(button);
+}
+
+async function showMenu() {
+  const actions = [
+    { label: "$(folder-opened) Open Saved Run…", detail: "Replay and re-check a saved run. No key needed.", command: "savantVerify.replay" },
+    { label: "$(search) Audit…", detail: "Send claims and evidence to Savant, then check every citation.", command: "savantVerify.audit" },
+    { label: "$(clear-all) Clear Findings", command: "savantVerify.clear" },
+    { label: "$(key) Set SubQ API Key", command: "savantVerify.setKey" },
+  ];
+  const pick = await vscode.window.showQuickPick(actions, { title: "Savant Verify" });
+  if (pick) await vscode.commands.executeCommand(pick.command);
 }
 
 function deactivate() {
@@ -62,12 +94,21 @@ function isZeroWidth(code) {
 function visible(input, maxChars = 400, singleLine = true) {
   if (typeof input !== "string") return "";
   const pieces = [];
+  let afterBreak = false;
   for (const ch of input) {
     const code = ch.codePointAt(0);
+    // On one line, a line break is shown as a visible "↵" and the indentation
+    // after it is dropped; a tab becomes a space. Neither can fake structure,
+    // and multi-line evidence stays readable (review fix R10).
+    if (singleLine && afterBreak && (ch === " " || ch === "\t")) continue;
+    afterBreak = false;
     if (ch === "\n" || ch === "\t") {
-      pieces.push(
-        singleLine ? `\\u{${code.toString(16).toUpperCase().padStart(2, "0")}}` : ch
-      );
+      if (!singleLine) pieces.push(ch);
+      else if (ch === "\t") pieces.push(" ");
+      else {
+        pieces.push(" ↵ ");
+        afterBreak = true;
+      }
       continue;
     }
     if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
@@ -620,6 +661,53 @@ async function audit(context) {
 // ---------------------------------------------------------------------------
 // Diagnostics
 
+// For a replayed run: map each claims file to the workspace file with the same
+// path only if the contents are identical; otherwise to the bundled copy.
+async function mapReplayedFiles(bundle) {
+  uriByPath = new Map();
+  bundledText.clear();
+  const normalize = (text) => text.replace(/\r\n/g, "\n");
+  let copies = 0;
+  for (const file of bundle.files || []) {
+    if (file.role !== "claims" || typeof file.path !== "string") continue;
+    const candidate = workspaceUri(file.path);
+    let same = false;
+    if (candidate) {
+      try {
+        const bytes = await vscode.workspace.fs.readFile(candidate);
+        same = normalize(Buffer.from(bytes).toString("utf8")) === normalize(file.text || "");
+      } catch (_) {
+        same = false;
+      }
+    }
+    if (same) {
+      uriByPath.set(file.path, candidate);
+    } else {
+      bundledText.set(file.path, file.text || "");
+      const name = file.path.split(/[\\/]/).pop() || "file";
+      uriByPath.set(
+        file.path,
+        vscode.Uri.from({ scheme: BUNDLE_SCHEME, path: `/${name}`, query: file.path })
+      );
+      copies += 1;
+    }
+  }
+  if (copies > 0) {
+    output.appendLine(
+      `${copies} claims file(s) are not in this workspace with the same contents; ` +
+        "their findings are shown on read-only copies of the text Savant read."
+    );
+  }
+}
+
+function workspaceUri(path) {
+  if (path && (path.startsWith("/") || /^[A-Za-z]:\\/.test(path))) {
+    return vscode.Uri.file(path);
+  }
+  const folder = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
+  return folder ? vscode.Uri.joinPath(folder.uri, path) : null;
+}
+
 function resolveUri(path) {
   if (uriByPath.has(path)) return uriByPath.get(path);
   if (path && (path.startsWith("/") || /^[A-Za-z]:\\/.test(path))) {
@@ -970,6 +1058,7 @@ async function replayRun(context) {
     canSelectFolders: true,
     canSelectMany: false,
     openLabel: "Open a saved run folder",
+    defaultUri: vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0].uri,
   });
   if (!folders || !folders[0]) return;
 
@@ -1005,6 +1094,7 @@ async function replayRun(context) {
       JSON.stringify(repairs)
     );
     const report = JSON.parse(reportJson);
+    await mapReplayedFiles(JSON.parse(bundleText));
     showReportPanel(context, reportJson, report);
     publishDiagnostics(report);
   } catch (error) {

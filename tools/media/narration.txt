@@ -1,0 +1,8 @@
+# id|clip (or CARD)|caption bar text|voice-over
+00|CARD|-|AI agents say they're done. All forty-eight tests pass. Everything is merged. Is it true?
+01|web-transcript.webm|Savant reads 870k tokens of evidence in one request|savant-verify gives Savant the whole pile of evidence in one request: a forty-three-thousand-line agent session, plus the git, pull request and CI records. Eight hundred seventy thousand tokens. The claim that all forty-eight tests pass is contradicted, by the CI line that proves it: forty-six passed, two failed.
+02|web-repair.webm|A failed citation goes back to Savant, then faces the same check|Savant never gets the last word. Plain code checks every quote. Here, Savant's first citation pointed at the wrong lines, so the code refused it. That NOT RUN went back to Savant with the reason, and its second answer passed the same check.
+03|web-driftmax.webm|All of ripgrep + its regex engine: 2.2M tokens, one request|Point it at a real codebase: all of ripgrep plus its regex engine, two point two million tokens in one request. It found the guide promising behavior the code doesn't have, and quoted ripgrep's own test to prove it.
+04|terminal-forge.mp4|Forge Savant's saved reply, and the check catches it, offline|Anyone can re-check a saved run, with no key and no network. Forge one number in Savant's saved reply, and the quote no longer matches the evidence. The verdict drops to NOT RUN.
+05|vscode-flow.mp4|VS Code: findings on the exact lines that made each claim|The same Rust core runs in VS Code. Every finding lands as a squiggle on the exact line that made the claim, with the evidence one hover away.
+06|CARD|-|savant-verify. Savant reads. Code has the last word. Built with Savant.

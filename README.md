@@ -45,7 +45,7 @@ Three ways to run it, one engine:
 |---|---|
 | **Terminal** | `savant-verify` (native Rust binary) |
 | **Browser** | [Wardeo.github.io/savant-verify](https://wardeo.github.io/savant-verify/): bring your own SubQ key, or replay the recorded demos with no key at all |
-| **VS Code** | The `savant-verify.vsix` from CI. Verdicts show up as squiggles on the transcript lines that made the claims. |
+| **VS Code** | The `savant-verify.vsix` from CI. Click **Savant Verify** in the status bar. Verdicts show up as squiggles on the lines that made the claims, with the evidence in the hover. It works in untrusted folders, because it never runs workspace code. CI runs the packaged extension in a real VS Code and checks every demo's findings against the CLI's report. |
 
 The browser app and the VS Code extension run the same Rust core compiled to
 WebAssembly, so the trust rules exist in exactly one place.
