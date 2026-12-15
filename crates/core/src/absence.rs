@@ -2212,8 +2212,15 @@ fn proven_counterexamples(claim: &AbsenceClaimResult) -> Vec<&CheckedAbsenceMent
     out
 }
 
+/// Two mentions are the same counterexample when they cite the same file and
+/// one quote contains the other. A repair often widens a quote; that is the
+/// same evidence, not a new one (the same lesson as R6 in other modes).
 fn same_counterexample(a: &AbsenceMention, b: &AbsenceMention) -> bool {
-    a.file == b.file && quote_key(&a.quote) == quote_key(&b.quote)
+    if a.file != b.file {
+        return false;
+    }
+    let (left, right) = (quote_key(&a.quote), quote_key(&b.quote));
+    !left.is_empty() && !right.is_empty() && (left.contains(&right) || right.contains(&left))
 }
 
 fn quote_key(quote: &str) -> String {
@@ -2332,38 +2339,53 @@ pub fn merge_absence_round(
             reasons: old.reasons.clone(),
             mentions: old.mentions.clone(),
         });
-        let mut new_result = check_one_claim(
+        // Review fix H2 (refined as R13b after the ripgrep demo): a repair may
+        // fix citations, never erase a counterexample that code already
+        // checked. Every earlier checked asserting quote that the repair does
+        // not still carry as a checked asserting quote is carried forward
+        // into this round and re-checked with everything else. The verdict
+        // can therefore only move away from PROVEN ABSENT, never toward it.
+        let mut carried_entries: Vec<AbsenceReplyClaim> =
+            entries.iter().map(|entry| (*entry).clone()).collect();
+        if let Some(first) = carried_entries.first_mut() {
+            for earlier in proven_counterexamples(&old) {
+                let still_there = first.mentions.iter().any(|mention| {
+                    Stance::parse(&mention.stance) == Some(Stance::Asserts)
+                        && same_counterexample(mention, &earlier.mention)
+                        && check_citation(
+                            bundle,
+                            &RawCitation {
+                                file: mention.file.clone(),
+                                line_start: mention.line_start,
+                                line_end: mention.line_end,
+                                quote: mention.quote.clone(),
+                            },
+                            Role::Evidence,
+                        )
+                        .ok
+                });
+                if !still_there {
+                    report.run_notes.push(format!(
+                        "{}: round {round} dropped or reversed the checked counterexample at {}, so the round-{} quote was kept ({COUNTEREXAMPLE_MARKER}).",
+                        prompt_clean(id, 80),
+                        place(bundle, &earlier.mention.file, earlier.mention.line_start),
+                        old.round.max(1)
+                    ));
+                    first.mentions.push(earlier.mention.clone());
+                }
+            }
+        }
+        let carried_refs: Vec<&AbsenceReplyClaim> = carried_entries.iter().collect();
+        let new_result = check_one_claim(
             bundle,
             claim_definition,
             &occurrences,
-            &entries,
+            &carried_refs,
             &report.incomplete_reasons.clone(),
             options,
             round,
             history,
         );
-
-        // Review fix H2: a repair may fix citations, never erase a
-        // counterexample that code already checked.
-        let mut dropped = false;
-        for earlier in proven_counterexamples(&old) {
-            let kept = new_result.mentions.iter().any(|mention| {
-                mention.passes()
-                    && mention.stance_kind() == Some(Stance::Asserts)
-                    && same_counterexample(&mention.mention, &earlier.mention)
-            });
-            if !kept {
-                dropped = true;
-                new_result.reasons.push(format!(
-                    "Round {round} dropped or reversed a checked counterexample at {}; {COUNTEREXAMPLE_MARKER}.",
-                    place(bundle, &earlier.mention.file, earlier.mention.line_start)
-                ));
-            }
-        }
-        if dropped {
-            new_result.verdict = AbsenceVerdict::NotRun;
-            new_result.terms_never_appear = false;
-        }
 
         if new_result.verdict != old.verdict {
             changed = changed.saturating_add(1);
@@ -3107,11 +3129,90 @@ mod tests {
             &scans,
             opts(300),
         );
+        // The asserting quote is carried forward: the claim can only move
+        // away from PROVEN ABSENT. With the repair's denial it is CONTESTED.
         let result = &merged.claims[0];
-        assert_eq!(result.verdict, AbsenceVerdict::NotRun);
-        assert!(result.reasons.iter().any(|reason| reason
-            .contains("Round 2 dropped or reversed a checked counterexample at e/0.log:1 (F2)")));
+        assert_eq!(result.verdict, AbsenceVerdict::Contested);
+        assert!(merged.run_notes.iter().any(|note| note.contains(
+            "A1: round 2 dropped or reversed the checked counterexample at e/0.log:1 (F2)"
+        )));
         assert_eq!(result.history[0].mentions.len(), 1);
+    }
+
+    #[test]
+    fn a_repair_that_widens_a_counterexample_keeps_it_without_a_note() {
+        // Seen on the ripgrep demo: round 2 widened a passing asserting quote
+        // to more lines. That is the same counterexample, not a dropped one.
+        let claims = vec![claim("A1", "no daemon binds", &["daemon"])];
+        let bundle = bundle(
+            "# claims",
+            &["config:\ndaemon binds 0.0.0.0\ndaemon is local"],
+        );
+        let scans = scan_bundle(&claims, &bundle);
+        let first = reply(vec![claim_reply(
+            "A1",
+            vec![mention("F2", 2, 2, "daemon binds 0.0.0.0", "asserts")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &first, &meta(), opts(300));
+        let repair = reply(vec![claim_reply(
+            "A1",
+            vec![
+                mention("F2", 1, 2, "config: daemon binds 0.0.0.0", "asserts"),
+                mention("F2", 3, 3, "daemon is local", "unrelated"),
+            ],
+        )]);
+        let merged = merge_absence_round(
+            report,
+            2,
+            Ok(repair),
+            &meta(),
+            &bundle,
+            &claims,
+            &scans,
+            opts(300),
+        );
+        assert_eq!(merged.claims[0].verdict, AbsenceVerdict::Found);
+        assert!(merged.run_notes.is_empty(), "{:?}", merged.run_notes);
+        assert_eq!(merged.claims[0].mentions.len(), 2);
+    }
+
+    #[test]
+    fn a_repair_whose_widened_counterexample_fails_keeps_the_checked_one() {
+        // Also from the ripgrep demo: the widened quote slipped a line and
+        // failed, so the round-1 quote, which code checked, is kept.
+        let claims = vec![claim("A1", "no daemon binds", &["daemon"])];
+        let bundle = bundle("# claims", &["daemon binds 0.0.0.0\ndaemon is local"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let first = reply(vec![claim_reply(
+            "A1",
+            vec![mention("F2", 1, 1, "daemon binds 0.0.0.0", "asserts")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &first, &meta(), opts(300));
+        let repair = reply(vec![claim_reply(
+            "A1",
+            vec![
+                mention("F2", 2, 2, "daemon binds 0.0.0.0", "asserts"),
+                mention("F2", 2, 2, "daemon is local", "unrelated"),
+            ],
+        )]);
+        let merged = merge_absence_round(
+            report,
+            2,
+            Ok(repair),
+            &meta(),
+            &bundle,
+            &claims,
+            &scans,
+            opts(300),
+        );
+        let result = &merged.claims[0];
+        // The slipped quote still fails, so the claim stays NOT RUN, but the
+        // checked counterexample is on the record rather than lost.
+        assert!(result.mentions.iter().any(|mention| mention.passes()
+            && mention.stance_kind() == Some(Stance::Asserts)
+            && mention.mention.line_start == 1));
+        assert_ne!(result.verdict, AbsenceVerdict::ProvenAbsent);
+        assert_eq!(merged.run_notes.len(), 1);
     }
 
     #[test]
