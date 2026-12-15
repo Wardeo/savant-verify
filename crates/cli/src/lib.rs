@@ -16,7 +16,7 @@ use savant_verify_core::absence::DEFAULT_MAX_OCCURRENCES;
 use savant_verify_core::absence_render::{
     render_absence_json, render_absence_markdown, render_absence_text,
 };
-use savant_verify_core::bundle::{Bundle, Currency, CurrencyOverride, Role};
+use savant_verify_core::bundle::{Bundle, Currency, CurrencyOverride, Role, SkipCause};
 use savant_verify_core::mode::Mode;
 use savant_verify_core::prompt::{build_messages, ChatMessage, PromptOptions};
 use savant_verify_core::render::{render_json, render_markdown, render_text};
@@ -404,13 +404,7 @@ fn run_mode(
         _ => return Err("SUBQ_API_KEY is not set; no Savant call was made.".to_string()),
     };
 
-    let configured_base =
-        env::var("SUBQ_BASE_URL").unwrap_or_else(|_| DEFAULT_BASE_URL.to_string());
-    let base_url = if configured_base.trim().is_empty() {
-        DEFAULT_BASE_URL.to_string()
-    } else {
-        configured_base
-    };
+    let base_url = savant_base_url()?;
 
     let messages = build_messages(
         &bundle,
@@ -562,6 +556,52 @@ fn run_mode(
 
     print!("{}", render_text(&report));
     Ok(report.exit_code())
+}
+
+/// `SUBQ_BASE_URL`, or the default when unset or blank.
+///
+/// Review fix M7: the bearer token must never travel in clear, so the URL has
+/// to be `https://`, except plain `http://` to this machine (localhost,
+/// 127.0.0.1 or [::1]) for a local test server.
+pub(crate) fn savant_base_url() -> Result<String, String> {
+    let configured = env::var("SUBQ_BASE_URL").unwrap_or_default();
+    if configured.trim().is_empty() {
+        return Ok(DEFAULT_BASE_URL.to_string());
+    }
+    check_base_url(configured.trim())?;
+    Ok(configured)
+}
+
+pub(crate) fn check_base_url(url: &str) -> Result<(), String> {
+    let lower = url.to_ascii_lowercase();
+    if lower.starts_with("https://") {
+        return Ok(());
+    }
+    if let Some(rest) = lower.strip_prefix("http://") {
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+        let host_port = authority.rsplit('@').next().unwrap_or("");
+        let host = if host_port.starts_with('[') {
+            match host_port.find(']') {
+                Some(end) => host_port.get(..=end).unwrap_or(""),
+                None => "",
+            }
+        } else {
+            host_port.split(':').next().unwrap_or("")
+        };
+        if matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
+            return Ok(());
+        }
+    }
+    Err(format!(
+        "SUBQ_BASE_URL must start with https:// (got '{}'). Plain http:// is allowed only for localhost, 127.0.0.1 or [::1], so the API key is never sent unencrypted.",
+        sanitize(
+            url,
+            SanitizeOpts {
+                single_line: true,
+                max_chars: 200,
+            }
+        )
+    ))
 }
 
 fn claims_hint(mode: Mode) -> &'static str {
@@ -729,6 +769,7 @@ pub(crate) struct CollectOptions<'a> {
 pub(crate) struct Skip {
     pub(crate) path: String,
     pub(crate) reason: String,
+    pub(crate) cause: SkipCause,
 }
 
 pub(crate) fn collect_role(
@@ -822,6 +863,7 @@ fn walk_inner(
             skips.push(Skip {
                 path: bundle_path,
                 reason: "excluded".to_string(),
+                cause: SkipCause::Exclude,
             });
             continue;
         }
@@ -832,6 +874,7 @@ fn walk_inner(
                 skips.push(Skip {
                     path: bundle_path,
                     reason: format!("unreadable metadata: {error}"),
+                    cause: SkipCause::Metadata,
                 });
                 continue;
             }
@@ -841,6 +884,7 @@ fn walk_inner(
             skips.push(Skip {
                 path: bundle_path,
                 reason: "symlink".to_string(),
+                cause: SkipCause::Symlink,
             });
             continue;
         }
@@ -850,6 +894,7 @@ fn walk_inner(
                 skips.push(Skip {
                     path: bundle_path,
                     reason: format!("directory '{name_text}'"),
+                    cause: SkipCause::DefaultDir,
                 });
                 continue;
             }
@@ -859,6 +904,7 @@ fn walk_inner(
                 skips.push(Skip {
                     path: bundle_path,
                     reason: "extension not in --ext list".to_string(),
+                    cause: SkipCause::Ext,
                 });
                 continue;
             }
@@ -867,6 +913,7 @@ fn walk_inner(
                 skips.push(Skip {
                     path: bundle_path,
                     reason: format!("larger than 4 MiB ({} bytes)", metadata.len()),
+                    cause: SkipCause::TooLarge,
                 });
                 continue;
             }
@@ -876,6 +923,7 @@ fn walk_inner(
                     skips.push(Skip {
                         path: bundle_path,
                         reason: "contains a NUL byte in the first 8 KiB".to_string(),
+                        cause: SkipCause::NulByte,
                     });
                     continue;
                 }
@@ -884,6 +932,7 @@ fn walk_inner(
                     skips.push(Skip {
                         path: bundle_path,
                         reason: format!("unreadable: {error}"),
+                        cause: SkipCause::Unreadable,
                     });
                     continue;
                 }
@@ -894,12 +943,14 @@ fn walk_inner(
                 Err(error) => skips.push(Skip {
                     path: bundle_path,
                     reason: format!("unreadable as UTF-8: {error}"),
+                    cause: SkipCause::NotUtf8,
                 }),
             }
         } else {
             skips.push(Skip {
                 path: bundle_path,
                 reason: "not a regular file".to_string(),
+                cause: SkipCause::NotRegular,
             });
         }
     }
@@ -1370,4 +1421,34 @@ pub(crate) fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
         }
     }
     fs::write(path, text).map_err(|error| format!("cannot write '{}': {error}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base_url_must_be_https_unless_it_is_this_machine() {
+        // Review fix M7.
+        for ok in [
+            "https://api.subq.ai/v1",
+            "HTTPS://example.com",
+            "http://localhost:8080/v1",
+            "http://127.0.0.1/v1",
+            "http://[::1]:9000",
+        ] {
+            assert!(check_base_url(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://api.subq.ai/v1",
+            "http://localhost@evil.example/v1",
+            "http://localhost.evil.example",
+            "ftp://localhost",
+            "api.subq.ai",
+            "http://127.0.0.1.evil.example",
+        ] {
+            let error = check_base_url(bad).expect_err(bad);
+            assert!(error.contains("https://"), "{error}");
+        }
+    }
 }

@@ -13,17 +13,18 @@ use savant_verify_core::absence::{
 use savant_verify_core::absence_render::{
     render_absence_json, render_absence_markdown, render_absence_text,
 };
-use savant_verify_core::bundle::{Bundle, Role};
+use savant_verify_core::bundle::{Bundle, Role, SkippedPath};
 use savant_verify_core::mode::Mode;
 use savant_verify_core::repair::RepairOptions;
+use savant_verify_core::sanitize::{sanitize, SanitizeOpts};
 use savant_verify_core::verify::RunMeta;
 use serde_json::{json, Value};
 
 use crate::{
     budget_decision, build_skipped_note, call_savant_messages, collect_role, currency_overrides,
     generate_nonce, normalize_extensions, print_bundle_index, print_truncations, repair_document,
-    response_document, run_meta_json, usage_line, write_text_file, AbsenceArgs, CollectOptions,
-    CommonRunArgs,
+    response_document, run_meta_json, savant_base_url, usage_line, write_text_file, AbsenceArgs,
+    CollectOptions, CommonRunArgs,
 };
 
 /// Replay result for an absence run.
@@ -75,6 +76,17 @@ pub fn run_absence(args: AbsenceArgs) -> Result<i32, String> {
 
     let mut bundle = Bundle::new(Mode::Absence, nonce, inputs);
     bundle.apply_currency_overrides(overrides);
+    // Review fix H1: skips travel in the bundle, so bundle.json records them
+    // and replay reproduces exactly what the live run decided.
+    bundle.skipped = skips
+        .iter()
+        .map(|skip| SkippedPath {
+            path: skip.path.clone(),
+            reason: skip.reason.clone(),
+            kind: skip.cause.kind(),
+            cause: skip.cause,
+        })
+        .collect();
     let options = AbsenceOptions {
         max_occurrences: args.max_occurrences,
     };
@@ -112,15 +124,9 @@ pub fn run_absence(args: AbsenceArgs) -> Result<i32, String> {
         Ok(value) if !value.trim().is_empty() => value.trim().to_string(),
         _ => return Err("SUBQ_API_KEY is not set; no Savant call was made.".to_string()),
     };
-    let configured_base =
-        env::var("SUBQ_BASE_URL").unwrap_or_else(|_| crate::DEFAULT_BASE_URL.to_string());
-    let base_url = if configured_base.trim().is_empty() {
-        crate::DEFAULT_BASE_URL.to_string()
-    } else {
-        configured_base
-    };
+    let base_url = savant_base_url()?;
 
-    let messages = build_absence_messages(&bundle, &claims, &scans);
+    let messages = build_absence_messages(&bundle, &claims, &scans, options);
     eprintln!("calling Savant…");
     let call = call_savant_messages(
         &messages,
@@ -165,9 +171,6 @@ pub fn run_absence(args: AbsenceArgs) -> Result<i32, String> {
             options,
         ),
     };
-    if let Some(note) = skipped_note.as_deref() {
-        add_coverage_note(&mut report, note);
-    }
 
     let mut meta = run_meta_json(
         &args.common.model,
@@ -199,6 +202,7 @@ pub fn run_absence(args: AbsenceArgs) -> Result<i32, String> {
                 &prior_reply_content,
                 &report,
                 RepairOptions::default(),
+                options,
             ) else {
                 break;
             };
@@ -303,9 +307,10 @@ fn dry_run(
         for occurrence in occurrences {
             *per_file.entry(occurrence.file.as_str()).or_insert(0) += 1;
         }
+        let id = shown(&claim.id);
         println!(
             "{}: {} {} in {} {}",
-            claim.id,
+            id,
             occurrences.len(),
             if occurrences.len() == 1 {
                 "occurrence"
@@ -331,13 +336,13 @@ fn dry_run(
         if occurrences.is_empty() {
             println!(
                 "warning: {}: its terms appear nowhere in the evidence. If Savant finds no paraphrase either, it will be PROVEN ABSENT on the weakest grounds. Consider adding terms.",
-                claim.id
+                id
             );
         }
         if occurrences.len() > options.max_occurrences {
             println!(
                 "warning: {}: {} occurrences, more than --max-occurrences {}. It will be NOT RUN. Use narrower terms.",
-                claim.id, occurrences.len(), options.max_occurrences
+                id, occurrences.len(), options.max_occurrences
             );
         }
     }
@@ -366,13 +371,26 @@ fn dry_run(
     Ok(0)
 }
 
+/// Review fix M5: outside text printed to the terminal is one escaped line.
+fn shown(text: &str) -> String {
+    sanitize(
+        text,
+        SanitizeOpts {
+            single_line: true,
+            max_chars: 200,
+        },
+    )
+}
+
 fn path_for(bundle: &Bundle, file_id: &str) -> String {
-    bundle
-        .files
-        .iter()
-        .find(|file| file.id == file_id)
-        .map(|file| file.path.clone())
-        .unwrap_or_else(|| file_id.to_string())
+    shown(
+        bundle
+            .files
+            .iter()
+            .find(|file| file.id == file_id)
+            .map(|file| file.path.as_str())
+            .unwrap_or(file_id),
+    )
 }
 
 fn claims_error(errors: Vec<ClaimsError>) -> String {
@@ -382,14 +400,6 @@ fn claims_error(errors: Vec<ClaimsError>) -> String {
     }
     out.push_str("Fix every line above, then run again.");
     out
-}
-
-fn add_coverage_note(report: &mut AbsenceReport, note: &str) {
-    let existing = report.coverage_notes.take();
-    report.coverage_notes = match existing {
-        Some(existing) if !existing.is_empty() => Some(format!("{existing}\n{note}")),
-        _ => Some(note.to_string()),
-    };
 }
 
 fn write_absence_outputs(

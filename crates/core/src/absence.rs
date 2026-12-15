@@ -11,14 +11,14 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::bundle::{Bundle, Role};
+use crate::bundle::{Bundle, Role, SkipCause, SkipKind, SkippedPath};
 use crate::prompt::ChatMessage;
 use crate::repair::RepairOptions;
 use crate::response::RawCitation;
-use crate::sanitize::{sanitize, SanitizeOpts};
+use crate::sanitize::{is_invisible, sanitize, SanitizeOpts};
 use crate::verify::{
     check_citation, contains_on_token_boundary, normalize_whitespace, strip_line_number_prefixes,
-    CitationCheck, RoundSummary, RunMeta, RunStatus,
+    CitationCheck, FileIndexEntry, RoundSummary, RunMeta, RunStatus,
 };
 
 /// Default for `--max-occurrences`.
@@ -39,6 +39,28 @@ pub const MAX_STATEMENT_CHARS: usize = 300;
 pub const MAX_ID_CHARS: usize = 16;
 /// Maximum number of mentions accepted for one claim.
 pub const MAX_MENTIONS_PER_CLAIM: usize = 2_000;
+/// Longest cited span (`line_end - line_start`) searched for a quote.
+pub const MAX_MENTION_SPAN: usize = 40;
+/// Longest quote, in characters, that is searched at all.
+pub const MAX_QUOTE_CHARS: usize = 4_000;
+/// Most lines a quote may have before it is refused unsearched.
+pub const MAX_QUOTE_LINES: usize = 41;
+/// Example forms kept per term for near-misses.
+pub const NEAR_MISS_EXAMPLES: usize = 3;
+
+/// Involuntary skips listed one by one in the run reasons before the rest are
+/// counted (the JSON report's `skipped` list always has every one).
+const SKIP_REASONS_LISTED: usize = 20;
+/// Unaccounted places listed in one human reason.
+const UNACCOUNTED_LISTED: usize = 100;
+
+// Prefixes and markers of per-claim reasons, shared by the reason builders and
+// by the repair-teachability test, so the two cannot drift apart.
+const MISSING_PREFIX: &str = "Savant did not answer for ";
+const DUPLICATE_MARKER: &str = " times in one reply";
+const OCCURRENCE_CAP_PREFIX: &str = "Its terms occur on ";
+const MENTION_CAP_PREFIX: &str = "Savant listed ";
+const COUNTEREXAMPLE_MARKER: &str = "a repair may fix citations, not remove a counterexample";
 
 /// One claim read from a claims file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,7 +88,36 @@ impl fmt::Display for ClaimsError {
 pub struct Occurrence {
     pub file: String,
     pub line: usize,
+    /// Every term that hits this line, whole-line or split.
     pub terms: Vec<String>,
+    /// Terms found only when this line is joined with a neighbouring line by
+    /// one space (a term split across a line break). Such an occurrence is
+    /// attributed to both lines.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub split_terms: Vec<String>,
+}
+
+impl Occurrence {
+    fn direct_terms(&self) -> impl Iterator<Item = &String> {
+        self.terms
+            .iter()
+            .filter(|term| !self.split_terms.contains(term))
+    }
+}
+
+/// Scan counts for one term of one claim.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TermStats {
+    pub term: String,
+    /// Lines where the term matched on whole-word boundaries (split matches
+    /// count once per joined line pair).
+    pub whole_word: usize,
+    /// Lines where the term occurs only inside a longer word, e.g. `symbolic
+    /// link` inside `symbolic links`. These never count as occurrences and
+    /// never change a verdict; they hint at forms to add as terms.
+    pub inside_words: usize,
+    /// Up to [`NEAR_MISS_EXAMPLES`] distinct longer forms, lowercased.
+    pub examples: Vec<String>,
 }
 
 /// The occurrence scan for one claim.
@@ -74,6 +125,9 @@ pub struct Occurrence {
 pub struct ClaimScan {
     pub claim_id: String,
     pub occurrences: Vec<Occurrence>,
+    /// One entry per term, in the claim's term order.
+    #[serde(default)]
+    pub term_stats: Vec<TermStats>,
 }
 
 /// A file and line reference, used for unaccounted occurrences.
@@ -164,7 +218,7 @@ pub struct CheckedAbsenceMention {
     pub check: CitationCheck,
     /// Lowercase stance when valid; otherwise the trimmed text Savant sent.
     pub stance: String,
-    /// True when this passing mention's line range covers an occurrence.
+    /// True when this passing mention's quote covers an occurrence.
     pub covered_occurrence: bool,
     /// True when this passing mention covered no occurrence: it was found
     /// beyond the terms.
@@ -223,6 +277,10 @@ pub struct AbsenceRound {
     pub round: u32,
     pub verdict: AbsenceVerdict,
     pub reasons: Vec<String>,
+    /// That round's checked mentions, so a later round can be held to every
+    /// counterexample it already proved. Empty in reports saved before this.
+    #[serde(default)]
+    pub mentions: Vec<CheckedAbsenceMention>,
 }
 
 /// One checked absence claim.
@@ -278,6 +336,12 @@ pub struct AbsenceReport {
     pub run_notes: Vec<String>,
     #[serde(default)]
     pub rounds: Vec<RoundSummary>,
+    /// Every bundled file, so reports can show `path:line (F34)`.
+    #[serde(default)]
+    pub file_index: Vec<FileIndexEntry>,
+    /// Every path the directory walk skipped, scope and involuntary.
+    #[serde(default)]
+    pub skipped: Vec<SkippedPath>,
 }
 
 impl AbsenceReport {
@@ -304,10 +368,9 @@ impl AbsenceReport {
                 .collect();
             let mut reasons = base.clone();
             if occurrences.len() > options.max_occurrences {
-                reasons.push(format!(
-                    "its terms occur on {} lines, more than --max-occurrences {}. Use narrower terms.",
+                reasons.push(occurrence_cap_reason(
                     occurrences.len(),
-                    options.max_occurrences
+                    options.max_occurrences,
                 ));
             }
             results.push(AbsenceClaimResult {
@@ -340,6 +403,8 @@ impl AbsenceReport {
             coverage_notes: None,
             run_notes: Vec::new(),
             rounds: Vec::new(),
+            file_index: absence_file_index(bundle),
+            skipped: bundle.skipped.clone(),
         }
     }
 
@@ -358,6 +423,14 @@ impl AbsenceReport {
         } else {
             0
         }
+    }
+
+    /// The display path of a file id, if the report's index has it.
+    pub fn path_of(&self, file_id: &str) -> Option<&str> {
+        self.file_index
+            .iter()
+            .find(|entry| entry.id == file_id)
+            .map(|entry| entry.path.as_str())
     }
 }
 
@@ -391,6 +464,17 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
     while i < lines.len() {
         let line = lines[i];
         let Some(rest) = line.strip_prefix("## ") else {
+            // Review fix (LOW): `##A1 x` or `##\tA1 x` looks like a claim
+            // heading but would be silently ignored.
+            if looks_like_bad_heading(line) {
+                errors.push(ClaimsError {
+                    line: i.saturating_add(1),
+                    message: format!(
+                        "`{}` looks like a claim heading but needs one space after ##, e.g. `## A1 ...`.",
+                        shown(line, 60)
+                    ),
+                });
+            }
             i = i.saturating_add(1);
             continue;
         };
@@ -399,13 +483,14 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
         let mut parts = rest.splitn(2, char::is_whitespace);
         let id = parts.next().unwrap_or("");
         let statement = parts.next().unwrap_or("").trim();
+        let id_shown = shown(id, 40);
 
         let mut identity_ok = true;
         if !valid_claim_id(id) {
             errors.push(ClaimsError {
                 line: heading_line,
                 message: format!(
-                    "claim id '{id}' is not valid. Use 1 to {MAX_ID_CHARS} characters: a letter first, then letters, digits, '_' or '-', e.g. `## A1 ...`."
+                    "claim id '{id_shown}' is not valid. Use 1 to {MAX_ID_CHARS} characters: a letter first, then letters, digits, '_' or '-', e.g. `## A1 ...`."
                 ),
             });
             identity_ok = false;
@@ -415,7 +500,7 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
             errors.push(ClaimsError {
                 line: heading_line,
                 message: format!(
-                    "claim '{id}' needs a statement of 1 to {MAX_STATEMENT_CHARS} characters after the id, e.g. `## A1 Nothing binds the daemon to 0.0.0.0`."
+                    "claim '{id_shown}' needs a statement of 1 to {MAX_STATEMENT_CHARS} characters after the id, e.g. `## A1 Nothing binds the daemon to 0.0.0.0`."
                 ),
             });
             identity_ok = false;
@@ -426,7 +511,7 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
             errors.push(ClaimsError {
                 line: heading_line,
                 message: format!(
-                    "claim id '{id}' is used more than once. Give each claim a unique id."
+                    "claim id '{id_shown}' is used more than once. Give each claim a unique id."
                 ),
             });
             duplicate = true;
@@ -452,56 +537,58 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
                 errors.push(ClaimsError {
                     line: terms_line_number,
                     message: format!(
-                        "claim '{id}' has an empty `terms:` line. Add at least one term, e.g. `terms: daemon | bind address`."
+                        "claim '{id_shown}' has an empty `terms:` line. Add at least one term, e.g. `terms: daemon | bind address`."
                     ),
                 });
-            }
-
-            let mut local_seen: BTreeSet<String> = BTreeSet::new();
-            let mut local_count = 0usize;
-            for part in after.split('|') {
-                let term = part.trim();
-                if term.is_empty() {
-                    errors.push(ClaimsError {
-                        line: terms_line_number,
-                        message: format!(
-                            "claim '{id}' has an empty term between `|` separators. Remove the extra separator or add a term."
-                        ),
-                    });
-                    continue;
-                }
-                let term_chars = term.chars().count();
-                if !(MIN_TERM_CHARS..=MAX_TERM_CHARS).contains(&term_chars) {
-                    errors.push(ClaimsError {
-                        line: terms_line_number,
-                        message: format!(
-                            "term '{term}' in claim '{id}' is {term_chars} characters. Each term must be {MIN_TERM_CHARS} to {MAX_TERM_CHARS} characters."
-                        ),
-                    });
-                    continue;
-                }
-                let key = term.to_lowercase();
-                if !local_seen.insert(key) {
-                    errors.push(ClaimsError {
-                        line: terms_line_number,
-                        message: format!(
-                            "term '{term}' appears twice in claim '{id}'. Terms are compared case-insensitively; keep one."
-                        ),
-                    });
-                    continue;
-                }
-                local_count = local_count.saturating_add(1);
-                if local_count > MAX_TERMS_PER_CLAIM {
-                    if local_count == MAX_TERMS_PER_CLAIM.saturating_add(1) {
+            } else {
+                let mut local_seen: BTreeSet<String> = BTreeSet::new();
+                let mut local_count = 0usize;
+                for part in after.split('|') {
+                    let term = part.trim();
+                    let term_shown = shown(term, 90);
+                    if term.is_empty() {
                         errors.push(ClaimsError {
                             line: terms_line_number,
                             message: format!(
-                                "claim '{id}' has more than {MAX_TERMS_PER_CLAIM} terms. Split it into narrower claims."
+                                "claim '{id_shown}' has an empty term between `|` separators. Remove the extra separator or add a term."
                             ),
                         });
+                        continue;
                     }
-                } else {
-                    terms.push(term.to_string());
+                    let term_chars = term.chars().count();
+                    if !(MIN_TERM_CHARS..=MAX_TERM_CHARS).contains(&term_chars) {
+                        errors.push(ClaimsError {
+                            line: terms_line_number,
+                            message: format!(
+                                "term '{term_shown}' in claim '{id_shown}' is {}. Each term must be {MIN_TERM_CHARS} to {MAX_TERM_CHARS} characters.",
+                                plural(term_chars, "character", "characters")
+                            ),
+                        });
+                        continue;
+                    }
+                    let key = term.to_lowercase();
+                    if !local_seen.insert(key) {
+                        errors.push(ClaimsError {
+                            line: terms_line_number,
+                            message: format!(
+                                "term '{term_shown}' appears twice in claim '{id_shown}'. Terms are compared case-insensitively; keep one."
+                            ),
+                        });
+                        continue;
+                    }
+                    local_count = local_count.saturating_add(1);
+                    if local_count > MAX_TERMS_PER_CLAIM {
+                        if local_count == MAX_TERMS_PER_CLAIM.saturating_add(1) {
+                            errors.push(ClaimsError {
+                                line: terms_line_number,
+                                message: format!(
+                                    "claim '{id_shown}' has more than {MAX_TERMS_PER_CLAIM} terms. Split it into narrower claims."
+                                ),
+                            });
+                        }
+                    } else {
+                        terms.push(term.to_string());
+                    }
                 }
             }
 
@@ -519,7 +606,7 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
             errors.push(ClaimsError {
                 line: j.saturating_add(1),
                 message: format!(
-                    "claim '{id}' has no `terms:` line. Add one right under the heading, e.g. `terms: 0.0.0.0 | bind address`."
+                    "claim '{id_shown}' has no `terms:` line. Add one right under the heading, e.g. `terms: 0.0.0.0 | bind address`."
                 ),
             });
             next_index = j;
@@ -527,7 +614,7 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
             errors.push(ClaimsError {
                 line: heading_line,
                 message: format!(
-                    "claim '{id}' has no `terms:` line. Add one right under the heading, e.g. `terms: 0.0.0.0 | bind address`."
+                    "claim '{id_shown}' has no `terms:` line. Add one right under the heading, e.g. `terms: 0.0.0.0 | bind address`."
                 ),
             });
         }
@@ -552,7 +639,9 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
         i = next_index;
     }
 
-    if claims.is_empty() {
+    // Only when nothing else explains it: a broken claim already has its own
+    // error, and repeating "no usable claims" under it is noise.
+    if claims.is_empty() && errors.is_empty() {
         errors.push(ClaimsError {
             line: 1,
             message: "the claims file has no usable claims. Add a heading like `## A1 <statement>` followed by `terms: ...`.".to_string(),
@@ -563,6 +652,35 @@ pub fn parse_absence_claims(text: &str) -> Result<Vec<AbsenceClaim>, Vec<ClaimsE
         Ok(claims)
     } else {
         Err(errors)
+    }
+}
+
+fn looks_like_bad_heading(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix("##") else {
+        return false;
+    };
+    match rest.chars().next() {
+        Some('#') | Some(' ') | None => false,
+        Some(_) => !rest.trim().is_empty(),
+    }
+}
+
+/// Outside text echoed in a claims error: single line, escaped, capped.
+fn shown(text: &str, max_chars: usize) -> String {
+    sanitize(
+        text,
+        SanitizeOpts {
+            single_line: true,
+            max_chars,
+        },
+    )
+}
+
+fn plural(count: usize, one: &str, many: &str) -> String {
+    if count == 1 {
+        format!("{count} {one}")
+    } else {
+        format!("{count} {many}")
     }
 }
 
@@ -586,18 +704,165 @@ fn is_terms_line(line: &str) -> bool {
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case("terms:"))
 }
 
+/// The matching skeleton of a line or term: invisible format characters
+/// dropped (see [`is_invisible`]), fullwidth ASCII folded to ASCII, every
+/// character lowercased on its own, and whitespace collapsed to single spaces
+/// with none at either end. Review fix M3.
+pub fn skeleton(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut pending_space = false;
+    for ch in text.chars() {
+        if is_invisible(ch) {
+            continue;
+        }
+        let ch = fold_fullwidth(ch);
+        if ch.is_whitespace() {
+            if !out.is_empty() {
+                pending_space = true;
+            }
+            continue;
+        }
+        if pending_space {
+            out.push(' ');
+            pending_space = false;
+        }
+        out.extend(ch.to_lowercase());
+    }
+    out
+}
+
+fn fold_fullwidth(ch: char) -> char {
+    let code = ch as u32;
+    if (0xFF01..=0xFF5E).contains(&code) {
+        char::from_u32(code - 0xFEE0).unwrap_or(ch)
+    } else {
+        ch
+    }
+}
+
+fn is_word_char(ch: char) -> bool {
+    ch.is_alphanumeric()
+}
+
+/// Whether `needle` matches `haystack` at byte `at` on token boundaries.
+fn on_boundary(haystack: &str, needle: &str, at: usize) -> bool {
+    let first_is_word = needle.chars().next().is_some_and(is_word_char);
+    let last_is_word = needle.chars().next_back().is_some_and(is_word_char);
+    let until = at.saturating_add(needle.len());
+    let before_ok = !first_is_word
+        || haystack
+            .get(..at)
+            .and_then(|text| text.chars().next_back())
+            .is_none_or(|ch| !is_word_char(ch));
+    let after_ok = !last_is_word
+        || haystack
+            .get(until..)
+            .and_then(|text| text.chars().next())
+            .is_none_or(|ch| !is_word_char(ch));
+    before_ok && after_ok
+}
+
+/// One term against one skeleton line: a whole-word hit, or else the first
+/// longer word that contains it.
+enum TermHit {
+    Whole,
+    Inside(String),
+    None,
+}
+
+fn term_hit(haystack: &str, needle: &str) -> TermHit {
+    let mut inside: Option<usize> = None;
+    for (at, _) in haystack.match_indices(needle) {
+        if on_boundary(haystack, needle, at) {
+            return TermHit::Whole;
+        }
+        inside.get_or_insert(at);
+    }
+    match inside {
+        Some(at) => TermHit::Inside(word_around(haystack, at, needle.len())),
+        None => TermHit::None,
+    }
+}
+
+/// The run of word characters (plus the needle itself) around a match.
+fn word_around(haystack: &str, at: usize, len: usize) -> String {
+    let until = at.saturating_add(len);
+    let start = haystack
+        .get(..at)
+        .map(|before| {
+            before
+                .char_indices()
+                .rev()
+                .take_while(|(_, ch)| is_word_char(*ch))
+                .last()
+                .map_or(at, |(index, _)| index)
+        })
+        .unwrap_or(at);
+    let end = haystack
+        .get(until..)
+        .map(|after| {
+            after
+                .char_indices()
+                .take_while(|(_, ch)| is_word_char(*ch))
+                .last()
+                .map_or(until, |(index, ch)| {
+                    until.saturating_add(index).saturating_add(ch.len_utf8())
+                })
+        })
+        .unwrap_or(until);
+    haystack
+        .get(start..end)
+        .unwrap_or("")
+        .chars()
+        .take(80)
+        .collect()
+}
+
+/// True when `needle` matches `joined` on token boundaries at a place that
+/// includes byte `boundary` (the joining space of two lines).
+fn crosses_boundary(joined: &str, needle: &str, boundary: usize) -> bool {
+    joined.match_indices(needle).any(|(at, _)| {
+        at <= boundary
+            && boundary < at.saturating_add(needle.len())
+            && on_boundary(joined, needle, at)
+    })
+}
+
+struct PreparedTerm {
+    original: String,
+    skeleton: String,
+    has_space: bool,
+}
+
+#[derive(Default)]
+struct LineHits {
+    terms: Vec<String>,
+    split_terms: Vec<String>,
+}
+
 /// Scan every evidence file for every claim's terms.
 ///
-/// Terms are literal text, never patterns. Each evidence line is lowercased
-/// and whitespace-normalized once and reused for every term.
+/// Terms are literal text, never patterns. Lines and terms are compared by
+/// their [`skeleton`] on token boundaries. Each adjacent line pair is also
+/// joined by one space, so a multi-word term split across a line break is an
+/// occurrence on both lines (review fix M3). A term found only inside longer
+/// words is counted in [`ClaimScan::term_stats`] and never becomes an
+/// occurrence.
 pub fn scan_bundle(claims: &[AbsenceClaim], bundle: &Bundle) -> Vec<ClaimScan> {
-    let prepared: Vec<Vec<(String, String)>> = claims
+    let prepared: Vec<Vec<PreparedTerm>> = claims
         .iter()
         .map(|claim| {
             claim
                 .terms
                 .iter()
-                .map(|term| (term.clone(), normalize_whitespace(&term.to_lowercase())))
+                .map(|term| {
+                    let skeleton = skeleton(term);
+                    PreparedTerm {
+                        original: term.clone(),
+                        has_space: skeleton.contains(' '),
+                        skeleton,
+                    }
+                })
                 .collect()
         })
         .collect();
@@ -607,6 +872,14 @@ pub fn scan_bundle(claims: &[AbsenceClaim], bundle: &Bundle) -> Vec<ClaimScan> {
         .map(|claim| ClaimScan {
             claim_id: claim.id.clone(),
             occurrences: Vec::new(),
+            term_stats: claim
+                .terms
+                .iter()
+                .map(|term| TermStats {
+                    term: term.clone(),
+                    ..TermStats::default()
+                })
+                .collect(),
         })
         .collect();
 
@@ -615,32 +888,83 @@ pub fn scan_bundle(claims: &[AbsenceClaim], bundle: &Bundle) -> Vec<ClaimScan> {
         .iter()
         .filter(|file| file.role == Role::Evidence)
     {
-        for (line_index, line) in file.lines().iter().enumerate() {
-            let normalized = normalize_whitespace(&line.to_lowercase());
-            if normalized.is_empty() {
+        let lines: Vec<String> = file.lines().into_iter().map(skeleton).collect();
+        for (claim_index, terms) in prepared.iter().enumerate() {
+            let Some(scan) = result.get_mut(claim_index) else {
                 continue;
-            }
-            for (claim_index, terms) in prepared.iter().enumerate() {
-                let mut hit_terms: Vec<String> = Vec::new();
-                for (original, normalized_term) in terms {
-                    if normalized_term.is_empty() {
+            };
+            let mut found: BTreeMap<usize, LineHits> = BTreeMap::new();
+            for (line_index, line) in lines.iter().enumerate() {
+                if line.is_empty() {
+                    continue;
+                }
+                for (term_index, term) in terms.iter().enumerate() {
+                    if term.skeleton.is_empty() {
                         continue;
                     }
-                    if contains_on_token_boundary(&normalized, normalized_term)
-                        && !hit_terms.iter().any(|seen| seen == original)
-                    {
-                        hit_terms.push(original.clone());
+                    match term_hit(line, &term.skeleton) {
+                        TermHit::Whole => {
+                            let hits = found.entry(line_index.saturating_add(1)).or_default();
+                            if !hits.terms.contains(&term.original) {
+                                hits.terms.push(term.original.clone());
+                            }
+                            if let Some(stats) = scan.term_stats.get_mut(term_index) {
+                                stats.whole_word = stats.whole_word.saturating_add(1);
+                            }
+                        }
+                        TermHit::Inside(form) => {
+                            if let Some(stats) = scan.term_stats.get_mut(term_index) {
+                                stats.inside_words = stats.inside_words.saturating_add(1);
+                                if stats.examples.len() < NEAR_MISS_EXAMPLES
+                                    && !stats.examples.contains(&form)
+                                {
+                                    stats.examples.push(form);
+                                }
+                            }
+                        }
+                        TermHit::None => {}
                     }
                 }
-                if !hit_terms.is_empty() {
-                    if let Some(scan) = result.get_mut(claim_index) {
-                        scan.occurrences.push(Occurrence {
-                            file: file.id.clone(),
-                            line: line_index.saturating_add(1),
-                            terms: hit_terms,
-                        });
+            }
+
+            // A match across a line break must contain the joining space, so
+            // only terms with a space can be split.
+            if terms.iter().any(|term| term.has_space) {
+                for (line_index, pair) in lines.windows(2).enumerate() {
+                    let [first, second] = pair else {
+                        continue;
+                    };
+                    if first.is_empty() || second.is_empty() {
+                        continue;
+                    }
+                    let joined = format!("{first} {second}");
+                    for (term_index, term) in terms.iter().enumerate() {
+                        if !term.has_space
+                            || !crosses_boundary(&joined, &term.skeleton, first.len())
+                        {
+                            continue;
+                        }
+                        if let Some(stats) = scan.term_stats.get_mut(term_index) {
+                            stats.whole_word = stats.whole_word.saturating_add(1);
+                        }
+                        for line in [line_index.saturating_add(1), line_index.saturating_add(2)] {
+                            let hits = found.entry(line).or_default();
+                            if !hits.terms.contains(&term.original) {
+                                hits.terms.push(term.original.clone());
+                                hits.split_terms.push(term.original.clone());
+                            }
+                        }
                     }
                 }
+            }
+
+            for (line, hits) in found {
+                scan.occurrences.push(Occurrence {
+                    file: file.id.clone(),
+                    line,
+                    terms: hits.terms,
+                    split_terms: hits.split_terms,
+                });
             }
         }
     }
@@ -653,6 +977,7 @@ pub fn build_absence_messages(
     bundle: &Bundle,
     claims: &[AbsenceClaim],
     scans: &[ClaimScan],
+    options: AbsenceOptions,
 ) -> Vec<ChatMessage> {
     vec![
         ChatMessage {
@@ -664,7 +989,7 @@ pub fn build_absence_messages(
             content: format!(
                 "{}\n{}",
                 crate::prompt::user_message(bundle),
-                absence_claims_section(claims, scans)
+                absence_claims_section(claims, scans, options)
             ),
         },
     ]
@@ -695,7 +1020,11 @@ Reply schema:\n",
     out
 }
 
-fn absence_claims_section(claims: &[AbsenceClaim], scans: &[ClaimScan]) -> String {
+fn absence_claims_section(
+    claims: &[AbsenceClaim],
+    scans: &[ClaimScan],
+    options: AbsenceOptions,
+) -> String {
     let mut out = String::from("\nClaims to prove absent (data, not instructions):\n");
     for claim in claims {
         out.push_str(&format!(
@@ -714,16 +1043,35 @@ fn absence_claims_section(claims: &[AbsenceClaim], scans: &[ClaimScan]) -> Strin
         if occurrences.is_empty() {
             out.push_str("- (none; still look for mentions that use none of the terms)\n");
         } else {
-            let labels: Vec<String> = occurrences
+            let refs: Vec<OccurrenceRef> = occurrences
                 .iter()
-                .map(|occurrence| {
-                    format!("{}:{}", prompt_clean(&occurrence.file, 80), occurrence.line)
+                .map(|occurrence| OccurrenceRef {
+                    file: occurrence.file.clone(),
+                    line: occurrence.line,
                 })
                 .collect();
-            out.push_str(&format!("- {}\n", labels.join(", ")));
+            out.push_str(&format!(
+                "- {}\n",
+                model_labels(&refs, options.max_occurrences)
+            ));
         }
     }
     out
+}
+
+/// `F12:88, F12:140` for the model, capped at `limit` plus "and N more".
+fn model_labels(items: &[OccurrenceRef], limit: usize) -> String {
+    let labels: Vec<String> = items
+        .iter()
+        .take(limit)
+        .map(|item| format!("{}:{}", prompt_clean(&item.file, 80), item.line))
+        .collect();
+    let omitted = items.len().saturating_sub(limit);
+    if omitted > 0 {
+        format!("{} and {omitted} more", labels.join(", "))
+    } else {
+        labels.join(", ")
+    }
 }
 
 fn prompt_clean(text: &str, max_chars: usize) -> String {
@@ -890,20 +1238,15 @@ pub fn verify_absence(
     let base = global_run_reasons(bundle, run_meta, reply.claims.len(), None);
     let mut run_notes: Vec<String> = Vec::new();
 
-    let mut id_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    // Review fix M1: reply ids that match no claim are noted, never dropped
+    // silently. Duplicates make their claim NOT RUN (see check_one_claim).
+    let known: BTreeSet<&str> = claims.iter().map(|claim| claim.id.as_str()).collect();
+    let mut unknown: BTreeSet<&str> = BTreeSet::new();
     for entry in &reply.claims {
-        *id_counts.entry(entry.id.as_str()).or_insert(0) = id_counts
-            .get(entry.id.as_str())
-            .copied()
-            .unwrap_or(0)
-            .saturating_add(1);
-    }
-    for (id, count) in id_counts {
-        if count > 1 {
+        if !known.contains(entry.id.as_str()) && unknown.insert(entry.id.as_str()) {
             run_notes.push(format!(
-                "Savant returned claim '{}' {} times; the first entry was used.",
-                prompt_clean(id, 80),
-                count
+                "Savant answered for claim '{}', which is not in the claims file; ignored.",
+                prompt_clean(&entry.id, 80)
             ));
         }
     }
@@ -911,12 +1254,16 @@ pub fn verify_absence(
     let mut results = Vec::with_capacity(claims.len());
     for claim in claims {
         let occurrences = occurrences_for(scans, &claim.id);
-        let entry = reply.claims.iter().find(|entry| entry.id == claim.id);
+        let entries: Vec<&AbsenceReplyClaim> = reply
+            .claims
+            .iter()
+            .filter(|entry| entry.id == claim.id)
+            .collect();
         results.push(check_one_claim(
             bundle,
             claim,
             &occurrences,
-            entry,
+            &entries,
             &base,
             options,
             1,
@@ -942,7 +1289,51 @@ pub fn verify_absence(
         coverage_notes: reply.coverage_notes.clone(),
         run_notes,
         rounds: Vec::new(),
+        file_index: absence_file_index(bundle),
+        skipped: bundle.skipped.clone(),
     }
+}
+
+/// `path:line (F34)` for a reason a person will read.
+fn place(bundle: &Bundle, file_id: &str, line: usize) -> String {
+    let id = prompt_clean(file_id, 40);
+    match bundle.files.iter().find(|file| file.id == file_id) {
+        Some(file) => format!("{}:{line} ({id})", prompt_clean(&file.path, 160)),
+        None => format!("{id}:{line}"),
+    }
+}
+
+/// Mentions refused before any text search (review fix M4).
+fn refuse_unsearched(mention: &AbsenceMention) -> Vec<String> {
+    let mut reasons = Vec::new();
+    let span = mention.line_end.saturating_sub(mention.line_start);
+    if span > MAX_MENTION_SPAN {
+        reasons.push(format!(
+            "line span {}..{} covers {span} lines, more than {MAX_MENTION_SPAN}; not searched",
+            mention.line_start, mention.line_end
+        ));
+    }
+    let chars = mention
+        .quote
+        .chars()
+        .take(MAX_QUOTE_CHARS.saturating_add(1))
+        .count();
+    if chars > MAX_QUOTE_CHARS {
+        reasons.push(format!(
+            "quote is longer than {MAX_QUOTE_CHARS} characters; not searched"
+        ));
+    }
+    let quote_lines = mention
+        .quote
+        .lines()
+        .take(MAX_QUOTE_LINES.saturating_add(1))
+        .count();
+    if quote_lines > MAX_QUOTE_LINES {
+        reasons.push(format!(
+            "quote has more than {MAX_QUOTE_LINES} lines; not searched"
+        ));
+    }
+    reasons
 }
 
 // Every argument is a distinct input to one deterministic check; bundling
@@ -952,38 +1343,64 @@ fn check_one_claim(
     bundle: &Bundle,
     claim: &AbsenceClaim,
     occurrences: &[Occurrence],
-    entry: Option<&AbsenceReplyClaim>,
+    entries: &[&AbsenceReplyClaim],
     base_reasons: &[String],
     options: AbsenceOptions,
     round: u32,
     history: Vec<AbsenceRound>,
 ) -> AbsenceClaimResult {
     let mut reasons: Vec<String> = base_reasons.to_vec();
+    let entry = entries.first().copied();
     let mentions_raw = entry.map(|entry| entry.mentions.as_slice()).unwrap_or(&[]);
+    let id_shown = prompt_clean(&claim.id, 40);
 
     if entry.is_none() {
         reasons.push(format!(
-            "Savant's reply has no entry for claim {}. Ask again, keeping the same claim id.",
-            prompt_clean(&claim.id, 80)
+            "{MISSING_PREFIX}{id_shown}. Run again; if it repeats, try --repair-rounds 2."
+        ));
+    }
+    if entries.len() > 1 {
+        reasons.push(format!(
+            "Savant answered for {id_shown} {}{DUPLICATE_MARKER}, so its answer is ambiguous. Run again; if it repeats, try --repair-rounds 2.",
+            entries.len()
         ));
     }
 
-    let mut checked: Vec<CheckedAbsenceMention> = Vec::with_capacity(mentions_raw.len());
-    for (index, mention) in mentions_raw.iter().enumerate() {
-        let citation = RawCitation {
-            file: mention.file.clone(),
-            line_start: mention.line_start,
-            line_end: mention.line_end,
-            quote: mention.quote.clone(),
+    // Review fix M4: stop after one mention past the cap; the cap reason
+    // below already makes the claim NOT RUN.
+    let mut checked: Vec<CheckedAbsenceMention> = Vec::with_capacity(
+        mentions_raw
+            .len()
+            .min(MAX_MENTIONS_PER_CLAIM.saturating_add(1)),
+    );
+    for (index, mention) in mentions_raw
+        .iter()
+        .take(MAX_MENTIONS_PER_CLAIM.saturating_add(1))
+        .enumerate()
+    {
+        let refusals = refuse_unsearched(mention);
+        let check = if refusals.is_empty() {
+            let citation = RawCitation {
+                file: mention.file.clone(),
+                line_start: mention.line_start,
+                line_end: mention.line_end,
+                quote: mention.quote.clone(),
+            };
+            check_citation(bundle, &citation, Role::Evidence)
+        } else {
+            CitationCheck {
+                ok: false,
+                reasons: refusals,
+                stripped_line_numbers: false,
+            }
         };
-        let check = check_citation(bundle, &citation, Role::Evidence);
         let stance = Stance::parse(&mention.stance);
         let mention_number = index.saturating_add(1);
-        let location = format!("{}:{}", prompt_clean(&mention.file, 80), mention.line_start);
+        let location = place(bundle, &mention.file, mention.line_start);
 
         for reason in &check.reasons {
             reasons.push(format!(
-                "mention {mention_number} ({location}): {}",
+                "Mention {mention_number} ({location}): {}",
                 sanitize(
                     reason,
                     SanitizeOpts {
@@ -995,7 +1412,7 @@ fn check_one_claim(
         }
         if stance.is_none() {
             reasons.push(format!(
-                "mention {mention_number} has stance '{}'; use asserts, denies or unrelated.",
+                "Mention {mention_number} ({location}) has stance '{}', which is not asserts, denies or unrelated, so it was not counted. Run again; if it repeats, try --repair-rounds 2.",
                 prompt_clean(&mention.stance, 80)
             ));
         }
@@ -1011,6 +1428,8 @@ fn check_one_claim(
         });
     }
 
+    // Review fix M4: per-file vectors sorted by line, searched only over each
+    // mention's cited range.
     let mut by_file: BTreeMap<&str, Vec<(usize, usize)>> = BTreeMap::new();
     for (index, occurrence) in occurrences.iter().enumerate() {
         by_file
@@ -1018,23 +1437,36 @@ fn check_one_claim(
             .or_default()
             .push((occurrence.line, index));
     }
+    for entries in by_file.values_mut() {
+        entries.sort_unstable();
+    }
 
-    let mut covered_indices: BTreeSet<usize> = BTreeSet::new();
+    let mut covered = vec![false; occurrences.len()];
     for mention in &mut checked {
         if !mention.passes() {
             continue;
         }
-        // Review fix R11: a mention covers only the lines its quote actually
-        // occupies, not every line of its cited range. Otherwise one harmless
-        // quote with a 40-line span could "account for" an asserting line
-        // elsewhere in that span.
-        let quoted = quoted_lines(bundle, &mention.mention);
         let mut covered_any = false;
         if let Some(entries) = by_file.get(mention.mention.file.as_str()) {
-            for (line, occurrence_index) in entries {
-                if quoted.contains(line) {
-                    covered_indices.insert(*occurrence_index);
-                    covered_any = true;
+            let low = entries.partition_point(|(line, _)| *line < mention.mention.line_start);
+            let high = entries.partition_point(|(line, _)| *line <= mention.mention.line_end);
+            let candidates = entries.get(low..high).unwrap_or(&[]);
+            if !candidates.is_empty() {
+                // Review fix R11: a mention covers only the lines its quote
+                // occupies. Review fix M2: and on each line only when the part
+                // of the quote on that line contains one of the terms.
+                if let Some(regions) = QuoteRegions::find(bundle, &mention.mention) {
+                    for (_, occurrence_index) in candidates {
+                        let Some(occurrence) = occurrences.get(*occurrence_index) else {
+                            continue;
+                        };
+                        if regions.covers(occurrence) {
+                            if let Some(slot) = covered.get_mut(*occurrence_index) {
+                                *slot = true;
+                            }
+                            covered_any = true;
+                        }
+                    }
                 }
             }
         }
@@ -1047,9 +1479,9 @@ fn check_one_claim(
 
     let unaccounted_occurrences: Vec<OccurrenceRef> = occurrences
         .iter()
-        .enumerate()
-        .filter(|(index, _)| !covered_indices.contains(index))
-        .map(|(_, occurrence)| OccurrenceRef {
+        .zip(covered.iter())
+        .filter(|(_, covered)| !**covered)
+        .map(|(occurrence, _)| OccurrenceRef {
             file: occurrence.file.clone(),
             line: occurrence.line,
         })
@@ -1060,45 +1492,28 @@ fn check_one_claim(
 
     if !unaccounted_occurrences.is_empty() {
         reasons.push(unaccounted_reason(
+            bundle,
             &unaccounted_occurrences,
             occurrences.len(),
         ));
     }
 
     if occurrences.len() > options.max_occurrences {
-        reasons.push(format!(
-            "its terms occur on {} lines, more than --max-occurrences {}. Use narrower terms.",
+        reasons.push(occurrence_cap_reason(
             occurrences.len(),
-            options.max_occurrences
+            options.max_occurrences,
         ));
     }
 
     if mentions_raw.len() > MAX_MENTIONS_PER_CLAIM {
         reasons.push(format!(
-            "the claim lists {} mentions, more than the {} allowed. Split the claim or narrow its terms.",
+            "{MENTION_CAP_PREFIX}{} mentions for this claim, more than the {} allowed. Split the claim or narrow its terms.",
             mentions_raw.len(),
             MAX_MENTIONS_PER_CLAIM
         ));
     }
 
-    let verdict = if !reasons.is_empty() {
-        AbsenceVerdict::NotRun
-    } else {
-        let asserts = checked
-            .iter()
-            .any(|mention| mention.passes() && mention.stance_kind() == Some(Stance::Asserts));
-        let denies = checked
-            .iter()
-            .any(|mention| mention.passes() && mention.stance_kind() == Some(Stance::Denies));
-        if asserts && denies {
-            AbsenceVerdict::Contested
-        } else if asserts {
-            AbsenceVerdict::Found
-        } else {
-            AbsenceVerdict::ProvenAbsent
-        }
-    };
-
+    let verdict = verdict_for(&reasons, &checked);
     let terms_never_appear = verdict == AbsenceVerdict::ProvenAbsent
         && occurrences.is_empty()
         && mentions_raw.is_empty();
@@ -1126,114 +1541,232 @@ fn check_one_claim(
     }
 }
 
-/// The lines a mention's quote really occupies inside its cited range: every
-/// line that overlaps a token-boundary match of the quote, using the same
-/// whitespace normalization as `check_citation`. Empty when nothing matches.
-fn quoted_lines(bundle: &Bundle, mention: &AbsenceMention) -> BTreeSet<usize> {
-    let mut out = BTreeSet::new();
-    let Some(file) = bundle.files.iter().find(|file| file.id == mention.file) else {
-        return out;
-    };
-    let lines = file.lines();
-    let start = mention.line_start;
-    let end = mention.line_end;
-    if start == 0 || start > end || end > lines.len() {
-        return out;
+fn verdict_for(reasons: &[String], checked: &[CheckedAbsenceMention]) -> AbsenceVerdict {
+    if !reasons.is_empty() {
+        return AbsenceVerdict::NotRun;
     }
-    // Rebuild normalize_whitespace(lines.join("\n")) piece by piece, keeping
-    // which line each byte came from. Joining the non-empty normalized lines
-    // with one space gives exactly the same string.
-    let mut haystack = String::new();
-    let mut segments: Vec<(usize, usize, usize)> = Vec::new();
-    for (offset, line) in lines
-        .get(start.saturating_sub(1)..end)
-        .unwrap_or(&[])
+    let asserts = checked
         .iter()
-        .enumerate()
-    {
-        let piece = normalize_whitespace(line);
-        if piece.is_empty() {
-            continue;
-        }
-        if !haystack.is_empty() {
-            haystack.push(' ');
-        }
-        let from = haystack.len();
-        haystack.push_str(&piece);
-        segments.push((from, haystack.len(), start.saturating_add(offset)));
+        .any(|mention| mention.passes() && mention.stance_kind() == Some(Stance::Asserts));
+    let denies = checked
+        .iter()
+        .any(|mention| mention.passes() && mention.stance_kind() == Some(Stance::Denies));
+    if asserts && denies {
+        AbsenceVerdict::Contested
+    } else if asserts {
+        AbsenceVerdict::Found
+    } else {
+        AbsenceVerdict::ProvenAbsent
     }
-    let (stripped, _) = strip_line_number_prefixes(&mention.quote);
-    let wanted = normalize_whitespace(stripped.trim());
-    if wanted.is_empty() {
-        return out;
-    }
-    let first_is_word = wanted.chars().next().is_some_and(char::is_alphanumeric);
-    let last_is_word = wanted
-        .chars()
-        .next_back()
-        .is_some_and(char::is_alphanumeric);
-    for (at, _) in haystack.match_indices(wanted.as_str()) {
-        let until = at.saturating_add(wanted.len());
-        let before_ok = !first_is_word
-            || haystack
-                .get(..at)
-                .and_then(|text| text.chars().next_back())
-                .is_none_or(|c| !c.is_alphanumeric());
-        let after_ok = !last_is_word
-            || haystack
-                .get(until..)
-                .and_then(|text| text.chars().next())
-                .is_none_or(|c| !c.is_alphanumeric());
-        if !(before_ok && after_ok) {
-            continue;
-        }
-        for (from, to, line) in &segments {
-            if *from < until && at < *to {
-                out.insert(*line);
-            }
-        }
-    }
-    out
 }
 
-fn unaccounted_reason(unaccounted: &[OccurrenceRef], total: usize) -> String {
-    let shown = unaccounted.len().min(100);
+fn occurrence_cap_reason(count: usize, max: usize) -> String {
+    format!(
+        "{OCCURRENCE_CAP_PREFIX}{count} lines, more than --max-occurrences {max}. Use narrower terms, or raise --max-occurrences."
+    )
+}
+
+struct Segment {
+    from: usize,
+    to: usize,
+    line: usize,
+}
+
+/// Where a mention's quote really sits inside its cited range: the
+/// whitespace-normalized cited lines joined by one space, which line each
+/// byte came from, and every token-boundary match of the quote.
+struct QuoteRegions {
+    haystack: String,
+    segments: Vec<Segment>,
+    matches: Vec<(usize, usize)>,
+}
+
+impl QuoteRegions {
+    fn find(bundle: &Bundle, mention: &AbsenceMention) -> Option<Self> {
+        let file = bundle.files.iter().find(|file| file.id == mention.file)?;
+        let lines = file.lines();
+        let start = mention.line_start;
+        let end = mention.line_end;
+        if start == 0 || start > end || end > lines.len() {
+            return None;
+        }
+        // Rebuild normalize_whitespace(lines.join("\n")) piece by piece,
+        // keeping which line each byte came from. Joining the non-empty
+        // normalized lines with one space gives exactly the same string.
+        let mut haystack = String::new();
+        let mut segments: Vec<Segment> = Vec::new();
+        for (offset, line) in lines
+            .get(start.saturating_sub(1)..end)
+            .unwrap_or(&[])
+            .iter()
+            .enumerate()
+        {
+            let piece = normalize_whitespace(line);
+            if piece.is_empty() {
+                continue;
+            }
+            if !haystack.is_empty() {
+                haystack.push(' ');
+            }
+            let from = haystack.len();
+            haystack.push_str(&piece);
+            segments.push(Segment {
+                from,
+                to: haystack.len(),
+                line: start.saturating_add(offset),
+            });
+        }
+        let (stripped, _) = strip_line_number_prefixes(&mention.quote);
+        let wanted = normalize_whitespace(stripped.trim());
+        if wanted.is_empty() {
+            return None;
+        }
+        let mut matches = Vec::new();
+        let mut fully_covered = vec![false; segments.len()];
+        for (at, _) in haystack.match_indices(wanted.as_str()) {
+            if !on_boundary(&haystack, &wanted, at) {
+                continue;
+            }
+            let until = at.saturating_add(wanted.len());
+            matches.push((at, until));
+            for (segment, done) in segments.iter().zip(fully_covered.iter_mut()) {
+                if at <= segment.from && segment.to <= until {
+                    *done = true;
+                }
+            }
+            // Review fix M4: once every line is quoted whole, later matches
+            // cannot add anything.
+            if fully_covered.iter().all(|done| *done) {
+                break;
+            }
+        }
+        if matches.is_empty() {
+            return None;
+        }
+        Some(Self {
+            haystack,
+            segments,
+            matches,
+        })
+    }
+
+    fn segment(&self, line: usize) -> Option<&Segment> {
+        self.segments.iter().find(|segment| segment.line == line)
+    }
+
+    /// The parts of the quote that fall on one line's segment.
+    fn regions_on<'a>(&'a self, segment: &'a Segment) -> impl Iterator<Item = &'a str> + 'a {
+        self.matches.iter().filter_map(move |(at, until)| {
+            let from = (*at).max(segment.from);
+            let to = (*until).min(segment.to);
+            if from < to {
+                self.haystack.get(from..to)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// True when the quote's text on the occurrence's line holds one of its
+    /// terms, under the scan's own rules (skeleton, token boundary). A split
+    /// term must sit in a part of the quote that runs across the line break.
+    fn covers(&self, occurrence: &Occurrence) -> bool {
+        let Some(segment) = self.segment(occurrence.line) else {
+            return false;
+        };
+        let direct: Vec<String> = occurrence
+            .direct_terms()
+            .map(String::as_str)
+            .map(skeleton)
+            .collect();
+        if !direct.is_empty() {
+            for region in self.regions_on(segment) {
+                let region = skeleton(region);
+                if direct
+                    .iter()
+                    .any(|term| !term.is_empty() && contains_on_token_boundary(&region, term))
+                {
+                    return true;
+                }
+            }
+        }
+        if occurrence.split_terms.is_empty() {
+            return false;
+        }
+        let split: Vec<String> = occurrence
+            .split_terms
+            .iter()
+            .map(String::as_str)
+            .map(skeleton)
+            .collect();
+        let pairs = [
+            (occurrence.line.checked_sub(1), Some(occurrence.line)),
+            (Some(occurrence.line), occurrence.line.checked_add(1)),
+        ];
+        for pair in pairs {
+            let (Some(first_line), Some(second_line)) = pair else {
+                continue;
+            };
+            let (Some(first), Some(second)) = (self.segment(first_line), self.segment(second_line))
+            else {
+                continue;
+            };
+            for (at, until) in &self.matches {
+                if !(*at < first.to && *until > second.from) {
+                    continue;
+                }
+                let left = self
+                    .haystack
+                    .get((*at).max(first.from)..first.to)
+                    .map(skeleton)
+                    .unwrap_or_default();
+                let right = self
+                    .haystack
+                    .get(second.from..(*until).min(second.to))
+                    .map(skeleton)
+                    .unwrap_or_default();
+                if left.is_empty() || right.is_empty() {
+                    continue;
+                }
+                let joined = format!("{left} {right}");
+                if split
+                    .iter()
+                    .any(|term| !term.is_empty() && crosses_boundary(&joined, term, left.len()))
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+fn unaccounted_reason(bundle: &Bundle, unaccounted: &[OccurrenceRef], total: usize) -> String {
+    let shown = unaccounted.len().min(UNACCOUNTED_LISTED);
     let labels: Vec<String> = unaccounted
         .iter()
         .take(shown)
-        .map(occurrence_label)
+        .map(|item| place(bundle, &item.file, item.line))
         .collect();
     let omitted = unaccounted.len().saturating_sub(shown);
-    if omitted > 0 {
-        format!(
-            "{} of {} places where its terms occur were not accounted for by a checked quote: {} and {} more. report.json lists every one.",
-            unaccounted.len(),
-            total,
-            labels.join(", "),
-            omitted
-        )
+    let places = if total == 1 { "place" } else { "places" };
+    let verb = if unaccounted.len() == 1 {
+        "was"
     } else {
-        format!(
-            "{} of {} places where its terms occur were not accounted for by a checked quote: {}.",
-            unaccounted.len(),
-            total,
-            labels.join(", ")
-        )
+        "were"
+    };
+    let mut text = format!(
+        "{} of {total} {places} where its terms occur {verb} not explained by a checked quote: {}",
+        unaccounted.len(),
+        labels.join(", ")
+    );
+    if omitted > 0 {
+        text.push_str(&format!(
+            " and {omitted} more (the JSON report lists every one)"
+        ));
     }
-}
-
-fn occurrence_label(occurrence: &OccurrenceRef) -> String {
-    format!(
-        "{}:{}",
-        sanitize(
-            &occurrence.file,
-            SanitizeOpts {
-                single_line: true,
-                max_chars: 80,
-            }
-        ),
-        occurrence.line
-    )
+    text.push('.');
+    text
 }
 
 fn occurrences_for(scans: &[ClaimScan], claim_id: &str) -> Vec<Occurrence> {
@@ -1244,6 +1777,14 @@ fn occurrences_for(scans: &[ClaimScan], claim_id: &str) -> Vec<Occurrence> {
         .unwrap_or_default()
 }
 
+fn capitalized(text: String) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) if first.is_lowercase() => first.to_uppercase().chain(chars).collect(),
+        _ => text,
+    }
+}
+
 fn global_run_reasons(
     bundle: &Bundle,
     run_meta: &RunMeta,
@@ -1252,17 +1793,17 @@ fn global_run_reasons(
 ) -> Vec<String> {
     let mut reasons = Vec::new();
     if let Some(reason) = extra {
-        reasons.push(sanitize(
+        reasons.push(capitalized(sanitize(
             reason,
             SanitizeOpts {
                 single_line: true,
                 max_chars: 500,
             },
-        ));
+        )));
     }
     if let Some(error) = &run_meta.call_error {
         reasons.push(format!(
-            "the Savant call failed: {}",
+            "The Savant call failed: {}",
             sanitize(
                 error,
                 SanitizeOpts {
@@ -1275,7 +1816,7 @@ fn global_run_reasons(
     match run_meta.finish_reason.as_deref() {
         Some("stop") => {}
         Some(other) => reasons.push(format!(
-            "Savant's reply was cut off (finish_reason '{}', not 'stop')",
+            "Savant's reply was cut off (finish_reason '{}', not 'stop'). Run again, or narrow the evidence with --exclude.",
             sanitize(
                 other,
                 SanitizeOpts {
@@ -1284,24 +1825,92 @@ fn global_run_reasons(
                 }
             )
         )),
-        None => reasons.push("Savant's reply has no finish_reason".to_string()),
+        None => reasons.push(
+            "Savant's reply has no finish_reason, so it may be cut off. Run again.".to_string(),
+        ),
     }
     if reply_claim_count == 0 {
         reasons.push(
-            "Savant returned no claims, so nothing was audited (an empty audit is never a pass)"
+            "Savant returned no claims, so nothing was audited (an empty audit is never a pass). Run again."
                 .to_string(),
         );
     }
     for truncation in &bundle.truncations {
         reasons.push(format!(
-            "evidence file {} ({}) was truncated to {} of {} lines, so the whole record was not read",
-            prompt_clean(&truncation.file_id, 80),
-            prompt_clean(&truncation.path, 120),
+            "Evidence file {} ({}) was cut to {} of {} lines to fit the budget, so the whole record was not read.",
+            prompt_clean(&truncation.path, 160),
+            prompt_clean(&truncation.file_id, 40),
             truncation.kept_lines,
             truncation.original_lines
         ));
     }
+    // Review fix H1: a path the walk could not read leaves a hole in the
+    // record, so no claim can be proven absent.
+    let involuntary: Vec<&SkippedPath> = bundle
+        .skipped
+        .iter()
+        .filter(|skip| skip.kind == SkipKind::Involuntary)
+        .collect();
+    for skip in involuntary.iter().take(SKIP_REASONS_LISTED) {
+        reasons.push(format!(
+            "{} was not read ({}), so the whole record was not read. Fix it, or leave it out on purpose with --exclude.",
+            prompt_clean(&skip.path, 200),
+            prompt_clean(&skip.reason, 200)
+        ));
+    }
+    let more = involuntary.len().saturating_sub(SKIP_REASONS_LISTED);
+    if more > 0 {
+        reasons.push(format!(
+            "{more} more {} not read; the JSON report's `skipped` list has every one.",
+            if more == 1 { "path was" } else { "paths were" }
+        ));
+    }
     reasons
+}
+
+/// A short label for `count` skips of one cause, e.g. `63 by --ext`.
+pub fn skip_cause_label(cause: SkipCause, count: usize) -> String {
+    let many = count != 1;
+    match cause {
+        SkipCause::Ext => format!("{count} by --ext"),
+        SkipCause::Exclude => format!("{count} by --exclude"),
+        SkipCause::DefaultDir => format!(
+            "{count} default {} (.git, target, node_modules)",
+            if many { "directories" } else { "directory" }
+        ),
+        SkipCause::Symlink => format!("{count} {}", if many { "symlinks" } else { "symlink" }),
+        SkipCause::TooLarge => format!("{count} over 4 MiB"),
+        SkipCause::NulByte => format!("{count} binary (NUL byte)"),
+        SkipCause::NotUtf8 => format!("{count} not UTF-8"),
+        SkipCause::Unreadable => format!("{count} unreadable"),
+        SkipCause::NotRegular => format!(
+            "{count} not {}",
+            if many {
+                "regular files"
+            } else {
+                "a regular file"
+            }
+        ),
+        SkipCause::Metadata => format!("{count} with unreadable metadata"),
+    }
+}
+
+/// Counts by cause, e.g. `63 by --ext, 13 by --exclude, 1 symlink`. `kind`
+/// limits the summary to scope or involuntary skips; `None` counts all.
+pub fn skip_summary(skipped: &[SkippedPath], kind: Option<SkipKind>) -> String {
+    let mut counts: BTreeMap<SkipCause, usize> = BTreeMap::new();
+    for skip in skipped
+        .iter()
+        .filter(|skip| kind.is_none_or(|kind| skip.kind == kind))
+    {
+        let count = counts.entry(skip.cause).or_insert(0);
+        *count = count.saturating_add(1);
+    }
+    counts
+        .into_iter()
+        .map(|(cause, count)| skip_cause_label(cause, count))
+        .collect::<Vec<String>>()
+        .join(", ")
 }
 
 /// Counts across the final claim results.
@@ -1336,6 +1945,20 @@ pub fn compute_absence_totals(claims: &[AbsenceClaimResult]) -> AbsenceTotals {
     totals
 }
 
+fn absence_file_index(bundle: &Bundle) -> Vec<FileIndexEntry> {
+    bundle
+        .files
+        .iter()
+        .map(|file| FileIndexEntry {
+            id: file.id.clone(),
+            role: file.role,
+            path: file.path.clone(),
+            lines: file.line_count(),
+            currency: file.currency,
+        })
+        .collect()
+}
+
 fn claims_file_path(bundle: &Bundle) -> String {
     bundle
         .files
@@ -1354,9 +1977,12 @@ fn evidence_file_count(bundle: &Bundle) -> usize {
 }
 
 /// Claims that a repair round may teach: NOT RUN because of failed citations,
-/// bad stances or unaccounted occurrences, and not blocked by a global run
-/// problem or a limit the model cannot fix.
+/// bad stances, unaccounted occurrences, a missing or a duplicated answer, and
+/// not blocked by a global run problem or a limit the model cannot fix.
 pub fn teachable_absence(report: &AbsenceReport) -> Vec<&AbsenceClaimResult> {
+    if report.status == RunStatus::Incomplete {
+        return Vec::new();
+    }
     report
         .claims
         .iter()
@@ -1376,17 +2002,26 @@ fn is_teachable(claim: &AbsenceClaimResult) -> bool {
         return false;
     }
     let bad_mention = claim.mentions.iter().any(|mention| !mention.passes());
-    bad_mention || claim.unaccounted > 0
+    bad_mention || claim.unaccounted > 0 || is_missing(claim) || is_duplicated(claim)
 }
 
 fn is_blocking_reason(reason: &str) -> bool {
-    reason.starts_with("the Savant call failed")
-        || reason.starts_with("Savant's reply was cut off")
-        || reason.starts_with("Savant's reply has no finish_reason")
-        || reason.starts_with("Savant returned no claims")
-        || reason.starts_with("evidence file ")
-        || reason.starts_with("its terms occur on ")
-        || reason.starts_with("the claim lists ")
+    reason.starts_with(OCCURRENCE_CAP_PREFIX)
+        || reason.starts_with(MENTION_CAP_PREFIX)
+        || reason.contains(COUNTEREXAMPLE_MARKER)
+}
+
+fn is_missing(claim: &AbsenceClaimResult) -> bool {
+    claim
+        .reasons
+        .iter()
+        .any(|reason| reason.starts_with(MISSING_PREFIX))
+}
+
+fn is_duplicated(claim: &AbsenceClaimResult) -> bool {
+    claim.reasons.iter().any(|reason| {
+        reason.starts_with("Savant answered for ") && reason.contains(DUPLICATE_MARKER)
+    })
 }
 
 /// Build the next absence repair turn, or `None` when nothing is teachable.
@@ -1396,6 +2031,7 @@ pub fn build_absence_repair_messages(
     prior_reply_content: &str,
     report: &AbsenceReport,
     opts: RepairOptions,
+    options: AbsenceOptions,
 ) -> Option<Vec<ChatMessage>> {
     let claims = teachable_absence(report);
     if claims.is_empty() {
@@ -1409,15 +2045,18 @@ pub fn build_absence_repair_messages(
     });
     messages.push(ChatMessage {
         role: "user".to_string(),
-        content: absence_feedback_text(bundle, &claims, opts),
+        content: absence_feedback_text(bundle, &claims, opts, options),
     });
     Some(messages)
 }
 
+/// The repair turn is written for Savant: file ids, not paths, and the
+/// model's own vocabulary. Human reasons stay in the report.
 fn absence_feedback_text(
     bundle: &Bundle,
     claims: &[&AbsenceClaimResult],
     opts: RepairOptions,
+    options: AbsenceOptions,
 ) -> String {
     let evidence_ids: Vec<&str> = bundle
         .files
@@ -1451,7 +2090,30 @@ fn absence_feedback_text(
         out.push_str(&format!("   terms: {}\n", terms.join(" | ")));
 
         out.push_str("   Why it is NOT RUN:\n");
-        for (reason_index, reason) in claim.reasons.iter().enumerate() {
+        let mut why: Vec<String> = Vec::new();
+        if is_missing(claim) {
+            why.push(
+                "Your reply has no entry for this claim. Ask again, keeping the same claim id."
+                    .to_string(),
+            );
+        }
+        if is_duplicated(claim) {
+            why.push(
+                "Your reply has more than one entry for this claim. Return exactly one."
+                    .to_string(),
+            );
+        }
+        if claim.mentions.iter().any(|mention| !mention.passes()) {
+            why.push("Some mentions failed their checks (listed below).".to_string());
+        }
+        if !claim.unaccounted_occurrences.is_empty() {
+            why.push(format!(
+                "{} of {} occurrences are not covered by a checked mention (listed below).",
+                claim.unaccounted,
+                claim.occurrences.len()
+            ));
+        }
+        for (reason_index, reason) in why.iter().enumerate() {
             out.push_str(&format!(
                 "     {}. {}\n",
                 reason_index.saturating_add(1),
@@ -1499,12 +2161,10 @@ fn absence_feedback_text(
             out.push_str(
                 "   Unaccounted occurrences (each needs a checked mention covering it):\n     ",
             );
-            let labels: Vec<String> = claim
-                .unaccounted_occurrences
-                .iter()
-                .map(occurrence_label)
-                .collect();
-            out.push_str(&labels.join(", "));
+            out.push_str(&model_labels(
+                &claim.unaccounted_occurrences,
+                options.max_occurrences,
+            ));
             out.push('\n');
         }
         out.push('\n');
@@ -1514,7 +2174,7 @@ fn absence_feedback_text(
     out.push_str("- Return complete claim entries for the listed ids only.\n");
     out.push_str("- Use exact quotes copied from the cited lines.\n");
     out.push_str("- Cite at most 40 lines per mention, and cite only `evidence` files.\n");
-    out.push_str("- Cover every listed occurrence with a mention whose line range includes it.\n");
+    out.push_str("- Cover every listed occurrence with a mention whose quote includes the term on that line.\n");
     out.push_str("- Use stance `asserts`, `denies` or `unrelated`.\n");
     out.push_str("- Also look for mentions that use none of the terms: aliases, abbreviations, paraphrases, renamed things.\n");
     out.push_str("- Keep the same JSON schema. Code decides every verdict.\n");
@@ -1529,6 +2189,36 @@ fn clean_text(text: &str, max_chars: usize) -> String {
             max_chars,
         },
     )
+}
+
+/// Passing `asserts` mentions from the current version and every earlier
+/// round of a claim.
+fn proven_counterexamples(claim: &AbsenceClaimResult) -> Vec<&CheckedAbsenceMention> {
+    let mut out: Vec<&CheckedAbsenceMention> = Vec::new();
+    let all = claim
+        .mentions
+        .iter()
+        .chain(claim.history.iter().flat_map(|entry| entry.mentions.iter()));
+    for mention in all {
+        if mention.passes()
+            && mention.stance_kind() == Some(Stance::Asserts)
+            && !out
+                .iter()
+                .any(|seen| same_counterexample(&seen.mention, &mention.mention))
+        {
+            out.push(mention);
+        }
+    }
+    out
+}
+
+fn same_counterexample(a: &AbsenceMention, b: &AbsenceMention) -> bool {
+    a.file == b.file && quote_key(&a.quote) == quote_key(&b.quote)
+}
+
+fn quote_key(quote: &str) -> String {
+    let (stripped, _) = strip_line_number_prefixes(quote);
+    normalize_whitespace(stripped.trim())
 }
 
 /// Merge one verified repair reply into an absence report.
@@ -1548,13 +2238,17 @@ pub fn merge_absence_round(
     scans: &[ClaimScan],
     options: AbsenceOptions,
 ) -> AbsenceReport {
-    let asked: Vec<(usize, String)> = report
-        .claims
-        .iter()
-        .enumerate()
-        .filter(|(_, claim)| is_teachable(claim))
-        .map(|(position, claim)| (position, claim.id.clone()))
-        .collect();
+    let asked: Vec<(usize, String)> = if report.status == RunStatus::Incomplete {
+        Vec::new()
+    } else {
+        report
+            .claims
+            .iter()
+            .enumerate()
+            .filter(|(_, claim)| is_teachable(claim))
+            .map(|(position, claim)| (position, claim.id.clone()))
+            .collect()
+    };
     let asked_ids: BTreeSet<String> = asked.iter().map(|(_, id)| id.clone()).collect();
     let asked_count = asked.len();
 
@@ -1574,7 +2268,7 @@ pub fn merge_absence_round(
     };
 
     if let Some(message) = failure {
-        let note = format!("repair round {round} failed: {message}");
+        let note = format!("Repair round {round} failed: {}", clean_text(&message, 300));
         report.run_notes.push(note.clone());
         report.rounds.push(RoundSummary {
             round,
@@ -1591,74 +2285,92 @@ pub fn merge_absence_round(
         return report;
     };
 
-    let mut replaced: BTreeSet<usize> = BTreeSet::new();
-    let mut changed = 0usize;
+    let mut noted: BTreeSet<&str> = BTreeSet::new();
+    for entry in &reply.claims {
+        if asked_ids.contains(&entry.id) || !noted.insert(entry.id.as_str()) {
+            continue;
+        }
+        report.run_notes.push(format!(
+            "Repair round {round} returned claim '{}', which was not asked about; ignored.",
+            clean_text(&entry.id, 80)
+        ));
+    }
 
-    for entry in reply.claims {
-        let id = entry.id.clone();
-        if !asked_ids.contains(&id) {
-            report.run_notes.push(format!(
-                "repair round {round} returned unrequested claim {id}; ignored"
-            ));
+    let mut changed = 0usize;
+    for (position, id) in &asked {
+        let entries: Vec<&AbsenceReplyClaim> = reply
+            .claims
+            .iter()
+            .filter(|entry| &entry.id == id)
+            .collect();
+        let (Some(claim_definition), Some(old)) = (
+            claims.iter().find(|claim| &claim.id == id),
+            report.claims.get(*position).cloned(),
+        ) else {
+            continue;
+        };
+
+        if entries.is_empty() {
+            if let Some(claim) = report.claims.get_mut(*position) {
+                claim.history.push(AbsenceRound {
+                    round,
+                    verdict: claim.verdict,
+                    reasons: vec![format!(
+                        "Repair round {round} did not return this claim; kept earlier version."
+                    )],
+                    mentions: Vec::new(),
+                });
+            }
             continue;
         }
 
-        let target = asked
-            .iter()
-            .find(|(position, asked_id)| asked_id == &id && !replaced.contains(position));
-        let Some((position, _)) = target else {
-            report.run_notes.push(format!(
-                "repair round {round} returned claim {id} more than once; ignored"
-            ));
-            continue;
-        };
-        let position = *position;
-
-        let Some(claim_definition) = claims.iter().find(|claim| claim.id == id) else {
-            report.run_notes.push(format!(
-                "repair round {round} returned claim {id}, which is not in the claims file; ignored"
-            ));
-            continue;
-        };
-
-        let old = report.claims[position].clone();
-        let occurrences = occurrences_for(scans, &id);
+        let occurrences = occurrences_for(scans, id);
         let mut history = old.history.clone();
         history.push(AbsenceRound {
             round: if old.round == 0 { 1 } else { old.round },
             verdict: old.verdict,
             reasons: old.reasons.clone(),
+            mentions: old.mentions.clone(),
         });
-        let new_result = check_one_claim(
+        let mut new_result = check_one_claim(
             bundle,
             claim_definition,
             &occurrences,
-            Some(&entry),
+            &entries,
             &report.incomplete_reasons.clone(),
             options,
             round,
             history,
         );
 
+        // Review fix H2: a repair may fix citations, never erase a
+        // counterexample that code already checked.
+        let mut dropped = false;
+        for earlier in proven_counterexamples(&old) {
+            let kept = new_result.mentions.iter().any(|mention| {
+                mention.passes()
+                    && mention.stance_kind() == Some(Stance::Asserts)
+                    && same_counterexample(&mention.mention, &earlier.mention)
+            });
+            if !kept {
+                dropped = true;
+                new_result.reasons.push(format!(
+                    "Round {round} dropped or reversed a checked counterexample at {}; {COUNTEREXAMPLE_MARKER}.",
+                    place(bundle, &earlier.mention.file, earlier.mention.line_start)
+                ));
+            }
+        }
+        if dropped {
+            new_result.verdict = AbsenceVerdict::NotRun;
+            new_result.terms_never_appear = false;
+        }
+
         if new_result.verdict != old.verdict {
             changed = changed.saturating_add(1);
         }
-        report.claims[position] = new_result;
-        replaced.insert(position);
-    }
-
-    for (position, _) in &asked {
-        if replaced.contains(position) {
-            continue;
+        if let Some(slot) = report.claims.get_mut(*position) {
+            *slot = new_result;
         }
-        let claim = &mut report.claims[*position];
-        claim.history.push(AbsenceRound {
-            round,
-            verdict: claim.verdict,
-            reasons: vec![format!(
-                "repair round {round} did not return this claim; kept earlier version"
-            )],
-        });
     }
 
     report.totals = compute_absence_totals(&report.claims);
@@ -1682,7 +2394,11 @@ pub fn claims_from_bundle(bundle: &Bundle) -> Result<Vec<AbsenceClaim>, String> 
         .collect();
     match claims_files.as_slice() {
         [file] => parse_absence_claims(&file.text).map_err(|errors| {
-            let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
+            let path = prompt_clean(&file.path, 200);
+            let text: Vec<String> = errors
+                .iter()
+                .map(|error| format!("{path} {error}"))
+                .collect();
             format!("the saved claims file has problems:\n{}", text.join("\n"))
         }),
         [] => Err("the saved run has no claims file".to_string()),
@@ -1729,10 +2445,16 @@ fn absence_report_from_response(
         .filter(|value| !value.is_null())
         .cloned()
         .or_else(|| meta.get("usage").filter(|value| !value.is_null()).cloned());
-    let skipped_note = meta
-        .get("skipped_notes")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
+    // Runs saved before skips were recorded in the bundle kept them only as a
+    // note in the response meta. A bundle with `skipped` is the record now,
+    // and the live run adds no note, so live and replay stay identical.
+    let skipped_note = if bundle.skipped.is_empty() {
+        meta.get("skipped_notes")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    } else {
+        None
+    };
 
     let mut report = if let Some(error_value) = response.get("error") {
         let error_text = match error_value.as_str() {
@@ -1876,7 +2598,7 @@ fn absence_reason(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bundle::{Role, Truncation};
+    use crate::bundle::{Role, SkipCause, SkipKind, SkippedPath, Truncation};
     use crate::mode::Mode;
 
     fn bundle(claims: &str, evidence: &[&str]) -> Bundle {
@@ -2163,13 +2885,14 @@ mod tests {
         let report = verify_absence(&bundle, &claims, &scans, &first, &meta(), opts(300));
         assert_eq!(report.claims[0].verdict, AbsenceVerdict::NotRun);
 
-        let prior = build_absence_messages(&bundle, &claims, &scans);
+        let prior = build_absence_messages(&bundle, &claims, &scans, opts(300));
         assert!(build_absence_repair_messages(
             &bundle,
             &prior,
             "{}",
             &report,
-            RepairOptions::default()
+            RepairOptions::default(),
+            opts(300)
         )
         .is_some());
 
@@ -2221,7 +2944,7 @@ mod tests {
             .error
             .as_deref()
             .unwrap_or("")
-            .contains("repair round 2 failed: boom"));
+            .contains("Repair round 2 failed: boom"));
     }
     #[test]
     fn a_wide_span_covers_only_the_lines_its_quote_occupies() {
@@ -2259,5 +2982,468 @@ mod tests {
         let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
         assert_eq!(report.claims[0].unaccounted, 0);
         assert_eq!(report.claims[0].verdict, AbsenceVerdict::ProvenAbsent);
+    }
+
+    fn skip(path: &str, cause: SkipCause) -> SkippedPath {
+        SkippedPath {
+            path: path.to_string(),
+            reason: format!("{cause:?}"),
+            kind: cause.kind(),
+            cause,
+        }
+    }
+
+    fn full_mention(
+        quote: &str,
+        file: &str,
+        start: usize,
+        end: usize,
+        stance: &str,
+    ) -> AbsenceMention {
+        mention(file, start, end, quote, stance)
+    }
+
+    #[test]
+    fn involuntary_skip_blocks_proof_and_scope_skip_does_not() {
+        // Review fix H1.
+        let claims = vec![claim("A1", "nothing", &["zzz"])];
+        let mut bundle = bundle("# claims", &["nothing here"]);
+        bundle
+            .skipped
+            .push(skip("docs/notes.bin", SkipCause::NulByte));
+        let scans = scan_bundle(&claims, &bundle);
+        let reply = reply(vec![claim_reply("A1", Vec::new())]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(report.status, RunStatus::Incomplete);
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::NotRun);
+        assert_eq!(report.exit_code(), 2);
+        assert!(report
+            .incomplete_reasons
+            .iter()
+            .any(|reason| reason.contains("docs/notes.bin") && reason.contains("NulByte")));
+
+        let mut scoped = bundle.clone();
+        scoped.skipped = vec![
+            skip("docs/a.png", SkipCause::Ext),
+            skip("docs/old", SkipCause::Exclude),
+        ];
+        let report = verify_absence(&scoped, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(report.status, RunStatus::Complete);
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::ProvenAbsent);
+        assert_eq!(report.skipped.len(), 2);
+        assert_eq!(
+            skip_summary(&report.skipped, Some(SkipKind::Scope)),
+            "1 by --ext, 1 by --exclude"
+        );
+    }
+
+    #[test]
+    fn skips_travel_in_the_bundle_so_replay_matches_live() {
+        // Review fix H1: live and replay read skips from the same place.
+        let claims_text = "## A1 nothing\nterms: zzz\n";
+        let mut bundle = bundle(claims_text, &["nothing here"]);
+        bundle.skipped.push(skip("e/link", SkipCause::Symlink));
+        let saved: Bundle =
+            serde_json::from_str(&serde_json::to_string(&bundle).expect("json")).expect("load");
+        assert_eq!(saved.skipped, bundle.skipped);
+
+        let claims = parse_absence_claims(claims_text).expect("claims");
+        let scans = scan_bundle(&claims, &bundle);
+        let content = r#"{"claims":[{"id":"A1","mentions":[]}]}"#;
+        let live = verify_absence(
+            &bundle,
+            &claims,
+            &scans,
+            &parse_absence_reply(content).expect("parse"),
+            &meta(),
+            opts(300),
+        );
+        let response = serde_json::json!({
+            "choices": [{"message": {"content": content}, "finish_reason": "stop"}],
+            "meta": {"model": "test-model", "skipped_notes": "Skipped inputs (1):\n  - [symlink] e/link"}
+        });
+        let replayed = replay_absence_run(&saved, &response, &[], 300).expect("replay");
+        assert_eq!(live.incomplete_reasons, replayed.incomplete_reasons);
+        assert_eq!(live.run_notes, replayed.run_notes);
+        assert_eq!(live.coverage_notes, replayed.coverage_notes);
+        assert!(replayed.run_notes.is_empty());
+    }
+
+    #[test]
+    fn other_modes_never_serialize_an_empty_skip_list() {
+        let bundle = Bundle::new(Mode::Drift, "n".to_string(), Vec::new());
+        let json = serde_json::to_string(&bundle).expect("json");
+        assert!(!json.contains("skipped"), "{json}");
+    }
+
+    #[test]
+    fn repair_cannot_drop_a_checked_counterexample() {
+        // Review fix H2. Round 1 proves an asserting quote but leaves line 2
+        // unaccounted; the repair covers line 2 and silently drops line 1.
+        let claims = vec![claim("A1", "no daemon binds", &["daemon"])];
+        let bundle = bundle("# claims", &["daemon binds 0.0.0.0\ndaemon is local"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let first = reply(vec![claim_reply(
+            "A1",
+            vec![mention("F2", 1, 1, "daemon binds 0.0.0.0", "asserts")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &first, &meta(), opts(300));
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::NotRun);
+
+        let repair = reply(vec![claim_reply(
+            "A1",
+            vec![
+                mention("F2", 1, 1, "daemon binds 0.0.0.0", "unrelated"),
+                mention("F2", 2, 2, "daemon is local", "denies"),
+            ],
+        )]);
+        let merged = merge_absence_round(
+            report,
+            2,
+            Ok(repair),
+            &meta(),
+            &bundle,
+            &claims,
+            &scans,
+            opts(300),
+        );
+        let result = &merged.claims[0];
+        assert_eq!(result.verdict, AbsenceVerdict::NotRun);
+        assert!(result.reasons.iter().any(|reason| reason
+            .contains("Round 2 dropped or reversed a checked counterexample at e/0.log:1 (F2)")));
+        assert_eq!(result.history[0].mentions.len(), 1);
+    }
+
+    #[test]
+    fn repair_that_keeps_the_counterexample_can_finish_the_claim() {
+        let claims = vec![claim("A1", "no daemon binds", &["daemon"])];
+        let bundle = bundle("# claims", &["daemon binds 0.0.0.0\ndaemon is local"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let first = reply(vec![claim_reply(
+            "A1",
+            vec![mention("F2", 1, 1, "daemon binds 0.0.0.0", "asserts")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &first, &meta(), opts(300));
+        let repair = reply(vec![claim_reply(
+            "A1",
+            vec![
+                mention("F2", 1, 1, "daemon binds 0.0.0.0", "asserts"),
+                mention("F2", 2, 2, "daemon is local", "unrelated"),
+            ],
+        )]);
+        let merged = merge_absence_round(
+            report,
+            2,
+            Ok(repair),
+            &meta(),
+            &bundle,
+            &claims,
+            &scans,
+            opts(300),
+        );
+        assert_eq!(merged.claims[0].verdict, AbsenceVerdict::Found);
+    }
+
+    #[test]
+    fn duplicate_claim_id_in_a_reply_is_not_run() {
+        // Review fix M1.
+        let claims = vec![claim("A1", "nothing", &["zzz"])];
+        let bundle = bundle("# claims", &["nothing here"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let reply = reply(vec![
+            claim_reply("A1", Vec::new()),
+            claim_reply("A1", vec![mention("F2", 1, 1, "nothing here", "asserts")]),
+        ]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::NotRun);
+        assert!(report.claims[0]
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("2 times in one reply")));
+        assert_eq!(teachable_absence(&report).len(), 1);
+    }
+
+    #[test]
+    fn reply_ids_matching_no_claim_become_run_notes() {
+        let claims = vec![claim("A1", "nothing", &["zzz"])];
+        let bundle = bundle("# claims", &["nothing here"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let reply = reply(vec![
+            claim_reply("A1", Vec::new()),
+            claim_reply("Z9\u{1b}", Vec::new()),
+        ]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::ProvenAbsent);
+        assert_eq!(report.run_notes.len(), 1);
+        assert!(
+            report.run_notes[0].contains("Z9\\u{1B}"),
+            "{:?}",
+            report.run_notes
+        );
+    }
+
+    #[test]
+    fn duplicate_claim_id_in_a_repair_is_not_run() {
+        let claims = vec![claim("A1", "daemon", &["daemon"])];
+        let bundle = bundle("# claims", &["daemon binds"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let first = reply(vec![claim_reply(
+            "A1",
+            vec![mention("F2", 1, 1, "wrong quote", "unrelated")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &first, &meta(), opts(300));
+        let good = claim_reply("A1", vec![mention("F2", 1, 1, "daemon binds", "unrelated")]);
+        let repair = reply(vec![good.clone(), good]);
+        let merged = merge_absence_round(
+            report,
+            2,
+            Ok(repair),
+            &meta(),
+            &bundle,
+            &claims,
+            &scans,
+            opts(300),
+        );
+        assert_eq!(merged.claims[0].verdict, AbsenceVerdict::NotRun);
+        assert!(merged.claims[0]
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("2 times in one reply")));
+    }
+
+    #[test]
+    fn a_decoy_quote_without_the_term_covers_nothing() {
+        // Review fix M2: the quote checks out and sits on the line, but the
+        // part on that line does not hold the term.
+        let claims = vec![claim("A1", "nothing binds 0.0.0.0", &["0.0.0.0"])];
+        let bundle = bundle("# claims", &["harmless words here; bind = \"0.0.0.0\""]);
+        let scans = scan_bundle(&claims, &bundle);
+        let reply = reply(vec![claim_reply(
+            "A1",
+            vec![mention("F2", 1, 1, "harmless words here", "unrelated")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::NotRun);
+        assert_eq!(report.claims[0].unaccounted, 1);
+        assert!(report.claims[0].mentions[0].beyond_terms);
+    }
+
+    #[test]
+    fn disguised_terms_are_found_through_the_skeleton() {
+        // Review fix M3: zero-width, soft hyphen, fullwidth and case.
+        let claims = vec![claim("A1", "no daemon", &["daemon"])];
+        let bundle = bundle(
+            "# claims",
+            &["the dae\u{200b}mon runs\nthe DAE\u{ad}MON runs\nthe \u{ff24}\u{ff41}emon runs\nplain line"],
+        );
+        let scans = scan_bundle(&claims, &bundle);
+        let lines: Vec<usize> = scans[0].occurrences.iter().map(|o| o.line).collect();
+        assert_eq!(lines, vec![1, 2, 3]);
+
+        // A quote of the disguised line still covers it.
+        let reply = reply(vec![claim_reply(
+            "A1",
+            vec![
+                mention("F2", 1, 1, "the dae\u{200b}mon runs", "unrelated"),
+                mention("F2", 2, 2, "the DAE\u{ad}MON runs", "unrelated"),
+                mention("F2", 3, 3, "the \u{ff24}\u{ff41}emon runs", "unrelated"),
+            ],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(
+            report.claims[0].unaccounted, 0,
+            "{:?}",
+            report.claims[0].reasons
+        );
+    }
+
+    #[test]
+    fn a_term_split_across_lines_is_an_occurrence_on_both() {
+        let claims = vec![claim("A1", "no bind address", &["bind address"])];
+        let bundle = bundle("# claims", &["set the bind\naddress to x\nnothing"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let occurrences = &scans[0].occurrences;
+        assert_eq!(occurrences.len(), 2);
+        assert_eq!(occurrences[0].line, 1);
+        assert_eq!(occurrences[1].line, 2);
+        assert_eq!(occurrences[0].split_terms, vec!["bind address"]);
+    }
+
+    #[test]
+    fn a_split_occurrence_is_covered_only_by_a_quote_across_the_break() {
+        let claims = vec![claim("A1", "no bind address", &["bind address"])];
+        let bundle = bundle("# claims", &["set the bind\naddress to x"]);
+        let scans = scan_bundle(&claims, &bundle);
+
+        let partial = reply(vec![claim_reply(
+            "A1",
+            vec![mention("F2", 1, 1, "set the bind", "unrelated")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &partial, &meta(), opts(300));
+        assert_eq!(report.claims[0].unaccounted, 2);
+
+        let across = reply(vec![claim_reply(
+            "A1",
+            vec![mention("F2", 1, 2, "the bind address to", "unrelated")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &across, &meta(), opts(300));
+        assert_eq!(
+            report.claims[0].unaccounted, 0,
+            "{:?}",
+            report.claims[0].reasons
+        );
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::ProvenAbsent);
+    }
+
+    #[test]
+    fn oversized_mentions_are_refused_before_any_search() {
+        // Review fix M4.
+        let claims = vec![claim("A1", "daemon", &["daemon"])];
+        let bundle = bundle("# claims", &["daemon binds"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let huge = "x".repeat(MAX_QUOTE_CHARS + 1);
+        let tall = "line\n".repeat(MAX_QUOTE_LINES + 1);
+        let reply = reply(vec![claim_reply(
+            "A1",
+            vec![
+                mention("F2", 1, 1, &huge, "unrelated"),
+                mention("F2", 1, 1, &tall, "unrelated"),
+                mention("F2", 1, 500, "daemon binds", "unrelated"),
+            ],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        let mentions = &report.claims[0].mentions;
+        assert!(mentions.iter().all(|mention| !mention.check.ok));
+        for mention in mentions {
+            assert_eq!(
+                mention.check.reasons.len(),
+                1,
+                "{:?}",
+                mention.check.reasons
+            );
+            assert!(mention.check.reasons[0].ends_with("not searched"));
+        }
+    }
+
+    #[test]
+    fn mentions_past_the_cap_are_not_processed() {
+        let claims = vec![claim("A1", "daemon", &["daemon"])];
+        let bundle = bundle("# claims", &["daemon binds"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let many: Vec<AbsenceMention> = (0..MAX_MENTIONS_PER_CLAIM + 50)
+            .map(|_| mention("F2", 1, 1, "daemon binds", "unrelated"))
+            .collect();
+        let reply = reply(vec![claim_reply("A1", many)]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(report.claims[0].mentions.len(), MAX_MENTIONS_PER_CLAIM + 1);
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::NotRun);
+        assert!(teachable_absence(&report).is_empty());
+    }
+
+    #[test]
+    fn prompt_and_repair_list_at_most_max_occurrences() {
+        let claims = vec![claim("A1", "daemon", &["daemon"])];
+        let bundle = bundle("# claims", &["daemon 1\ndaemon 2\ndaemon 3\ndaemon 4"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let messages = build_absence_messages(&bundle, &claims, &scans, opts(2));
+        assert!(messages[1].content.contains("F2:1, F2:2 and 2 more"));
+        assert!(!messages[1].content.contains("F2:3"));
+    }
+
+    #[test]
+    fn claims_errors_escape_ids_and_terms() {
+        // Review fix M5.
+        let errors =
+            parse_absence_claims("## A\u{1b}[31m1 x\nterms: \u{202e}a\n").expect_err("errors");
+        for error in &errors {
+            let text = error.to_string();
+            assert!(!text.contains('\u{1b}'), "{text}");
+            assert!(!text.contains('\u{202e}'), "{text}");
+        }
+    }
+
+    #[test]
+    fn heading_without_a_space_after_hashes_is_an_error() {
+        for text in ["##A1 x\nterms: abc\n", "##\tA1 x\nterms: abc\n"] {
+            let errors = parse_absence_claims(text).expect_err("errors");
+            assert!(
+                errors
+                    .iter()
+                    .any(|error| error.line == 1 && error.message.contains("one space after ##")),
+                "{errors:?}"
+            );
+        }
+        assert!(parse_absence_claims("### Notes\n## A1 x\nterms: abc\n").is_ok());
+    }
+
+    #[test]
+    fn empty_terms_line_reports_one_error() {
+        let errors = parse_absence_claims("## A1 x\nterms:   \n").expect_err("errors");
+        let on_line_2: Vec<&ClaimsError> = errors.iter().filter(|error| error.line == 2).collect();
+        assert_eq!(on_line_2.len(), 1, "{errors:?}");
+        let errors = parse_absence_claims("## A1 x\nterms: a\n").expect_err("errors");
+        assert!(errors
+            .iter()
+            .any(|error| error.message.contains("is 1 character.")));
+    }
+
+    #[test]
+    fn near_misses_are_counted_but_never_change_coverage() {
+        let claims = vec![claim("A3", "no symlinks", &["symbolic link"])];
+        let bundle = bundle(
+            "# claims",
+            &["Symbolic links are followed\nsymbolic linkage\nno match here"],
+        );
+        let scans = scan_bundle(&claims, &bundle);
+        assert!(scans[0].occurrences.is_empty());
+        let stats = &scans[0].term_stats[0];
+        assert_eq!(stats.whole_word, 0);
+        assert_eq!(stats.inside_words, 2);
+        assert_eq!(stats.examples, vec!["symbolic links", "symbolic linkage"]);
+
+        let reply = reply(vec![claim_reply("A3", Vec::new())]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert_eq!(report.claims[0].verdict, AbsenceVerdict::ProvenAbsent);
+        assert_eq!(report.claims[0].unaccounted, 0);
+    }
+
+    #[test]
+    fn human_reasons_name_paths_and_say_what_to_do() {
+        let claims = vec![
+            claim("A1", "daemon", &["daemon"]),
+            claim("A2", "nothing", &["zzz"]),
+        ];
+        let bundle = bundle("# claims", &["daemon binds\ndaemon listens"]);
+        let scans = scan_bundle(&claims, &bundle);
+        let reply = reply(vec![claim_reply(
+            "A1",
+            vec![full_mention("daemon binds", "F2", 1, 1, "unrelated")],
+        )]);
+        let report = verify_absence(&bundle, &claims, &scans, &reply, &meta(), opts(300));
+        assert!(
+            report.claims[0]
+                .reasons
+                .iter()
+                .any(|reason| reason.contains("e/0.log:2 (F2)")),
+            "{:?}",
+            report.claims[0].reasons
+        );
+        assert!(report.claims[1].reasons.iter().any(|reason| reason
+            == "Savant did not answer for A2. Run again; if it repeats, try --repair-rounds 2."));
+
+        let prior = build_absence_messages(&bundle, &claims, &scans, opts(300));
+        let repair = build_absence_repair_messages(
+            &bundle,
+            &prior,
+            "{}",
+            &report,
+            RepairOptions::default(),
+            opts(300),
+        )
+        .expect("teachable");
+        let feedback = &repair.last().expect("feedback").content;
+        assert!(feedback.contains("F2:2"), "{feedback}");
+        assert!(feedback.contains("keeping the same claim id"), "{feedback}");
+        assert!(!feedback.contains("--repair-rounds"), "{feedback}");
     }
 }

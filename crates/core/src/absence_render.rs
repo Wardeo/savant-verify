@@ -68,12 +68,12 @@ pub fn render_absence_text(report: &AbsenceReport) -> String {
 pub fn render_absence_markdown(report: &AbsenceReport) -> String {
     let mut out = String::new();
     out.push_str("# Absence report\n\n");
-    out.push_str(&format!("**{}**\n\n", summary_line(report)));
+    out.push_str(&format!("**{}**\n\n", md(&summary_line(report), 400)));
 
     if report.status == crate::verify::RunStatus::Incomplete {
         out.push_str("> **INCOMPLETE**\n>\n");
         for reason in &report.incomplete_reasons {
-            out.push_str(&format!("> - {}\n", clean(reason, 300)));
+            out.push_str(&format!("> - {}\n", md(reason, 300)));
         }
         out.push('\n');
     }
@@ -98,12 +98,12 @@ pub fn render_absence_markdown(report: &AbsenceReport) -> String {
 
     if let Some(notes) = &report.coverage_notes {
         out.push_str("## Coverage notes\n\n");
-        out.push_str(&format!("{}\n\n", clean(notes, QUOTE_MAX_CHARS)));
+        out.push_str(&format!("{}\n\n", md(notes, QUOTE_MAX_CHARS)));
     }
     if !report.run_notes.is_empty() {
         out.push_str("## Run notes\n\n");
         for note in &report.run_notes {
-            out.push_str(&format!("- {}\n", clean(note, QUOTE_MAX_CHARS)));
+            out.push_str(&format!("- {}\n", md(note, QUOTE_MAX_CHARS)));
         }
         out.push('\n');
     }
@@ -115,7 +115,7 @@ pub fn render_absence_markdown(report: &AbsenceReport) -> String {
                 round.round, round.asked, round.changed
             ));
             if let Some(error) = &round.error {
-                out.push_str(&format!("  - error: {}\n", clean(error, NOTE_MAX_CHARS)));
+                out.push_str(&format!("  - error: {}\n", md(error, NOTE_MAX_CHARS)));
             }
         }
         out.push('\n');
@@ -251,21 +251,17 @@ fn render_mention_text(out: &mut String, mention: &CheckedAbsenceMention) {
 }
 
 fn render_claim_markdown(out: &mut String, claim: &AbsenceClaimResult) {
+    out.push_str(&format!("## {} {}\n\n", claim.verdict, md(&claim.id, 80)));
+    out.push_str(&format!("**Statement:** {}\n\n", md(&claim.statement, 300)));
     out.push_str(&format!(
-        "## {} {}\n\n",
-        claim.verdict,
-        clean(&claim.id, 80)
+        "{}\n\n",
+        md_escape(&claim_reason(claim, MARKDOWN_LIST_MAX))
     ));
-    out.push_str(&format!(
-        "**Statement:** {}\n\n",
-        clean(&claim.statement, 300)
-    ));
-    out.push_str(&format!("{}\n\n", claim_reason(claim, MARKDOWN_LIST_MAX)));
 
     let terms: Vec<String> = claim
         .terms
         .iter()
-        .map(|term| format!("`{}`", clean(term, 80)))
+        .map(|term| inline_code(&clean(term, 80)))
         .collect();
     out.push_str(&format!("**Terms:** {}\n\n", terms.join(", ")));
 
@@ -277,13 +273,13 @@ fn render_claim_markdown(out: &mut String, claim: &AbsenceClaimResult) {
     if !claim.searched_for.is_empty() {
         out.push_str(&format!(
             "**Also searched for:** {}\n\n",
-            clean(&claim.searched_for, QUOTE_MAX_CHARS)
+            md(&claim.searched_for, QUOTE_MAX_CHARS)
         ));
     }
     if !claim.explanation.is_empty() {
         out.push_str(&format!(
             "**Explanation:** {}\n\n",
-            clean(&claim.explanation, QUOTE_MAX_CHARS)
+            md(&claim.explanation, QUOTE_MAX_CHARS)
         ));
     }
     if !claim.history.is_empty() {
@@ -297,7 +293,7 @@ fn render_claim_markdown(out: &mut String, claim: &AbsenceClaimResult) {
             if !entry.reasons.is_empty() {
                 out.push_str(&format!(
                     ": {}",
-                    clean(&entry.reasons.join("; "), QUOTE_MAX_CHARS)
+                    md(&entry.reasons.join("; "), QUOTE_MAX_CHARS)
                 ));
             }
             out.push('\n');
@@ -372,18 +368,18 @@ fn render_unrelated_markdown(out: &mut String, claim: &AbsenceClaimResult) {
 
 fn render_mention_markdown(out: &mut String, mention: &CheckedAbsenceMention) {
     out.push_str(&format!(
-        "**{}** `{}`\n\n",
-        clean(&mention.stance, 40),
-        location(
+        "**{}** {}\n\n",
+        md(&mention.stance, 40),
+        inline_code(&location(
             &mention.mention.file,
             mention.mention.line_start,
             mention.mention.line_end
-        )
+        ))
     ));
     if !mention.mention.note.is_empty() {
         out.push_str(&format!(
             "Note: {}\n\n",
-            clean(&mention.mention.note, NOTE_MAX_CHARS)
+            md(&mention.mention.note, NOTE_MAX_CHARS)
         ));
     }
     if !mention.mention.quote.is_empty() {
@@ -394,7 +390,7 @@ fn render_mention_markdown(out: &mut String, mention: &CheckedAbsenceMention) {
     if !mention.check.ok {
         out.push_str("- not counted: the quote did not check out\n");
         for reason in &mention.check.reasons {
-            out.push_str(&format!("  - {}\n", clean(reason, NOTE_MAX_CHARS)));
+            out.push_str(&format!("  - {}\n", md(reason, NOTE_MAX_CHARS)));
         }
         out.push('\n');
     }
@@ -516,7 +512,48 @@ fn location(file: &str, start: usize, end: usize) -> String {
 }
 
 fn markdown_cell(text: &str) -> String {
-    clean(text, FIELD_MAX_CHARS).replace('|', "\\|")
+    md(text, FIELD_MAX_CHARS)
+}
+
+/// Sanitize, then escape Markdown and HTML metacharacters (review fix M6).
+fn md(text: &str, max_chars: usize) -> String {
+    md_escape(&clean(text, max_chars))
+}
+
+fn md_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        if matches!(
+            ch,
+            '\\' | '`' | '*' | '_' | '[' | ']' | '(' | ')' | '<' | '>' | '!' | '|' | '#'
+        ) {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// Inline code whose backtick run is longer than any run inside, padded with
+/// spaces so a leading or trailing backtick cannot merge with the fence
+/// (review fix M6).
+fn inline_code(text: &str) -> String {
+    let fence = "`".repeat(longest_backtick_run(text).saturating_add(1));
+    format!("{fence} {text} {fence}")
+}
+
+fn longest_backtick_run(text: &str) -> usize {
+    let mut longest = 0usize;
+    let mut run = 0usize;
+    for ch in text.chars() {
+        if ch == '`' {
+            run = run.saturating_add(1);
+            longest = longest.max(run);
+        } else {
+            run = 0;
+        }
+    }
+    longest
 }
 
 fn clean(text: &str, max_chars: usize) -> String {
@@ -549,17 +586,7 @@ fn render_quote_markdown(out: &mut String, quote: &str) {
 }
 
 fn fence_len(text: &str) -> usize {
-    let mut longest = 0usize;
-    let mut run = 0usize;
-    for ch in text.chars() {
-        if ch == '`' {
-            run = run.saturating_add(1);
-            longest = longest.max(run);
-        } else {
-            run = 0;
-        }
-    }
-    longest.max(2).saturating_add(1)
+    longest_backtick_run(text).max(2).saturating_add(1)
 }
 
 #[cfg(test)]
@@ -594,6 +621,7 @@ mod tests {
                     file: hostile.clone(),
                     line: 1,
                     terms: vec![hostile.clone()],
+                    split_terms: Vec::new(),
                 }],
                 unaccounted_occurrences: vec![OccurrenceRef {
                     file: hostile.clone(),
@@ -632,6 +660,8 @@ mod tests {
             coverage_notes: Some(hostile),
             run_notes: Vec::new(),
             rounds: Vec::new(),
+            file_index: Vec::new(),
+            skipped: Vec::new(),
         }
     }
 
@@ -652,12 +682,31 @@ mod tests {
     }
 
     #[test]
+    fn markdown_prose_and_inline_code_cannot_inject_markup() {
+        // Review fix M6.
+        let mut report = hostile_report();
+        report.claims[0].statement = "[click](http://x) <img src=x> **b** | # h".to_string();
+        report.claims[0].terms = vec!["a`b".to_string()];
+        report.claims[0].explanation = "![x](y)".to_string();
+        let markdown = render_absence_markdown(&report);
+        assert!(!markdown.contains("[click](http"), "{markdown}");
+        assert!(!markdown.contains(" <img"), "{markdown}");
+        assert!(!markdown.contains("![x]"), "{markdown}");
+        assert!(
+            markdown.contains("\\[click\\]\\(http://x\\) \\<img src=x\\>"),
+            "{markdown}"
+        );
+        assert!(markdown.contains("`` a`b ``"), "{markdown}");
+    }
+
+    #[test]
     fn json_report_is_never_capped() {
         let occurrences: Vec<Occurrence> = (1..=500)
             .map(|line| Occurrence {
                 file: format!("F{line}"),
                 line,
                 terms: vec!["daemon".to_string()],
+                split_terms: Vec::new(),
             })
             .collect();
         let report = AbsenceReport {
@@ -691,6 +740,8 @@ mod tests {
             coverage_notes: None,
             run_notes: Vec::new(),
             rounds: Vec::new(),
+            file_index: Vec::new(),
+            skipped: Vec::new(),
         };
 
         let json = render_absence_json(&report);

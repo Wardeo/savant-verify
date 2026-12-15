@@ -100,6 +100,59 @@ pub struct Truncation {
     pub kept_lines: usize,
 }
 
+/// Whether a skipped path was the user's declared scope or something the
+/// walk could not read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SkipKind {
+    /// The walk could not or would not read it: the record is incomplete.
+    Involuntary,
+    /// Left out by the user's flags or the default directory skips.
+    Scope,
+}
+
+/// Why one path was skipped while collecting inputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SkipCause {
+    /// Extension not in the `--ext` list.
+    Ext,
+    /// Path matched an `--exclude` substring.
+    Exclude,
+    /// A `.git`, `target` or `node_modules` directory.
+    DefaultDir,
+    Symlink,
+    /// Larger than the 4 MiB file limit.
+    TooLarge,
+    /// A NUL byte in the first 8 KiB (treated as binary).
+    NulByte,
+    NotUtf8,
+    Unreadable,
+    NotRegular,
+    /// Its metadata could not be read.
+    Metadata,
+}
+
+impl SkipCause {
+    /// Scope causes are the user's declared scope; the rest are involuntary.
+    pub fn kind(self) -> SkipKind {
+        match self {
+            SkipCause::Ext | SkipCause::Exclude | SkipCause::DefaultDir => SkipKind::Scope,
+            _ => SkipKind::Involuntary,
+        }
+    }
+}
+
+/// One path the directory walk did not read, kept so a saved run records
+/// exactly what was left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedPath {
+    pub path: String,
+    pub reason: String,
+    pub kind: SkipKind,
+    pub cause: SkipCause,
+}
+
 /// All inputs for one run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bundle {
@@ -110,6 +163,11 @@ pub struct Bundle {
     /// Operator overrides applied after detection, in the order given.
     #[serde(default)]
     pub currency_overrides: Vec<CurrencyOverride>,
+    /// Paths the directory walk skipped. Only absence mode records these; it
+    /// is empty (and not serialized) for the other modes, so their saved
+    /// bundles are unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skipped: Vec<SkippedPath>,
 }
 
 impl Bundle {
@@ -137,6 +195,7 @@ impl Bundle {
             files,
             truncations: Vec::new(),
             currency_overrides: Vec::new(),
+            skipped: Vec::new(),
         }
     }
 

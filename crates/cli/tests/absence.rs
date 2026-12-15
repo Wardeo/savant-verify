@@ -59,6 +59,7 @@ impl Drop for TempDir {
 fn binary() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_savant-verify"));
     command.env_remove("SUBQ_API_KEY");
+    command.env_remove("SUBQ_BASE_URL");
     command
 }
 
@@ -239,4 +240,93 @@ fn absence_replay_is_byte_identical() {
         render_absence_markdown(&second)
     );
     assert_eq!(render_absence_json(&first), render_absence_json(&second));
+}
+
+fn stderr_of(output: &std::process::Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn claims_errors_never_print_raw_control_characters() {
+    // Review fix M5.
+    let dir = TempDir::new();
+    let claims = dir.write("claims.md", "## A\u{1b}[2J1 x\nterms: \u{202e}a\n");
+    let evidence = dir.write("evidence.log", "daemon binds\n");
+    let output = binary()
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = stderr_of(&output);
+    assert!(!stderr.contains('\u{1b}'), "{stderr:?}");
+    assert!(!stderr.contains('\u{202e}'), "{stderr:?}");
+    assert!(stderr.contains("\\u{1B}"), "{stderr}");
+}
+
+#[test]
+fn replay_of_a_bundle_with_an_unreadable_path_is_incomplete() {
+    // Review fix H1: bundle.json carries the skip, so replay blocks too.
+    use savant_verify_core::bundle::{SkipCause, SkippedPath};
+    let dir = TempDir::new();
+    let mut bundle = Bundle::new(
+        Mode::Absence,
+        "0123456789ab".to_string(),
+        vec![
+            (
+                Role::Claims,
+                "claims.md".to_string(),
+                "## A1 No zzz\nterms: zzzz\n".to_string(),
+            ),
+            (Role::Evidence, "a.log".to_string(), "nothing\n".to_string()),
+        ],
+    );
+    bundle.skipped.push(SkippedPath {
+        path: "evidence/blob.bin".to_string(),
+        reason: "contains a NUL byte in the first 8 KiB".to_string(),
+        kind: SkipCause::NulByte.kind(),
+        cause: SkipCause::NulByte,
+    });
+    fs::write(
+        dir.path().join("bundle.json"),
+        serde_json::to_string_pretty(&bundle).expect("bundle json"),
+    )
+    .expect("write bundle");
+    let reply = json!({"claims": [{"id": "A1", "mentions": []}]}).to_string();
+    fs::write(
+        dir.path().join("response.json"),
+        serde_json::to_string_pretty(&response(&reply)).expect("response json"),
+    )
+    .expect("write response");
+
+    let report = replay_absence_from_dir(dir.path()).expect("replay").report;
+    assert_eq!(report.exit_code(), 2);
+    assert_eq!(report.claims[0].verdict, AbsenceVerdict::NotRun);
+    let text = render_absence_text(&report);
+    assert!(text.contains("evidence/blob.bin was not read"), "{text}");
+}
+
+#[cfg(unix)]
+#[test]
+fn dry_run_paths_are_escaped() {
+    // Review fix M5: a hostile file name cannot write to the terminal.
+    let dir = TempDir::new();
+    let claims = dir.write("claims.md", "## A1 No daemon\nterms: daemon\n");
+    let evidence = dir.path().join("evidence");
+    fs::create_dir_all(&evidence).expect("evidence dir");
+    fs::write(evidence.join("bad\u{1b}[2Jname.log"), "daemon binds\n").expect("evidence file");
+    let output = binary()
+        .args(["absence", "--claims"])
+        .arg(&claims)
+        .arg("--evidence")
+        .arg(&evidence)
+        .arg("--dry-run")
+        .output()
+        .expect("run");
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(!stdout.contains('\u{1b}'), "{stdout:?}");
+    assert!(stdout.contains("bad\\u{1B}[2Jname.log"), "{stdout}");
 }
