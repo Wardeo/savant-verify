@@ -26,6 +26,7 @@
   "main": "./extension.js",
   "files": [
     "extension.js",
+    "quote-marks.js",
     "wasm/**",
     "demos/**",
     "walkthrough/**"
@@ -144,3 +145,4 @@
     "virtualWorkspaces": false
   }
 }
+

@@ -510,6 +510,210 @@ async function judgeChecks(workspace, extension) {
   check("judge: no raw control/bidi characters in evidence links", unsafeRelated.length === 0, `${unsafeRelated.length} unsafe`);
 }
 
+// ---------------------------------------------------------------------------
+// Quote marks (call 017). These acceptance checks were written by Claude
+// before the Savant call, as the target the call had to meet.
+
+// Rust's char::is_whitespace and normalize_whitespace (crates/core/src/verify.rs),
+// written out here independently of the extension's own copy.
+const RUST_WS = /[\t\n\u000B\f\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+/gu;
+const norm = (text) => String(text).replace(RUST_WS, " ").trim();
+const stripNumbers = (quote) =>
+  String(quote)
+    .split("\n")
+    .map((line) => {
+      const tab = line.indexOf("\t");
+      return tab > 0 && /^[0-9]+$/.test(line.slice(0, tab)) ? line.slice(tab + 1) : line;
+    })
+    .join("\n");
+
+function citationsOf(item) {
+  return [...(item.source ? [item.source] : []), ...(item.evidence || [])];
+}
+
+// Capture what the extension posts to a newly created report panel.
+async function capturePanel(fn) {
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  const window = vscode.window;
+  const original = window.createWebviewPanel;
+  const posted = [];
+  window.createWebviewPanel = (...args) => {
+    const panel = original.apply(window, args);
+    const webview = new Proxy(panel.webview, {
+      get(target, prop) {
+        if (prop === "postMessage") {
+          return (message) => {
+            posted.push(message);
+            return target.postMessage(message);
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      set(target, prop, value) {
+        return Reflect.set(target, prop, value);
+      },
+    });
+    return new Proxy(panel, {
+      get(target, prop) {
+        if (prop === "webview") return webview;
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      set(target, prop, value) {
+        return Reflect.set(target, prop, value);
+      },
+    });
+  };
+  try {
+    await fn();
+    for (let i = 0; i < 50 && posted.length === 0; i += 1) await sleep(100);
+  } finally {
+    window.createWebviewPanel = original;
+  }
+  return posted;
+}
+
+function blockSegments(block) {
+  return (block && Array.isArray(block.lines) ? block.lines : []).flatMap((line) => line.segments || []);
+}
+
+async function quoteMarkChecks(workspace, extension) {
+  const modulePath = path.join(extension.extensionPath, "quote-marks.js");
+  check("marks: quote-marks.js ships in the extension", fs.existsSync(modulePath));
+  if (!fs.existsSync(modulePath)) return;
+  const marks = require(modulePath);
+  check(
+    "marks: quote-marks.js exports markRanges, splitLines and citedBlock",
+    ["markRanges", "splitLines", "citedBlock"].every((name) => typeof marks[name] === "function")
+  );
+
+  // Rust's str::lines and the token-boundary rule, on small cases.
+  check(
+    "marks: splitLines matches Rust's str::lines",
+    JSON.stringify(marks.splitLines("a\r\nb\n\nc\n")) === JSON.stringify(["a", "b", "", "c"]) &&
+      JSON.stringify(marks.splitLines("")) === "[]" &&
+      JSON.stringify(marks.splitLines("x\ry")) === JSON.stringify(["x\ry"])
+  );
+  check(
+    "marks: a match must sit on token boundaries",
+    marks.markRanges("cargo test --all", "test").length === 1 &&
+      marks.markRanges("contest", "test").length === 0 &&
+      JSON.stringify(marks.markRanges("a  b\n  c", "b c")) === JSON.stringify([[3, 8]])
+  );
+
+  // Parity with the web page (PR #9): every citation the core passes in the
+  // four audit demos is marked, and the marked words are exactly the quote;
+  // none of the citations the core failed is marked.
+  let passed = 0;
+  let exact = 0;
+  let failed = 0;
+  let failedMarked = 0;
+  const misses = [];
+  for (const demo of ["transcript", "story", "drift", "drift-max"]) {
+    const report = JSON.parse(fs.readFileSync(path.join(workspace, "demo", demo, "report.json"), "utf8"));
+    const bundle = JSON.parse(fs.readFileSync(path.join(workspace, "demo", demo, "run", "bundle.json"), "utf8"));
+    const text = new Map(bundle.files.map((file) => [file.id, file.text]));
+    for (const item of report.items) {
+      for (const checked of citationsOf(item)) {
+        const c = checked.citation || {};
+        if (!checked.check) continue;
+        const block = marks.citedBlock(
+          text.get(c.file) || "",
+          c.line_start,
+          c.line_end,
+          c.quote || "",
+          Boolean(checked.check.stripped_line_numbers)
+        );
+        const markedText = blockSegments(block)
+          .filter((segment) => segment.marked)
+          .map((segment) => segment.text)
+          .join(" ");
+        if (checked.check.ok) {
+          passed += 1;
+          const want = norm(checked.check.stripped_line_numbers ? stripNumbers(c.quote) : c.quote);
+          if (block && block.marked && norm(markedText) === want) exact += 1;
+          else if (misses.length < 3) misses.push(`${demo} ${item.id} ${c.file}:${c.line_start}`);
+        } else {
+          failed += 1;
+          if (block && block.marked) failedMarked += 1;
+        }
+      }
+    }
+  }
+  check("marks: all 179 passing citations are marked exactly", passed === 179 && exact === 179, `${exact} of ${passed}; ${misses.join(", ")}`);
+  check("marks: none of the 4 failed citations is marked", failed === 4 && failedMarked === 0, `${failedMarked} of ${failed}`);
+
+  // Real line numbers, and the block is capped at 41 lines.
+  const tReport = JSON.parse(fs.readFileSync(path.join(workspace, "demo", "transcript", "report.json"), "utf8"));
+  const tBundle = JSON.parse(fs.readFileSync(path.join(workspace, "demo", "transcript", "run", "bundle.json"), "utf8"));
+  const pr41 = tReport.items.find((item) => /PR #41 was merged/.test(item.subject));
+  const ev = pr41.evidence[0].citation;
+  const evText = tBundle.files.find((file) => file.id === ev.file).text;
+  const evBlock = marks.citedBlock(evText, ev.line_start, ev.line_end, ev.quote, false);
+  check(
+    "marks: cited lines carry their real line numbers",
+    evBlock && evBlock.lines.length === ev.line_end - ev.line_start + 1 &&
+      evBlock.lines.every((line, index) => line.number === ev.line_start + index),
+    evBlock ? evBlock.lines.map((line) => line.number).join(",") : "no block"
+  );
+  check(
+    "marks: an impossible range gives no block",
+    marks.citedBlock(evText, 5, 4, "x", false) === null &&
+      marks.citedBlock(evText, 1, 100, "x", false) === null &&
+      marks.citedBlock("one line", 3, 3, "x", false) === null
+  );
+
+  // The panel receives the marked lines with the report, already sanitized.
+  const posted = await capturePanel(() => vscode.commands.executeCommand("savantVerify.demo", "transcript"));
+  const message = posted.find((m) => m && m.type === "report");
+  const cited = message && Array.isArray(message.cited) ? message.cited : [];
+  check(
+    "marks: the panel gets one cited entry per report item",
+    Boolean(message) && cited.length === message.report.items.length,
+    `${cited.length} entries`
+  );
+  const index = message ? message.report.items.findIndex((item) => /PR #41 was merged/.test(item.subject)) : -1;
+  const entry = cited[index] || {};
+  const sourceMarked = blockSegments(entry.source).filter((s) => s.marked).map((s) => s.text).join(" ");
+  check(
+    "marks: the panel marks the claim's words in its real line (session.md:9151)",
+    entry.source && entry.source.lines[0].number === 9151 && /PR #41 has been merged into main/.test(sourceMarked),
+    JSON.stringify(sourceMarked).slice(0, 100)
+  );
+  const evidenceMarked = blockSegments((entry.evidence || [])[0]).filter((s) => s.marked).length;
+  check("marks: the panel marks the evidence quote too", evidenceMarked > 0, `${evidenceMarked} marked segments`);
+  const allSegments = cited.flatMap((c) => [c.source, ...(c.evidence || [])]).flatMap(blockSegments);
+  check(
+    "marks: no raw control/bidi characters reach the panel",
+    allSegments.length > 0 && allSegments.every((s) => typeof s.text === "string" && !UNSAFE.test(s.text.replace(/\n/g, ""))),
+    `${allSegments.length} segments`
+  );
+
+  // Absence: each checked mention's place becomes a link to its lines.
+  const aReport = JSON.parse(fs.readFileSync(path.join(workspace, "demo", "absence", "report.json"), "utf8"));
+  const aPosted = await capturePanel(() => vscode.commands.executeCommand("savantVerify.demo", "absence"));
+  const aMessage = aPosted.find((m) => m && m.type === "absence");
+  const links = (aMessage && aMessage.links) || {};
+  const ids = new Set(aReport.file_index.map((f) => f.id));
+  const linkValues = Object.values(links);
+  const viewPlaces = ((aMessage && aMessage.view && aMessage.view.claims) || [])
+    .flatMap((claim) => claim.groups || [])
+    .flatMap((group) => group.items || [])
+    .map((item) => item.place);
+  const linked = viewPlaces.filter((place) => Object.prototype.hasOwnProperty.call(links, place)).length;
+  check(
+    "absence marks: every quoted place in the panel is a link",
+    viewPlaces.length > 0 && linked === viewPlaces.length,
+    `${linked} of ${viewPlaces.length}`
+  );
+  check(
+    "absence marks: each link names a file in the report and sane lines",
+    linkValues.length > 0 &&
+      linkValues.every((l) => ids.has(l.file) && Number.isInteger(l.line_start) && Number.isInteger(l.line_end) && l.line_start >= 1 && l.line_end >= l.line_start)
+  );
+}
+
 async function showcase(workspace) {
   if (!process.env.SHOT_DIR) return;
   const report = JSON.parse(fs.readFileSync(path.join(workspace, "demo", "transcript", "report.json"), "utf8"));
@@ -594,6 +798,7 @@ async function run() {
 
   await tamperCheck(workspace);
   await judgeChecks(workspace, extension);
+  await quoteMarkChecks(workspace, extension);
   await showcase(workspace);
 
   const failed = results.filter((r) => !r.ok).length;

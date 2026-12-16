@@ -6,6 +6,7 @@
 
 const vscode = require("vscode");
 const nodeCrypto = require("crypto");
+const { splitLines, citedBlock } = require("./quote-marks");
 
 const MODEL = "subq-savant-1.4";
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -849,7 +850,13 @@ async function audit(context) {
     output.appendLine(`The audit call failed: ${outcome.error}`);
   }
 
-  showReportPanel(context, reportJson, report, `Savant Verify: ${modePick.label} audit`);
+  showReportPanel(
+    context,
+    reportJson,
+    report,
+    `Savant Verify: ${modePick.label} audit`,
+    prepared.bundle.files
+  );
   publishDiagnostics(report);
 
   vscode.window.showInformationMessage(
@@ -1462,18 +1469,101 @@ async function openLocation(message, fileIndex) {
   }
 }
 
-function showReportPanel(context, reportJson, report, title) {
+// The panel never receives whole files. Cited lines are cut in the extension
+// host, sanitized, and posted with the report.
+function buildCited(report, bundleFiles) {
+  const filesById = new Map();
+  for (const file of bundleFiles || []) {
+    if (file && typeof file.id === "string") filesById.set(file.id, file);
+  }
+
+  // One split per file for this report, however many citations use it.
+  const linesById = new Map();
+  function linesFor(id) {
+    if (linesById.has(id)) return linesById.get(id);
+    const file = filesById.get(id);
+    const lines = file && typeof file.text === "string" ? splitLines(file.text) : null;
+    linesById.set(id, lines);
+    return lines;
+  }
+
+  function blockFor(checked) {
+    if (!checked || !checked.citation || !checked.check) return null;
+    const citation = checked.citation;
+    const start = citation.line_start;
+    const end = citation.line_end;
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
+    if (start < 1 || end < start || end - start > 40) return null;
+
+    const lines = linesFor(citation.file);
+    if (!lines || end > lines.length) return null;
+
+    const count = end - start + 1;
+    const raw = lines.slice(start - 1, end).join("\n");
+    // A cited range may end on an empty line. Rust's lines() drops a final
+    // empty line, so keep one harmless sentinel outside the cited slice when
+    // needed; citedBlock only reads lines 1..count.
+    const textForBlock = splitLines(raw).length < count ? `${raw}\n\u0000` : raw;
+    const quote = typeof citation.quote === "string" ? citation.quote : "";
+    const block = citedBlock(
+      textForBlock,
+      1,
+      count,
+      quote,
+      Boolean(checked.check.stripped_line_numbers)
+    );
+    if (!block) return null;
+    block.start_line = start;
+    block.lines.forEach((line, index) => {
+      line.number = start + index;
+    });
+    return sanitizeCitedBlock(block);
+  }
+
+  return ((report && report.items) || []).map((item) => ({
+    source: blockFor(item.source),
+    evidence: (item.evidence || []).map(blockFor),
+  }));
+}
+
+// Every segment goes through the display sanitizer, with the browser's
+// 400-character budget per line. Marks stay aligned because each segment is
+// sanitized on its own.
+function sanitizeCitedBlock(block) {
+  const lines = [];
+  for (const line of block.lines || []) {
+    let budget = 400;
+    const segments = [];
+    for (const segment of line.segments || []) {
+      if (budget <= 0) break;
+      const text = typeof segment.text === "string" ? segment.text : "";
+      if (text === "") continue;
+      const shown = visible(text, budget, false);
+      if (shown === "") {
+        budget = 0;
+        continue;
+      }
+      segments.push({ text: shown, marked: Boolean(segment.marked) });
+      budget -= Math.min(Array.from(text).length, budget);
+    }
+    lines.push({ number: line.number, segments });
+  }
+  return { start_line: block.start_line, marked: Boolean(block.marked), lines };
+}
+
+function showReportPanel(context, reportJson, report, title, bundleFiles) {
   let markdown = "";
   try {
     markdown = core().render_markdown(reportJson);
   } catch {
     markdown = "";
   }
+  const cited = buildCited(report, bundleFiles);
   showReport(
     context,
     title || "Savant Verify: report",
     "report",
-    { report, markdown },
+    { report, markdown, cited },
     report.file_index || []
   );
 }
@@ -1494,13 +1584,57 @@ function showAbsenceReportPanel(context, reportJson, report, title) {
     markdown = "";
   }
   const totals = (report && report.totals) || {};
+  const links = view ? absenceLinks(report, view) : {};
   showReport(
     context,
     title || "Savant Verify: absence report",
     "absence",
-    { view, markdown, totals },
-    []
+    { view, markdown, totals, links },
+    (report && report.file_index) || []
   );
+}
+
+// A place is a location string built by the core (absence_render.rs,
+// fn location): `${path}:${lines} (${file})`. Only places the view actually
+// shows become buttons, and only when the raw mention has sane lines and a
+// file the report knows.
+function absenceLinks(report, view) {
+  const viewPlaces = new Set();
+  for (const claim of (view && view.claims) || []) {
+    for (const group of claim.groups || []) {
+      for (const item of group.items || []) {
+        if (item && typeof item.place === "string") viewPlaces.add(item.place);
+      }
+    }
+  }
+
+  const pathById = new Map();
+  for (const entry of (report && report.file_index) || []) {
+    if (entry && typeof entry.id === "string" && typeof entry.path === "string") {
+      pathById.set(entry.id, entry.path);
+    }
+  }
+
+  const links = new Map();
+  for (const claim of (report && report.claims) || []) {
+    for (const entry of claim.mentions || []) {
+      const mention = entry && entry.mention;
+      if (!mention) continue;
+      const file = mention.file;
+      const start = mention.line_start;
+      const end = mention.line_end;
+      if (typeof file !== "string" || !pathById.has(file)) continue;
+      if (!Number.isInteger(start) || !Number.isInteger(end)) continue;
+      if (start < 1 || end < start) continue;
+      const lines = start === end ? String(start) : `${start}-${end}`;
+      const key = `${pathById.get(file)}:${lines} (${file})`;
+      if (!viewPlaces.has(key)) continue;
+      links.set(key, { file, line_start: start, line_end: end });
+    }
+  }
+  // fromEntries makes ordinary own properties, so a place named "__proto__"
+  // can never reach Object.prototype.
+  return Object.fromEntries(links);
 }
 
 // String.raw keeps the script's backslashes intact; the inline script uses no
@@ -1595,6 +1729,38 @@ function webviewHtml(nonce) {
     border-radius: 4px;
     margin: 0.25rem 0;
   }
+
+  /* Cited lines from the file itself, with the quote marked inside them. */
+  pre.cited-lines {
+    white-space: pre;
+    overflow-x: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+    background: var(--vscode-textCodeBlock-background);
+    padding: 0.5rem;
+    border-radius: 4px;
+    margin: 0.25rem 0;
+  }
+  .cited-lines .line-number {
+    display: inline-block;
+    min-width: 4ch;
+    padding-right: 0.75em;
+    text-align: right;
+    user-select: none;
+    color: var(--vscode-editorLineNumber-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .cited-lines mark {
+    background: var(--vscode-editor-findMatchHighlightBackground);
+    color: var(--vscode-editor-foreground);
+    outline: 1px solid var(--vscode-editor-findMatchBorder, transparent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+  .quote-label { margin: 0.25rem 0 0; color: var(--vscode-descriptionForeground); }
+  .check-note { color: var(--vscode-descriptionForeground); font-style: italic; }
+
   .check-reasons { color: var(--vscode-errorForeground); }
   details { margin-top: 1.5rem; }
   summary { cursor: pointer; font-weight: bold; }
@@ -1610,10 +1776,20 @@ function webviewHtml(nonce) {
     padding: 0 0.35rem;
     margin-right: 0.35rem;
   }
+  .verdict-chip::before {
+    content: "";
+    display: inline-block;
+    width: 0.6em;
+    height: 0.6em;
+    margin-right: 0.35em;
+    vertical-align: middle;
+    background: var(--verdict-color, var(--vscode-panel-border));
+  }
   .absence-card { border-left-width: 6px; }
   .absence-sentence { font-weight: bold; }
   .accounting { font-family: var(--vscode-editor-font-family); }
   .where { font-family: var(--vscode-editor-font-family); margin: 0.25rem 0; }
+  .where button.loc { display: inline; width: auto; margin: 0; padding: 0; }
   .stance { font-weight: bold; }
   .mention-note { margin: 0.15rem 0; }
   blockquote.absence-quote {
@@ -1625,6 +1801,8 @@ function webviewHtml(nonce) {
 
   @media (forced-colors: active) {
     .tiles li, .item, .verdict-chip, .banner { border-color: CanvasText; }
+    .verdict-chip::before { background: CanvasText; }
+    .cited-lines mark { background: Mark; color: MarkText; outline-color: MarkText; text-decoration: underline; }
     button.loc { color: LinkText; }
     button.loc:focus-visible, button:focus-visible { outline-color: CanvasText; }
   }
@@ -1719,7 +1897,28 @@ function webviewHtml(nonce) {
     return list;
   }
 
-  function citationBlock(label, checked, fileIndex) {
+  function renderCitedBlock(block) {
+    var pre = el("pre", "cited-lines");
+    var lines = block && Array.isArray(block.lines) ? block.lines : [];
+    lines.forEach(function (line, index) {
+      var number = el("span", "line-number", String(line.number));
+      number.setAttribute("aria-hidden", "true");
+      pre.appendChild(number);
+      (line.segments || []).forEach(function (segment) {
+        if (segment.marked) {
+          var mark = document.createElement("mark");
+          mark.textContent = segment.text;
+          pre.appendChild(mark);
+        } else {
+          pre.appendChild(document.createTextNode(segment.text));
+        }
+      });
+      if (index < lines.length - 1) pre.appendChild(document.createTextNode("\n"));
+    });
+    return pre;
+  }
+
+  function citationBlock(label, checked, fileIndex, block) {
     var wrap = el("div", "citation");
     var citation = checked.citation || {};
     var entry = (fileIndex || []).find(function (file) { return file.id === citation.file; });
@@ -1744,10 +1943,21 @@ function webviewHtml(nonce) {
     } else {
       wrap.appendChild(el("p", "citation-head", headText));
     }
-    if (citation.quote) {
+
+    var check = checked.check;
+    if (block) {
+      wrap.appendChild(renderCitedBlock(block));
+      if (!block.marked && check && check.ok) {
+        wrap.appendChild(
+          el("p", "check-note", "(could not mark the quote here; the core's check passed)")
+        );
+      }
+    }
+    if (citation.quote && (!block || !block.marked)) {
+      if (block) wrap.appendChild(el("p", "quote-label", "Savant's quote (not found in these lines):"));
       wrap.appendChild(el("pre", "quote", visible(citation.quote, 400, false)));
     }
-    var check = checked.check;
+
     if (check && !check.ok) {
       var list = el("ul", "check-reasons");
       (check.reasons || []).forEach(function (reason) {
@@ -1758,13 +1968,23 @@ function webviewHtml(nonce) {
     return wrap;
   }
 
-  function renderItem(item, fileIndex) {
+  function renderItem(item, fileIndex, citedEntry) {
     var verdictClass = "v-" + String(item.final_verdict || "NOT_RUN").toLowerCase().replace(/_/g, "");
     var article = el("article", "item " + verdictClass);
     article.appendChild(el("h3", null, "[" + visible(item.id, 80) + "] " + visible(item.subject, 200)));
-    var verdictText = "Verdict: " + verdictLabel(item.final_verdict);
-    if (item.downgraded) verdictText += " (downgraded from " + visible(item.original_verdict || "(missing)", 80) + ")";
-    article.appendChild(el("p", "verdict", verdictText));
+    var verdictLine = el("p", "verdict");
+    verdictLine.appendChild(document.createTextNode("Verdict: "));
+    verdictLine.appendChild(
+      el("span", "verdict-chip " + verdictClass, visible(verdictLabel(item.final_verdict), 80))
+    );
+    if (item.downgraded) {
+      verdictLine.appendChild(
+        document.createTextNode(
+          " (downgraded from " + visible(item.original_verdict || "(missing)", 80) + ")"
+        )
+      );
+    }
+    article.appendChild(verdictLine);
     if (item.downgraded) {
       article.appendChild(el("p", null, "Savant said " + visible(item.original_verdict || "(missing)", 80) + "; citation check failed:"));
       var reasons = el("ul");
@@ -1773,9 +1993,15 @@ function webviewHtml(nonce) {
       });
       article.appendChild(reasons);
     }
-    if (item.source) article.appendChild(citationBlock("Source", item.source, fileIndex));
+    if (item.source) {
+      article.appendChild(
+        citationBlock("Source", item.source, fileIndex, citedEntry && citedEntry.source)
+      );
+    }
     (item.evidence || []).forEach(function (checked, index) {
-      article.appendChild(citationBlock("Evidence " + (index + 1), checked, fileIndex));
+      var evidenceBlock =
+        citedEntry && Array.isArray(citedEntry.evidence) ? citedEntry.evidence[index] : null;
+      article.appendChild(citationBlock("Evidence " + (index + 1), checked, fileIndex, evidenceBlock));
     });
     if (item.explanation) {
       article.appendChild(el("p", null, "Explanation: " + visible(item.explanation, 400)));
@@ -1783,7 +2009,7 @@ function webviewHtml(nonce) {
     return article;
   }
 
-  function render(report, markdownText) {
+  function render(report, markdownText, cited) {
     reset();
     var totals = report.totals || {};
     root.appendChild(tiles([
@@ -1809,12 +2035,21 @@ function webviewHtml(nonce) {
       banner.appendChild(list);
       root.appendChild(banner);
     }
+
+    var citedList = Array.isArray(cited) ? cited : [];
+    var citedByItem = new Map();
+    (report.items || []).forEach(function (item, index) {
+      citedByItem.set(item, citedList[index] || null);
+    });
+
     [["CONTRADICTED", "CONTRADICTED"], ["NOT_RUN", "NOT RUN"], ["VERIFIED", "VERIFIED"]].forEach(function (group) {
       var items = (report.items || []).filter(function (item) { return item.final_verdict === group[0]; });
       if (items.length === 0) return;
       var section = el("section");
       section.appendChild(el("h2", null, group[1] + " (" + items.length + ")"));
-      items.forEach(function (item) { section.appendChild(renderItem(item, report.file_index || [])); });
+      items.forEach(function (item) {
+        section.appendChild(renderItem(item, report.file_index || [], citedByItem.get(item)));
+      });
       root.appendChild(section);
     });
     if (markdownText) {
@@ -1855,7 +2090,7 @@ function webviewHtml(nonce) {
     }
   }
 
-  function renderAbsenceClaim(claim, view) {
+  function renderAbsenceClaim(claim, view, links) {
     var label = absenceLabel(claim);
     var kind = absenceKind(label);
     var card = el("section", "item absence-card " + kind);
@@ -1896,7 +2131,22 @@ function webviewHtml(nonce) {
         var quote = el("blockquote", "absence-quote");
         var where = el("p", "where");
         if (item.stance) where.appendChild(el("span", "stance", visible(item.stance, 40) + " "));
-        where.appendChild(document.createTextNode(visible(item.place, 240)));
+        var link = links && Object.prototype.hasOwnProperty.call(links, item.place) ? links[item.place] : null;
+        if (link) {
+          var button = el("button", "loc", visible(item.place, 240));
+          button.type = "button";
+          button.addEventListener("click", function () {
+            vscode.postMessage({
+              type: "open",
+              file: link.file,
+              line_start: link.line_start,
+              line_end: link.line_end
+            });
+          });
+          where.appendChild(button);
+        } else {
+          where.appendChild(document.createTextNode(visible(item.place, 240)));
+        }
         quote.appendChild(where);
         if (item.note) quote.appendChild(el("p", "mention-note", visible(item.note, 400)));
         if (item.quote) quote.appendChild(el("pre", "quote", visible(item.quote, 600, false)));
@@ -1939,7 +2189,7 @@ function webviewHtml(nonce) {
     return card;
   }
 
-  function renderAbsence(view, markdownText, totals) {
+  function renderAbsence(view, markdownText, totals, links) {
     reset();
     totals = totals || {};
     root.appendChild(tiles([
@@ -1972,7 +2222,7 @@ function webviewHtml(nonce) {
       var claims = listOf(view.claims);
       root.appendChild(el("h2", null, "Claims (" + claims.length + ")"));
       var claimFrag = document.createDocumentFragment();
-      claims.forEach(function (claim) { claimFrag.appendChild(renderAbsenceClaim(claim, view)); });
+      claims.forEach(function (claim) { claimFrag.appendChild(renderAbsenceClaim(claim, view, links)); });
       root.appendChild(claimFrag);
 
       var passes = listOf(view.passes);
@@ -2015,8 +2265,8 @@ function webviewHtml(nonce) {
   window.addEventListener("message", function (event) {
     var message = event.data;
     if (!message) return;
-    if (message.type === "report") render(message.report, message.markdown);
-    if (message.type === "absence") renderAbsence(message.view, message.markdown, message.totals);
+    if (message.type === "report") render(message.report, message.markdown, message.cited);
+    if (message.type === "absence") renderAbsence(message.view, message.markdown, message.totals, message.links);
   });
 
   vscode.postMessage({ type: "ready" });
@@ -2203,7 +2453,7 @@ async function replayFolder(context, folder, title) {
       const reportJson = core().replay_run(bundleText, responseText, JSON.stringify(repairs));
       const report = JSON.parse(reportJson);
       await mapReplayedFiles(bundleObject);
-      showReportPanel(context, reportJson, report, title);
+      showReportPanel(context, reportJson, report, title, bundleObject.files);
       publishDiagnostics(report);
     }
   } catch (error) {
@@ -2258,3 +2508,4 @@ async function openDemo(context, name) {
 }
 
 module.exports = { activate, deactivate };
+
