@@ -76,6 +76,15 @@ const DEMO_BASE = {
   absence: "./demo/absence",
 };
 
+// The planted answer key is staged next to the demo folders. Only transcript
+// and story have planted answers; the other demos show nothing extra.
+const PLANTED_URL = "./demo/expected.json";
+const PLANTED_MODES = ["transcript", "story"];
+const PLANTED_VERDICTS = ["VERIFIED", "CONTRADICTED", "NOT_RUN"];
+const PLANTED_OPPOSITE = { VERIFIED: "CONTRADICTED", CONTRADICTED: "VERIFIED" };
+const PLANTED_MAX_ENTRIES = 50;
+const PLANTED_MAX_KEY_CHARS = 200;
+
 const $ = (id) => document.getElementById(id);
 
 const ui = {
@@ -137,6 +146,9 @@ const state = {
 const skippedLog = { claims: [], evidence: [] };
 const demoCards = new Map();
 const demoCommittedTotals = new Map();
+const demoReports = new Map();
+const plantedAnswers = new Map();
+let plantedProblem = "";
 
 let coreReady = false;
 let corePromise = null;
@@ -1076,7 +1088,7 @@ async function runAudit() {
 // ---------------------------------------------------------------------------
 // Report rendering (DOM APIs and textContent only)
 
-function showReport(reportJson, kind = "audit", files = null) {
+function showReport(reportJson, kind = "audit", files = null, demoName = null) {
   let report;
   try {
     report = JSON.parse(reportJson);
@@ -1116,7 +1128,7 @@ function showReport(reportJson, kind = "audit", files = null) {
     renderAbsenceClaims(view);
     renderAbsenceNotes(view);
   } else {
-    renderSummary(report, reportJson);
+    renderSummary(report, reportJson, demoName);
     renderGroups(report);
     renderNotes(report);
   }
@@ -1253,7 +1265,7 @@ function absenceSentence(totals, complete) {
   return text;
 }
 
-function renderSummary(report, reportJson) {
+function renderSummary(report, reportJson, demoName = null) {
   ui.summary.textContent = "";
   const bar = el("div", "summary");
   const totals = report.totals || {};
@@ -1280,6 +1292,7 @@ function renderSummary(report, reportJson) {
     // A malformed report simply has no exit code line.
   }
   bar.append(el("p", "plain-summary", auditSentence(report, code)));
+  if (demoName) renderPlantedSummary(bar, report, demoName);
 
   bar.append(
     el(
@@ -2072,6 +2085,199 @@ function renderAbsenceNotes(view) {
 }
 
 // ---------------------------------------------------------------------------
+// Planted answers
+//
+// demo/staged/expected.json holds the answers written down before the demos
+// were audited. scorePlanted mirrors demo/scaling/score.py (acceptable(),
+// final verdicts). It is presentation only: it never changes a verdict, a
+// count or the exit code.
+
+function validatePlantedMode(list) {
+  if (!Array.isArray(list)) return { problem: "is not an array" };
+  if (list.length > PLANTED_MAX_ENTRIES) {
+    return { problem: `has more than ${PLANTED_MAX_ENTRIES} entries` };
+  }
+  const entries = [];
+  for (let index = 0; index < list.length; index += 1) {
+    const entry = list[index];
+    const where = `entry ${index + 1}`;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      return { problem: `${where} is not an object` };
+    }
+    if (typeof entry.key !== "string" || entry.key === "") {
+      return { problem: `${where} has no key string` };
+    }
+    if (Array.from(entry.key).length > PLANTED_MAX_KEY_CHARS) {
+      return {
+        problem: `${where} has a key longer than ${PLANTED_MAX_KEY_CHARS} characters`,
+      };
+    }
+    if (!Array.isArray(entry.accept) || entry.accept.length === 0) {
+      return { problem: `${where} has no accept list` };
+    }
+    for (const verdict of entry.accept) {
+      if (!PLANTED_VERDICTS.includes(verdict)) {
+        return {
+          problem: `${where} accepts a verdict that is not VERIFIED, CONTRADICTED or NOT_RUN`,
+        };
+      }
+    }
+    entries.push({
+      key: entry.key,
+      claim: typeof entry.claim === "string" ? entry.claim : entry.key,
+      accept: entry.accept,
+      why: typeof entry.why === "string" ? entry.why : "",
+    });
+  }
+  return { entries };
+}
+
+function validatePlantedAnswers(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { answers: new Map(), problem: "it is not valid JSON" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { answers: new Map(), problem: "it is not a JSON object" };
+  }
+  const modes = parsed.modes;
+  if (!modes || typeof modes !== "object" || Array.isArray(modes)) {
+    return { answers: new Map(), problem: "it has no modes object" };
+  }
+  const answers = new Map();
+  const problems = [];
+  for (const mode of PLANTED_MODES) {
+    if (!Object.prototype.hasOwnProperty.call(modes, mode)) continue;
+    const result = validatePlantedMode(modes[mode]);
+    if (result.entries) answers.set(mode, result.entries);
+    else problems.push(`modes.${mode} ${result.problem}`);
+  }
+  return { answers, problem: problems.join("; ") };
+}
+
+function acceptableVerdicts(verdicts, accept) {
+  if (verdicts.length === 0) return false;
+  if (
+    accept.some(
+      (want) => PLANTED_OPPOSITE[want] && verdicts.includes(PLANTED_OPPOSITE[want])
+    )
+  ) {
+    return false;
+  }
+  return accept.some((want) => verdicts.includes(want));
+}
+
+function scorePlanted(report, answers) {
+  const items = report && Array.isArray(report.items) ? report.items : [];
+  const rows = [];
+  let right = 0;
+  let missed = 0;
+  for (const answer of Array.isArray(answers) ? answers : []) {
+    const matched = items.filter((item) => {
+      const source = item && item.source;
+      const citation = source && source.citation;
+      const quote = citation && citation.quote;
+      return typeof quote === "string" && quote.includes(answer.key);
+    });
+    const verdicts = [];
+    for (const item of matched) {
+      const verdict = item && item.final_verdict;
+      if (typeof verdict === "string" && !verdicts.includes(verdict)) verdicts.push(verdict);
+    }
+    const isMissed = matched.length === 0;
+    const isRight = !isMissed && acceptableVerdicts(verdicts, answer.accept);
+    if (isMissed) missed += 1;
+    else if (isRight) right += 1;
+    rows.push({
+      claim: answer.claim,
+      accept: answer.accept,
+      verdicts,
+      right: isRight,
+      missed: isMissed,
+    });
+  }
+  return { total: rows.length, right, missed, rows };
+}
+
+function plantedLine(score) {
+  let text = `Matches ${formatNumber(score.right)} of ${formatNumber(score.total)} planted ${
+    score.total === 1 ? "answer" : "answers"
+  }`;
+  if (score.missed > 0) text += ` · missed ${formatNumber(score.missed)}`;
+  return text;
+}
+
+function renderPlantedCards() {
+  for (const name of PLANTED_MODES) {
+    const card = demoCards.get(name);
+    if (!card) continue;
+    const slot = card.querySelector('[data-role="planted"]');
+    if (!slot) continue;
+    const answers = plantedAnswers.get(name);
+    const report = demoReports.get(name);
+    if (!answers || answers.length === 0 || !report) {
+      slot.textContent = "";
+      slot.hidden = true;
+      continue;
+    }
+    slot.textContent = plantedLine(scorePlanted(report, answers));
+    slot.hidden = false;
+  }
+}
+
+function renderPlantedSummary(parent, report, mode) {
+  if (!PLANTED_MODES.includes(mode)) return;
+  const answers = plantedAnswers.get(mode);
+  if (!answers || answers.length === 0) return;
+  const score = scorePlanted(report, answers);
+
+  parent.append(
+    el(
+      "p",
+      "planted-line",
+      `Planted answers: matches ${formatNumber(score.right)} of ${formatNumber(score.total)}.`
+    )
+  );
+
+  const details = el("details", "planted-details");
+  details.append(el("summary", null, `Planted answers (${formatNumber(score.total)})`));
+  const list = el("ul", "planted-list");
+  for (const row of score.rows) {
+    const kind = row.right ? "right" : row.missed ? "missed" : "wrong";
+    const item = el("li", `planted-row planted-${kind}`);
+    item.append(
+      el("span", "planted-mark", row.right ? "✓ right" : row.missed ? "✗ missed" : "✗ wrong")
+    );
+    item.append(el("span", "planted-claim", visible(row.claim, 200)));
+    item.append(
+      el(
+        "span",
+        "planted-expect",
+        `expected ${row.accept.map((verdict) => verdictLabel(verdict)).join(" or ")}`
+      )
+    );
+    const got = row.missed
+      ? "no item"
+      : row.verdicts.length > 0
+        ? row.verdicts.map((verdict) => verdictLabel(verdict)).join(", ")
+        : "no verdict";
+    item.append(el("span", "planted-got", `got ${visible(got, 120)}`));
+    list.append(item);
+  }
+  details.append(list);
+  details.append(
+    el(
+      "p",
+      "planted-note",
+      "Written down before the audit in demo/staged/EXPECTED.md; the page reads demo/staged/expected.json and scores it the way demo/scaling/score.py does."
+    )
+  );
+  parent.append(details);
+}
+
+// ---------------------------------------------------------------------------
 // Downloads and demos
 
 function download(text, filename, type) {
@@ -2187,43 +2393,67 @@ function renderDemoNumbers(card, name, totals, promptTokens) {
 }
 
 async function loadDemoNumbers() {
-  await Promise.all(
-    DEMO_ORDER.map(async (name) => {
-      const card = demoCards.get(name);
-      if (!card) return;
-      const base = DEMO_BASE[name] || `./demo/${name}`;
-      const [reportOutcome, responseOutcome] = await Promise.allSettled([
-        fetchText(`${base}/report.json`),
-        fetchText(`${base}/response.json`),
-      ]);
-
-      let totals = null;
-      if (reportOutcome.status === "fulfilled") {
-        try {
-          const parsed = JSON.parse(reportOutcome.value);
-          totals = validateTotals(name, parsed && parsed.totals);
-        } catch {
-          totals = null;
-        }
+  const expectedOutcome = fetchText(PLANTED_URL)
+    .then((text) => {
+      const { answers, problem } = validatePlantedAnswers(text);
+      plantedAnswers.clear();
+      for (const [mode, list] of answers) plantedAnswers.set(mode, list);
+      if (problem) {
+        plantedProblem = problem;
+        setDemoStatus(
+          "The planted answer key could not be loaded, so no planted-answer score is shown."
+        );
       }
-
-      let promptTokens = null;
-      if (responseOutcome.status === "fulfilled") {
-        try {
-          const parsed = JSON.parse(responseOutcome.value);
-          promptTokens = validCount(
-            parsed && parsed.usage ? parsed.usage.prompt_tokens : undefined
-          );
-        } catch {
-          promptTokens = null;
-        }
-      }
-
-      if (totals) demoCommittedTotals.set(name, totals);
-      else demoCommittedTotals.delete(name);
-      renderDemoNumbers(card, name, totals, promptTokens);
     })
-  );
+    .catch((error) => {
+      plantedProblem = errorReason(error);
+      setDemoStatus(
+        "The planted answer key could not be loaded, so no planted-answer score is shown."
+      );
+    });
+
+  const cards = DEMO_ORDER.map(async (name) => {
+    const card = demoCards.get(name);
+    if (!card) return;
+    const base = DEMO_BASE[name] || `./demo/${name}`;
+    const [reportOutcome, responseOutcome] = await Promise.allSettled([
+      fetchText(`${base}/report.json`),
+      fetchText(`${base}/response.json`),
+    ]);
+
+    let totals = null;
+    let report = null;
+    if (reportOutcome.status === "fulfilled") {
+      try {
+        const parsed = JSON.parse(reportOutcome.value);
+        totals = validateTotals(name, parsed && parsed.totals);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) report = parsed;
+      } catch {
+        totals = null;
+      }
+    }
+
+    let promptTokens = null;
+    if (responseOutcome.status === "fulfilled") {
+      try {
+        const parsed = JSON.parse(responseOutcome.value);
+        promptTokens = validCount(
+          parsed && parsed.usage ? parsed.usage.prompt_tokens : undefined
+        );
+      } catch {
+        promptTokens = null;
+      }
+    }
+
+    if (totals) demoCommittedTotals.set(name, totals);
+    else demoCommittedTotals.delete(name);
+    if (report) demoReports.set(name, report);
+    else demoReports.delete(name);
+    renderDemoNumbers(card, name, totals, promptTokens);
+  });
+
+  await Promise.all([...cards, expectedOutcome]);
+  renderPlantedCards();
 }
 
 function showCrossCheckWarning(name, mismatches) {
@@ -2365,7 +2595,7 @@ async function loadDemo(name, card) {
       showReport(reportJson, "absence", files);
     } else {
       reportJson = replay_run(bundleText, responseText, JSON.stringify(repairs));
-      showReport(reportJson, "audit", files);
+      showReport(reportJson, "audit", files, name);
     }
 
     let replayReport = null;
@@ -2385,7 +2615,11 @@ async function loadDemo(name, card) {
     crossCheckDemo(name, replayReport && replayReport.totals, committedTotals);
     setCurrentDemo(name);
     revealReport();
-    setDemoStatus(`Demo "${name}" replayed. No API call was made.`);
+    const plantedNote =
+      PLANTED_MODES.includes(name) && plantedProblem
+        ? " The planted answer key could not be loaded."
+        : "";
+    setDemoStatus(`Demo "${name}" replayed. No API call was made.${plantedNote}`);
   } catch (error) {
     if (request === demoRequest) {
       setDemoStatus(`Could not load the ${name} demo: ${visible(errorReason(error), 300)}`);
