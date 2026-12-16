@@ -61,6 +61,12 @@ fixes stays visible. The raw exchanges are in [`savant-log/`](../savant-log/).
 
 After F1, all 31 of Savant's own core tests passed on the first run. R1–R3 add 5.
 
+### Written by Claude, not Savant
+
+| # | Asked by | File | What | Tests | Who |
+|---|---|---|---|---|---|
+| C1 | Paul (absence in VS Code before the deadline) | `vscode/extension.js`, `vscode/package.json`, `vscode/test/suite.js`, `vscode/README.md` | Absence mode in the VS Code extension. Audit… runs `absence_prepare`, `absence_finish`, `absence_repair_messages` and `absence_merge_round`. Open Saved Run… sends an absence bundle to `absence_replay_run`, using the cap saved in `response.json`. Each verdict is shown on its claim's `## <ID>` heading, under the R9 and R10 rules. The panel renders only the core's `absence_view`. As in the CLI (R32, R38) and the browser (R40), an over-budget record or one with unreadable files is refused before any call. Claims-file problems are marked on their lines. No Rust changed. | `vscode/test/suite.js`: `absence: …` (vs `demo/absence/report.json`, including the bundled-copy case) and `absence audit: …` (claims errors, unreadable file, sound run up to the key prompt). | Claude |
+
 ## What the deterministic check does not prove
 
 It proves that the quoted text sits at the cited place in the input, and that
