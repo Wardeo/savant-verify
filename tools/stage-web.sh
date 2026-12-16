@@ -6,10 +6,13 @@
 # dir defaults to web. Any other dir first receives a copy of web/, so
 #   tools/stage-web.sh /tmp/preview
 # gives a complete local preview (including web/pkg/ when it was built).
-# For every demo mode this copies bundle.json, response.json and the saved
-# repair rounds from demo/<mode>/run/ into <dir>/demo/<mode>/, and writes
-# repairs.json: the manifest the page reads so it never probes for a file
-# that is not there.
+# For every demo mode this copies bundle.json, response.json, report.json and
+# the saved repair rounds from demo/<mode>/ (bundle, response and repairs from
+# run/) into <dir>/demo/<mode>/, and writes repairs.json: the manifest the page
+# reads so it never probes for a file that is not there.
+#
+# Runs on macOS's bash 3.2 as well as bash 5: no mapfile, no associative
+# arrays, no case conversion, and no expansion of an empty array under set -u.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,6 +38,7 @@ fi
 
 for mode in transcript story drift drift-max absence; do
   run="$root/demo/$mode/run"
+  report="$root/demo/$mode/report.json"
   dest="$target/demo/$mode"
 
   # Check the whole mode before touching dest: a refused mode stages nothing.
@@ -44,8 +48,13 @@ for mode in transcript story drift drift-max absence; do
       exit 1
     fi
   done
+  if [ ! -f "$report" ]; then
+    echo "stage-web: missing $report (the recorded report is missing)" >&2
+    exit 1
+  fi
 
   repairs=()
+  repair_count=0
   for file in "$run"/repair-*.json; do
     [ -e "$file" ] || continue
     name="$(basename "$file")"
@@ -69,37 +78,62 @@ for mode in transcript story drift drift-max absence; do
       echo "stage-web: $run/$name names round $normalized, but round 1 is the original audit (response.json); repairs start at round 2, so rename it to repair-2.json or later" >&2
       exit 1
     fi
-    repairs+=("$name")
+    repairs[$repair_count]="$name"
+    repair_count=$((repair_count + 1))
   done
 
-  # Numeric order: repair-10.json comes after repair-9.json.
-  if [ "${#repairs[@]}" -gt 1 ]; then
-    mapfile -t repairs < <(printf '%s\n' "${repairs[@]}" | sort -t- -k2,2n)
+  # Numeric order: repair-10.json comes after repair-9.json. POSIX sort
+  # options only, then read back line by line (no mapfile in bash 3.2).
+  if [ "$repair_count" -gt 1 ]; then
+    sorted="$(printf '%s\n' "${repairs[@]}" | sort -t- -k2,2n)"
+    repairs=()
+    new_count=0
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      repairs[$new_count]="$name"
+      new_count=$((new_count + 1))
+    done <<EOF
+$sorted
+EOF
+    repair_count="$new_count"
   fi
 
   mkdir -p "$dest"
-  rm -f "$dest"/repair-*.json "$dest"/repairs.json
+  rm -f "$dest"/repair-*.json "$dest"/repairs.json "$dest"/report.json
   cp "$run/bundle.json" "$run/response.json" "$dest/"
-  for name in "${repairs[@]}"; do
-    cp "$run/$name" "$dest/"
+  cp "$report" "$dest/report.json"
+  i=0
+  while [ "$i" -lt "$repair_count" ]; do
+    cp "$run/${repairs[$i]}" "$dest/"
+    i=$((i + 1))
   done
 
   json="["
   separator=""
-  for name in "${repairs[@]}"; do
-    json+="$separator\"$name\""
+  i=0
+  while [ "$i" -lt "$repair_count" ]; do
+    json+="$separator\"${repairs[$i]}\""
     separator=","
+    i=$((i + 1))
   done
   json+="]"
   printf '%s\n' "$json" > "$dest/repairs.json"
 
-  count="${#repairs[@]}"
-  if [ "$count" -eq 0 ]; then
+  if [ "$repair_count" -eq 0 ]; then
     echo "$mode: no repair rounds"
-  elif [ "$count" -eq 1 ]; then
+  elif [ "$repair_count" -eq 1 ]; then
     echo "$mode: 1 repair round (${repairs[0]})"
   else
-    list="$(printf '%s, ' "${repairs[@]}")"
-    echo "$mode: $count repair rounds (${list%, })"
+    list=""
+    i=0
+    while [ "$i" -lt "$repair_count" ]; do
+      if [ -z "$list" ]; then
+        list="${repairs[$i]}"
+      else
+        list="$list, ${repairs[$i]}"
+      fi
+      i=$((i + 1))
+    done
+    echo "$mode: $repair_count repair rounds ($list)"
   fi
 done

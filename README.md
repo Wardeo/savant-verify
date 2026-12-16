@@ -184,6 +184,12 @@ console: `tools/stage-web.sh` now writes a `repairs.json` list of each demo's
 repair rounds, and the page reads that list instead of probing for files until
 one is missing (review log R7, F6).
 
+Call 014 made the page judge-first: five no-key demo cards up top, with each
+demo's result and prompt-token count read from its committed report, count
+tiles and a plain-English summary on every report, and each citation shown in
+its real lines with the quoted words marked by the same rule as the check. Its
+code needed two CSS lines for phone width (review log F7).
+
 ## Why it's built this way
 
 Earlier work on agent "done" claims found that most of them rested on nothing

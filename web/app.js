@@ -36,6 +36,23 @@ const UNRELATED_CAP = 100;
 const UNACCOUNTED_CAP = 50;
 const REASON_CAP = 100;
 
+// A cited range may cover at most 41 lines, and one displayed line is capped.
+const MAX_CITED_LINES = 41;
+const MAX_CITED_LINE_CHARS = 400;
+
+const DEMO_ORDER = ["transcript", "story", "drift", "drift-max", "absence"];
+const AUDIT_TOTAL_FIELDS = [
+  ["verified", "verified"],
+  ["contradicted", "contradicted"],
+  ["not_run", "not run"],
+];
+const ABSENCE_TOTAL_FIELDS = [
+  ["proven_absent", "proven absent"],
+  ["found", "found"],
+  ["contested", "contested"],
+  ["not_run", "not run"],
+];
+
 const MODE_HELP = {
   transcript: "Claims: the agent session transcript. Evidence: git log, PR records, CI logs.",
   drift: "Claims: design docs, ADRs, README. Evidence: the repository's source code.",
@@ -87,6 +104,8 @@ const ui = {
   cancel: $("cancel"),
   runReason: $("run-reason"),
   progress: $("progress"),
+  reportHeading: $("report-heading"),
+  reportWarning: $("report-warning"),
   summary: $("report-summary"),
   groups: $("report-groups"),
   notes: $("report-notes"),
@@ -94,7 +113,7 @@ const ui = {
   downloadJson: $("download-json"),
   markdownDetails: $("markdown-details"),
   markdownOutput: $("markdown-output"),
-  demo: $("demo"),
+  demoStatus: $("demo-status"),
 };
 
 const state = {
@@ -109,14 +128,20 @@ const state = {
   controller: null,
   running: false,
   claimsBlocked: false,
-  // [{id, path}] from the bundle of the current run or demo, for path:line.
-  fileIndex: [],
+  // [{id, path, text}] from the bundle of the current run or demo.
+  files: new Map(),
+  // id -> lines, split once per shown report.
+  fileLines: new Map(),
 };
 
 const skippedLog = { claims: [], evidence: [] };
+const demoCards = new Map();
+const demoCommittedTotals = new Map();
 
 let coreReady = false;
+let corePromise = null;
 let estimateTimer = null;
+let demoRequest = 0;
 
 // ---------------------------------------------------------------------------
 // Second-layer display sanitizer.
@@ -204,6 +229,10 @@ function setProgress(message) {
   ui.progress.textContent = message;
 }
 
+function setDemoStatus(message) {
+  ui.demoStatus.textContent = message;
+}
+
 function errorReason(error) {
   if (!error) return "unknown error";
   if (typeof error === "string") return error;
@@ -226,9 +255,32 @@ function countOf(count, one, many) {
   return `${formatNumber(number)} ${number === 1 ? one : many}`;
 }
 
+function plural(count, one, many) {
+  return count === 1 ? one : many;
+}
+
+function joinList(parts) {
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+  return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+}
+
 function safeLine(value) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.trunc(number) : 0;
+}
+
+// A number read from committed JSON is shown only if it is a finite,
+// non-negative integer.
+function validCount(value) {
+  if (typeof value !== "number") return null;
+  return Number.isFinite(value) && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function safeCount(value) {
+  const number = validCount(value);
+  return number === null ? 0 : number;
 }
 
 function verdictLabel(verdict) {
@@ -899,7 +951,7 @@ async function runAudit() {
     return;
   }
 
-  state.fileIndex = (prepared.bundle && prepared.bundle.files) || [];
+  const bundleFiles = (prepared.bundle && prepared.bundle.files) || [];
   const bundleJson = JSON.stringify(prepared.bundle);
   const kind = isAbsence ? "absence" : "audit";
   state.controller = new AbortController();
@@ -953,7 +1005,7 @@ async function runAudit() {
       }
 
       if (reportJson) {
-        showReport(reportJson, kind);
+        showReport(reportJson, kind, bundleFiles);
         if (outcome.error) {
           setProgress(`The call failed: ${outcome.error}`);
           endedEarly = true;
@@ -994,7 +1046,7 @@ async function runAudit() {
               endedEarly = true;
               break;
             }
-            showReport(reportJson, kind);
+            showReport(reportJson, kind, bundleFiles);
 
             if (repairOutcome.error) {
               setProgress(`Repair round ${round} failed: ${repairOutcome.error}`);
@@ -1016,6 +1068,7 @@ async function runAudit() {
   } else if (!endedEarly && reportJson) {
     setProgress("Done.");
   }
+  if (reportJson) revealReport();
   regenerateNonce();
   refreshEstimate();
 }
@@ -1023,7 +1076,7 @@ async function runAudit() {
 // ---------------------------------------------------------------------------
 // Report rendering (DOM APIs and textContent only)
 
-function showReport(reportJson, kind = "audit") {
+function showReport(reportJson, kind = "audit", files = null) {
   let report;
   try {
     report = JSON.parse(reportJson);
@@ -1035,6 +1088,15 @@ function showReport(reportJson, kind = "audit") {
   state.report = report;
   state.reportJson = reportJson;
   state.markdown = "";
+  state.files = new Map();
+  state.fileLines = new Map();
+  if (Array.isArray(files)) {
+    for (const file of files) {
+      if (file && typeof file.id === "string") state.files.set(file.id, file);
+    }
+  }
+  clearCrossCheckWarning();
+
   try {
     state.markdown =
       kind === "absence" ? absence_render_markdown(reportJson) : render_markdown(reportJson);
@@ -1050,7 +1112,7 @@ function showReport(reportJson, kind = "audit") {
       setProgress(`Could not render the absence report: ${errorReason(error)}`);
       return;
     }
-    renderAbsenceSummary(view);
+    renderAbsenceSummary(view, report);
     renderAbsenceClaims(view);
     renderAbsenceNotes(view);
   } else {
@@ -1070,10 +1132,154 @@ function showReport(reportJson, kind = "audit") {
   }
 }
 
+function countTiles(entries) {
+  const list = el("ul", "count-tiles");
+  list.setAttribute("aria-label", "Verdict counts");
+  for (const entry of entries) {
+    const item = el(
+      "li",
+      `count-tile tile-${entry.kind}${entry.secondary ? " secondary" : ""}`
+    );
+    item.append(el("span", "tile-number", formatNumber(safeCount(entry.value))));
+    item.append(el("span", "tile-label", entry.label));
+    list.append(item);
+  }
+  return list;
+}
+
+function auditSentence(report, code) {
+  const totals = report.totals || {};
+  const verified = safeCount(totals.verified);
+  const contradicted = safeCount(totals.contradicted);
+  const notRun = safeCount(totals.not_run);
+  const claims = verified + contradicted + notRun;
+  const codeText = code === null ? "" : ` (exit code ${code})`;
+
+  if (report.status !== "COMPLETE") {
+    return `This run is INCOMPLETE, so nothing in it can pass${codeText}.`;
+  }
+  if (claims === 0) {
+    return `Savant judged no claims, so there is nothing to pass${codeText}.`;
+  }
+  if (contradicted === 0 && notRun === 0) {
+    if (verified === 1) {
+      return `The 1 claim holds up, and every quote behind it checked out${codeText}.`;
+    }
+    return `All ${formatNumber(verified)} claims hold up, and every quote behind them checked out${codeText}.`;
+  }
+
+  let text = `Savant judged ${countOf(claims, "claim", "claims")}. `;
+  const settled = verified + contradicted;
+  if (settled > 0) {
+    const parts = [];
+    if (verified > 0) {
+      parts.push(
+        `${countOf(verified, "claim", "claims")} ${plural(verified, "holds", "hold")} up`
+      );
+    }
+    if (contradicted > 0) {
+      parts.push(
+        `${countOf(contradicted, "claim", "claims")} ${plural(contradicted, "is", "are")} false`
+      );
+    }
+    text += `Code confirmed the quotes behind ${countOf(
+      settled,
+      "verdict",
+      "verdicts"
+    )}: ${joinList(parts)}. `;
+  } else {
+    text += "No verdict was settled by the evidence. ";
+  }
+
+  if (notRun > 0) {
+    text += `${countOf(notRun, "claim", "claims")} could not be settled from the evidence and ${
+      notRun === 1 ? "is" : "are"
+    } NOT RUN, so this run does not pass${codeText}.`;
+  } else if (contradicted > 0) {
+    text += `The run does not pass${codeText}.`;
+  } else {
+    text += `The run passes${codeText}.`;
+  }
+  return text;
+}
+
+function absenceSentence(totals, complete) {
+  const provenAbsent = safeCount(totals.proven_absent);
+  const found = safeCount(totals.found);
+  const contested = safeCount(totals.contested);
+  const notRun = safeCount(totals.not_run);
+  const total = provenAbsent + found + contested + notRun;
+
+  if (!complete) {
+    return "This run is INCOMPLETE, so nothing in it can pass.";
+  }
+  if (total === 0) {
+    return "No negative claims were judged.";
+  }
+
+  const rest = [];
+  if (found > 0) {
+    rest.push(
+      `${countOf(found, "claim", "claims")} ${plural(found, "was", "were")} found false`
+    );
+  }
+  if (contested > 0) {
+    rest.push(
+      `${countOf(contested, "claim", "claims")} ${plural(contested, "is", "are")} contested`
+    );
+  }
+  if (notRun > 0) {
+    rest.push(`${countOf(notRun, "claim", "claims")} could not be settled (NOT RUN)`);
+  }
+  const doesNotPass = rest.length > 0;
+
+  let text = `Of ${countOf(total, "negative claim", "negative claims")}, `;
+  if (provenAbsent > 0) {
+    text +=
+      provenAbsent === 1
+        ? "1 is proven absent: every place its terms occur was read and explained"
+        : `${formatNumber(
+            provenAbsent
+          )} are proven absent: every place their terms occur was read and explained`;
+  } else {
+    text += "none is proven absent";
+  }
+
+  if (rest.length > 0) {
+    text += `. ${joinList(rest)}, so this run does not pass.`;
+  } else {
+    text += doesNotPass ? ", so this run does not pass." : ", so this run passes.";
+  }
+  return text;
+}
+
 function renderSummary(report, reportJson) {
   ui.summary.textContent = "";
   const bar = el("div", "summary");
   const totals = report.totals || {};
+
+  bar.append(
+    countTiles([
+      { label: "VERIFIED", value: totals.verified, kind: "verified" },
+      { label: "CONTRADICTED", value: totals.contradicted, kind: "contradicted" },
+      { label: "NOT RUN", value: totals.not_run, kind: "notrun" },
+      {
+        label: "DOWNGRADED",
+        value: totals.downgraded,
+        kind: "secondary",
+        secondary: true,
+      },
+      { label: "REPAIRED", value: totals.repaired, kind: "secondary", secondary: true },
+    ])
+  );
+
+  let code = null;
+  try {
+    code = exit_code(reportJson);
+  } catch {
+    // A malformed report simply has no exit code line.
+  }
+  bar.append(el("p", "plain-summary", auditSentence(report, code)));
 
   bar.append(
     el(
@@ -1094,11 +1300,7 @@ function renderSummary(report, reportJson) {
     )
   );
 
-  try {
-    bar.append(el("p", "exit-code", `Exit code: ${exit_code(reportJson)}`));
-  } catch {
-    // A malformed report simply has no exit code line.
-  }
+  if (code !== null) bar.append(el("p", "exit-code", `Exit code: ${code}`));
 
   if (!complete) {
     const banner = el("div", "banner");
@@ -1150,11 +1352,6 @@ function renderItem(item, fileIndex) {
   if (item.round > 1 && item.final_verdict !== "NOT_RUN") {
     article.append(el("p", "repaired", `Repaired in round ${item.round}.`));
   }
-  if ((item.history || []).length > 0) {
-    article.append(
-      el("p", "history", `History: ${item.history.map(historyLine).join(" | ")}`)
-    );
-  }
   if (item.final_verdict === "NOT_RUN" && item.missing_evidence) {
     article.append(
       el(
@@ -1203,14 +1400,37 @@ function renderItem(item, fileIndex) {
   if (item.explanation) {
     article.append(el("p", "explanation", `Explanation: ${visible(item.explanation, 400)}`));
   }
+
+  if ((item.history || []).length > 0) {
+    article.append(renderItemHistory(item.history));
+  }
   return article;
+}
+
+function renderItemHistory(history) {
+  const details = el("details", "item-history");
+  details.append(
+    el("summary", null, `History (${countOf(history.length, "round", "rounds")})`)
+  );
+  const list = el("ul");
+  for (const entry of history) list.append(el("li", null, historyLine(entry)));
+  details.append(list);
+  details.append(
+    el(
+      "p",
+      "history-note",
+      "Earlier rounds. The verdict at the top of this card is the final one."
+    )
+  );
+  return details;
 }
 
 function renderCitation(label, checked, fileIndex) {
   const wrap = el("div", "citation");
   const citation = checked.citation || {};
-  const entry = (fileIndex || []).find((file) => file.id === citation.file);
-  const path = entry ? entry.path : citation.file || "?";
+  const file = state.files.get(citation.file);
+  const entry = (fileIndex || []).find((item) => item.id === citation.file);
+  const path = (file && file.path) || (entry && entry.path) || citation.file || "?";
 
   wrap.append(
     el(
@@ -1222,13 +1442,46 @@ function renderCitation(label, checked, fileIndex) {
     )
   );
 
-  if (citation.quote) {
+  const check = checked.check;
+  const lines = fileLines(citation.file);
+  const start = Number(citation.line_start);
+  const end = Number(citation.line_end);
+  const sane =
+    Array.isArray(lines) &&
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 1 &&
+    end >= start &&
+    end <= lines.length &&
+    end - start < MAX_CITED_LINES;
+
+  let ranges = [];
+  if (sane) {
+    const rawText = lines.slice(start - 1, end).join("\n");
+    let quote = typeof citation.quote === "string" ? citation.quote : "";
+    if (check && check.stripped_line_numbers) {
+      quote = stripLineNumberPrefixes(quote).quote;
+    }
+    ranges = markRanges(rawText, quote);
+    wrap.append(renderCitedLines(rawText, start, ranges));
+    if (ranges.length === 0 && check && check.ok) {
+      wrap.append(
+        el(
+          "p",
+          "check-note",
+          "(could not mark the quote here; the core's check passed)"
+        )
+      );
+    }
+  }
+
+  if (citation.quote && ranges.length === 0) {
+    wrap.append(el("p", "quote-label", "Savant's quote (not found in these lines):"));
     const quote = el("pre", "quote");
     quote.textContent = visible(citation.quote, 400, false);
     wrap.append(quote);
   }
 
-  const check = checked.check;
   if (check && check.ok) {
     wrap.append(el("p", "check-ok", "Citation check: OK"));
   } else if (check) {
@@ -1242,6 +1495,221 @@ function renderCitation(label, checked, fileIndex) {
     );
   }
   return wrap;
+}
+
+// ---------------------------------------------------------------------------
+// Cited lines and quote marking.
+//
+// This mirrors crates/core/src/verify.rs: normalize_whitespace,
+// contains_on_token_boundary and strip_line_number_prefixes. It is
+// presentation only: a mark never changes a verdict, a count or a check.
+
+function isRustWhitespaceCode(code) {
+  return (
+    (code >= 0x09 && code <= 0x0d) ||
+    code === 0x20 ||
+    code === 0x85 ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000
+  );
+}
+
+const WORD_CHAR = /[\p{Alphabetic}\p{N}]/u;
+
+function isWordChar(ch) {
+  return typeof ch === "string" && ch !== "" && WORD_CHAR.test(ch);
+}
+
+function codePointBefore(text, index) {
+  if (index <= 0) return "";
+  const low = text.charCodeAt(index - 1);
+  if (low >= 0xdc00 && low <= 0xdfff && index >= 2) {
+    const high = text.charCodeAt(index - 2);
+    if (high >= 0xd800 && high <= 0xdbff) return text.slice(index - 2, index);
+  }
+  return text.slice(index - 1, index);
+}
+
+function codePointAfter(text, index) {
+  if (index >= text.length) return "";
+  const first = text.charCodeAt(index);
+  if (first >= 0xd800 && first <= 0xdbff && index + 1 < text.length) {
+    const low = text.charCodeAt(index + 1);
+    if (low >= 0xdc00 && low <= 0xdfff) return text.slice(index, index + 2);
+  }
+  return text.slice(index, index + 1);
+}
+
+// Rust's normalize_whitespace, keeping where each normalized code unit came
+// from so a match can be mapped back to raw character ranges.
+function normalizeWithMap(input) {
+  const text = String(input);
+  let normalized = "";
+  const starts = [];
+  const ends = [];
+  let pendingStart = -1;
+  let pendingEnd = -1;
+  let index = 0;
+
+  for (const ch of text) {
+    const code = ch.codePointAt(0);
+    const length = ch.length;
+    if (isRustWhitespaceCode(code)) {
+      if (normalized.length > 0) {
+        if (pendingStart < 0) pendingStart = index;
+        pendingEnd = index + length;
+      }
+    } else {
+      if (pendingStart >= 0) {
+        normalized += " ";
+        starts.push(pendingStart);
+        ends.push(pendingEnd);
+        pendingStart = -1;
+        pendingEnd = -1;
+      }
+      const rawStart = index;
+      normalized += ch;
+      for (let offset = 0; offset < length; offset += 1) {
+        starts.push(rawStart);
+        ends.push(rawStart + length);
+      }
+    }
+    index += length;
+  }
+  return { text: normalized, starts, ends };
+}
+
+function findBoundaryOccurrence(haystack, needle) {
+  if (!needle) return -1;
+  const chars = Array.from(needle);
+  const firstIsWord = isWordChar(chars[0]);
+  const lastIsWord = isWordChar(chars[chars.length - 1]);
+
+  let from = 0;
+  while (from <= haystack.length - needle.length) {
+    const at = haystack.indexOf(needle, from);
+    if (at < 0) return -1;
+    const before = codePointBefore(haystack, at);
+    const after = codePointAfter(haystack, at + needle.length);
+    const beforeOk = !firstIsWord || !before || !isWordChar(before);
+    const afterOk = !lastIsWord || !after || !isWordChar(after);
+    if (beforeOk && afterOk) return at;
+    from = at + 1;
+  }
+  return -1;
+}
+
+function markRanges(rawText, quote) {
+  const haystack = normalizeWithMap(rawText);
+  const needle = normalizeWithMap(quote).text;
+  if (!needle) return [];
+
+  const at = findBoundaryOccurrence(haystack.text, needle);
+  if (at < 0) return [];
+  const start = haystack.starts[at];
+  const end = haystack.ends[at + needle.length - 1];
+  if (!Number.isInteger(start) || !Number.isInteger(end) || end <= start) return [];
+  return [[start, end]];
+}
+
+function stripLineNumberPrefixes(quote) {
+  const lines = String(quote).split("\n");
+  let stripped = false;
+  const out = lines.map((line) => {
+    const tab = line.indexOf("\t");
+    if (tab > 0) {
+      const prefix = line.slice(0, tab);
+      if (/^[0-9]+$/.test(prefix)) {
+        stripped = true;
+        return line.slice(tab + 1);
+      }
+    }
+    return line;
+  });
+  return { quote: out.join("\n"), stripped };
+}
+
+function renderCitedLines(rawText, startLine, ranges) {
+  const pre = el("pre", "cited-lines");
+  const lines = rawText.split("\n");
+  let offset = 0;
+
+  lines.forEach((line, index) => {
+    const lineStart = offset;
+    const lineEnd = offset + line.length;
+    const local = [];
+    for (const [rangeStart, rangeEnd] of ranges) {
+      const from = Math.max(rangeStart, lineStart);
+      const to = Math.min(rangeEnd, lineEnd);
+      if (to > from) local.push([from - lineStart, to - lineStart]);
+    }
+    appendCitedLine(pre, line, startLine + index, local);
+    if (index < lines.length - 1) pre.append(document.createTextNode("\n"));
+    offset = lineEnd + 1;
+  });
+  return pre;
+}
+
+function appendCitedLine(parent, line, lineNumber, ranges) {
+  const number = el("span", "line-number", String(lineNumber));
+  number.setAttribute("aria-hidden", "true");
+  parent.append(number);
+
+  let cursor = 0;
+  let budget = MAX_CITED_LINE_CHARS;
+  for (const [start, end] of ranges) {
+    if (start > cursor) {
+      budget = appendCitedSegment(parent, line.slice(cursor, start), false, budget);
+    }
+    if (end > start) {
+      budget = appendCitedSegment(parent, line.slice(start, end), true, budget);
+    }
+    cursor = Math.max(cursor, end);
+    if (budget <= 0) break;
+  }
+  if (cursor < line.length && budget > 0) {
+    appendCitedSegment(parent, line.slice(cursor), false, budget);
+  }
+}
+
+function appendCitedSegment(parent, text, marked, budget) {
+  if (budget <= 0 || text === "") return budget;
+  const shown = visible(text, budget, false);
+  if (marked) {
+    const mark = document.createElement("mark");
+    mark.textContent = shown;
+    parent.append(mark);
+  } else {
+    parent.append(document.createTextNode(shown));
+  }
+  return budget - Math.min(Array.from(text).length, budget);
+}
+
+// Rust's str::lines(): split on \n, drop a trailing \r before a line feed, and
+// do not add an empty last line for a final newline.
+function splitLines(text) {
+  if (text === "") return [];
+  const parts = String(text).split("\n");
+  if (text.endsWith("\n")) parts.pop();
+  return parts.map((line, index) => {
+    const isLastWithoutNewline = index === parts.length - 1 && !text.endsWith("\n");
+    if (!isLastWithoutNewline && line.endsWith("\r")) return line.slice(0, -1);
+    return line;
+  });
+}
+
+function fileLines(fileId) {
+  if (state.fileLines.has(fileId)) return state.fileLines.get(fileId);
+  const file = state.files.get(fileId);
+  const lines = file && typeof file.text === "string" ? splitLines(file.text) : null;
+  state.fileLines.set(fileId, lines);
+  return lines;
 }
 
 function renderRoundsTable(box, rounds) {
@@ -1320,12 +1788,25 @@ function viewList(value) {
   return Array.isArray(value) ? value : [];
 }
 
-function renderAbsenceSummary(view) {
+function renderAbsenceSummary(view, report) {
   ui.summary.textContent = "";
   const bar = el("div", "summary absence-summary");
+  const totals = (report && report.totals) || {};
+  const complete = view.complete === true;
+
+  bar.append(
+    countTiles([
+      { label: "PROVEN ABSENT", value: totals.proven_absent, kind: "proven-absent" },
+      { label: "FOUND", value: totals.found, kind: "found" },
+      { label: "CONTESTED", value: totals.contested, kind: "contested" },
+      { label: "NOT RUN", value: totals.not_run, kind: "not-run" },
+      { label: "REPAIRED", value: totals.repaired, kind: "secondary", secondary: true },
+    ])
+  );
+
+  bar.append(el("p", "plain-summary", absenceSentence(totals, complete)));
   bar.append(el("p", "counts", viewText(view.summary, 400)));
 
-  const complete = view.complete === true;
   bar.append(
     el(
       "p",
@@ -1437,11 +1918,18 @@ function renderAbsenceClaim(claim, index, view) {
 
   const history = viewList(claim.history);
   if (history.length > 0) {
-    const details = el("details", "absence-history");
+    const details = el("details", "absence-history item-history");
     details.append(el("summary", null, `History (${countOf(history.length, "round", "rounds")})`));
     const list = el("ul");
     for (const line of history.slice(0, REASON_CAP)) list.append(el("li", null, viewText(line, 600)));
     details.append(list);
+    details.append(
+      el(
+        "p",
+        "history-note",
+        "Earlier rounds. The verdict at the top of this card is the final one."
+      )
+    );
     card.append(details);
   }
 
@@ -1658,11 +2146,154 @@ function repairNamesFromManifest(text, name) {
   return names;
 }
 
-async function loadDemo() {
-  const name = ui.demo.value;
-  if (!name) return;
-  setProgress(`Loading the ${name} demo…`);
+function validateTotals(name, totals) {
+  if (!totals || typeof totals !== "object") return null;
+  const fields = name === "absence" ? ABSENCE_TOTAL_FIELDS : AUDIT_TOTAL_FIELDS;
+  const out = {};
+  for (const [key] of fields) {
+    const value = validCount(totals[key]);
+    if (value === null) return null;
+    out[key] = value;
+  }
+  return out;
+}
+
+function headlineForDemo(name, totals) {
+  if (name === "absence") {
+    return `${formatNumber(totals.proven_absent)} proven absent · ${formatNumber(
+      totals.found
+    )} found · ${formatNumber(totals.contested)} contested · ${formatNumber(
+      totals.not_run
+    )} not run`;
+  }
+  return `${formatNumber(totals.verified)} verified · ${formatNumber(
+    totals.contradicted
+  )} contradicted · ${formatNumber(totals.not_run)} not run`;
+}
+
+function renderDemoNumbers(card, name, totals, promptTokens) {
+  if (!card) return;
+  const headline = card.querySelector('[data-role="headline"]');
+  const tokens = card.querySelector('[data-role="tokens"]');
+  if (headline) {
+    headline.textContent = totals ? headlineForDemo(name, totals) : "numbers unavailable";
+  }
+  if (tokens) {
+    tokens.textContent =
+      promptTokens === null
+        ? "numbers unavailable"
+        : `${formatNumber(promptTokens)} prompt ${promptTokens === 1 ? "token" : "tokens"}`;
+  }
+}
+
+async function loadDemoNumbers() {
+  await Promise.all(
+    DEMO_ORDER.map(async (name) => {
+      const card = demoCards.get(name);
+      if (!card) return;
+      const base = DEMO_BASE[name] || `./demo/${name}`;
+      const [reportOutcome, responseOutcome] = await Promise.allSettled([
+        fetchText(`${base}/report.json`),
+        fetchText(`${base}/response.json`),
+      ]);
+
+      let totals = null;
+      if (reportOutcome.status === "fulfilled") {
+        try {
+          const parsed = JSON.parse(reportOutcome.value);
+          totals = validateTotals(name, parsed && parsed.totals);
+        } catch {
+          totals = null;
+        }
+      }
+
+      let promptTokens = null;
+      if (responseOutcome.status === "fulfilled") {
+        try {
+          const parsed = JSON.parse(responseOutcome.value);
+          promptTokens = validCount(
+            parsed && parsed.usage ? parsed.usage.prompt_tokens : undefined
+          );
+        } catch {
+          promptTokens = null;
+        }
+      }
+
+      if (totals) demoCommittedTotals.set(name, totals);
+      else demoCommittedTotals.delete(name);
+      renderDemoNumbers(card, name, totals, promptTokens);
+    })
+  );
+}
+
+function showCrossCheckWarning(name, mismatches) {
+  const detail = mismatches
+    .map(
+      (entry) =>
+        `${entry.label}: committed ${formatNumber(entry.committed)}, replay ${formatNumber(
+          entry.replay
+        )}`
+    )
+    .join("; ");
+  ui.reportWarning.textContent = `The replay of "${name}" does not match the committed report.json (${detail}). Re-stage the site with tools/stage-web.sh.`;
+  ui.reportWarning.hidden = false;
+  ui.reportWarning.setAttribute("role", "alert");
+}
+
+function clearCrossCheckWarning() {
+  ui.reportWarning.textContent = "";
+  ui.reportWarning.hidden = true;
+  ui.reportWarning.removeAttribute("role");
+}
+
+function crossCheckDemo(name, replayedTotals, committedTotals) {
+  const committed = committedTotals || demoCommittedTotals.get(name);
+  if (!committed || !replayedTotals || typeof replayedTotals !== "object") return;
+  const fields = name === "absence" ? ABSENCE_TOTAL_FIELDS : AUDIT_TOTAL_FIELDS;
+  const mismatches = [];
+  for (const [key, label] of fields) {
+    const replay = validCount(replayedTotals[key]);
+    if (replay === null) continue;
+    if (committed[key] !== replay) {
+      mismatches.push({ label, committed: committed[key], replay });
+    }
+  }
+  if (mismatches.length > 0) showCrossCheckWarning(name, mismatches);
+}
+
+function setCurrentDemo(name) {
+  for (const [demoName, card] of demoCards) {
+    card.setAttribute("aria-pressed", demoName === name ? "true" : "false");
+  }
+}
+
+function revealReport() {
+  const reduce =
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  ui.reportHeading.scrollIntoView({
+    behavior: reduce ? "auto" : "smooth",
+    block: "start",
+  });
+  ui.reportHeading.focus({ preventScroll: true });
+}
+
+async function loadDemo(name, card) {
+  if (!card || card.getAttribute("aria-busy") === "true") return;
+  const request = ++demoRequest;
+  card.setAttribute("aria-busy", "true");
+  setDemoStatus(`Loading the ${name} demo…`);
+
   try {
+    const ready = await startCore();
+    if (!ready) {
+      setDemoStatus(
+        "The WebAssembly core could not be loaded, so demos cannot replay. Reload the page and try again."
+      );
+      return;
+    }
+    if (request !== demoRequest) return;
+
     const base = DEMO_BASE[name] || `./demo/${name}`;
     const manifest = fetchText(`${base}/repairs.json`).catch((error) => {
       throw new Error(
@@ -1670,11 +2301,14 @@ async function loadDemo() {
           "Re-stage the site with tools/stage-web.sh."
       );
     });
-    const [bundleText, responseText, manifestText] = await Promise.all([
+    const reportPromise = fetchText(`${base}/report.json`).catch(() => null);
+    const [bundleText, responseText, manifestText, reportText] = await Promise.all([
       fetchText(`${base}/bundle.json`),
       fetchText(`${base}/response.json`),
       manifest,
+      reportPromise,
     ]);
+    if (request !== demoRequest) return;
 
     const repairs = [];
     // Round 1 is the original audit (response.json); saved repair rounds are
@@ -1700,14 +2334,18 @@ async function loadDemo() {
         );
       }
     }
+    if (request !== demoRequest) return;
 
+    let bundle = null;
+    try {
+      bundle = JSON.parse(bundleText);
+    } catch {
+      bundle = null;
+    }
+    const files = bundle && Array.isArray(bundle.files) ? bundle.files : [];
+
+    let reportJson;
     if (name === "absence") {
-      try {
-        const bundle = JSON.parse(bundleText);
-        state.fileIndex = Array.isArray(bundle.files) ? bundle.files : [];
-      } catch {
-        state.fileIndex = [];
-      }
       let maxOccurrences = DEFAULT_MAX_OCCURRENCES;
       try {
         const saved = JSON.parse(responseText);
@@ -1718,16 +2356,42 @@ async function loadDemo() {
       } catch {
         // The core reports a bad saved response; the default cap is fine.
       }
-      showReport(
-        absence_replay_run(bundleText, responseText, JSON.stringify(repairs), maxOccurrences),
-        "absence"
+      reportJson = absence_replay_run(
+        bundleText,
+        responseText,
+        JSON.stringify(repairs),
+        maxOccurrences
       );
+      showReport(reportJson, "absence", files);
     } else {
-      showReport(replay_run(bundleText, responseText, JSON.stringify(repairs)), "audit");
+      reportJson = replay_run(bundleText, responseText, JSON.stringify(repairs));
+      showReport(reportJson, "audit", files);
     }
-    setProgress(`Demo "${name}" replayed. No API call was made.`);
+
+    let replayReport = null;
+    try {
+      replayReport = JSON.parse(reportJson);
+    } catch {
+      replayReport = null;
+    }
+    let committedTotals = demoCommittedTotals.get(name) || null;
+    if (!committedTotals && reportText) {
+      try {
+        committedTotals = validateTotals(name, JSON.parse(reportText).totals);
+      } catch {
+        committedTotals = null;
+      }
+    }
+    crossCheckDemo(name, replayReport && replayReport.totals, committedTotals);
+    setCurrentDemo(name);
+    revealReport();
+    setDemoStatus(`Demo "${name}" replayed. No API call was made.`);
   } catch (error) {
-    setProgress(`Could not load the ${name} demo: ${errorReason(error)}`);
+    if (request === demoRequest) {
+      setDemoStatus(`Could not load the ${name} demo: ${visible(errorReason(error), 300)}`);
+    }
+  } finally {
+    card.removeAttribute("aria-busy");
   }
 }
 
@@ -1790,25 +2454,43 @@ function wireEvents() {
     download(state.reportJson, "savant-verify-report.json", "application/json")
   );
 
-  ui.demo.addEventListener("change", loadDemo);
+  for (const card of document.querySelectorAll("[data-demo]")) {
+    const name = card.getAttribute("data-demo");
+    if (!name) continue;
+    demoCards.set(name, card);
+    card.addEventListener("click", () => {
+      loadDemo(name, card);
+    });
+  }
 }
 
-async function main() {
+function startCore() {
+  if (!corePromise) {
+    corePromise = (async () => {
+      try {
+        await init();
+        coreReady = true;
+        ui.version.textContent = `v${version()}`;
+        refreshEstimate();
+        return true;
+      } catch (error) {
+        setProgress(
+          `Could not load the WebAssembly core: ${visible(errorReason(error), 300)}. ` +
+            "Build it with: wasm-pack build crates/web --target web --out-dir ../../web/pkg"
+        );
+        return false;
+      }
+    })();
+  }
+  return corePromise;
+}
+
+function main() {
   wireEvents();
   applyModeUi();
   renderFileCounts();
-
-  try {
-    await init();
-    coreReady = true;
-    ui.version.textContent = `v${version()}`;
-    refreshEstimate();
-  } catch (error) {
-    setProgress(
-      `Could not load the WebAssembly core: ${errorReason(error)}. ` +
-        "Build it with: wasm-pack build crates/web --target web --out-dir ../../web/pkg"
-    );
-  }
+  loadDemoNumbers();
+  startCore();
 }
 
 main();

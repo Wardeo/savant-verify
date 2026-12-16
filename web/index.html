@@ -12,6 +12,10 @@
       content="Audit claims against evidence with Savant, then let deterministic code check every citation."
     />
     <title>Savant Verify</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%230b5cad'/%3E%3Cpath%20d='M8%2017l5%205%2011-12'%20fill='none'%20stroke='%23ffffff'%20stroke-width='4'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -21,10 +25,119 @@
         Trust, but verify. Savant audits your claims, then deterministic code checks every
         citation against the input.
       </p>
+
+      <ol class="how-it-works" aria-label="How it works">
+        <li>
+          <span class="step-title">Savant reads everything</span>
+          <span class="step-desc">The whole record in one request.</span>
+        </li>
+        <li>
+          <span class="step-title">Code checks every quote</span>
+          <span class="step-desc">Each cited quote must really sit at the cited lines.</span>
+        </li>
+        <li>
+          <span class="step-title">NOT RUN never passes</span>
+          <span class="step-desc">Anything unproven is reported, never counted as a pass.</span>
+        </li>
+      </ol>
+
+      <p class="source-link">
+        <a href="https://github.com/Wardeo/savant-verify">Source code on GitHub</a>
+      </p>
       <p class="version">WebAssembly core <span id="version">…</span></p>
     </header>
 
     <main>
+      <section class="panel demos" aria-labelledby="demos-heading">
+        <h2 id="demos-heading">See it work, no key needed</h2>
+        <p class="help">
+          Replays committed bundles, responses and repair rounds through the same verifier,
+          with no API call.
+        </p>
+
+        <ul class="demo-grid">
+          <li>
+            <button type="button" class="demo-card" data-demo="transcript" aria-pressed="false">
+              <span class="demo-name">Transcript demo</span>
+              <span class="demo-desc">An agent session audited against git, PR and CI records.</span>
+              <span class="demo-headline" data-role="headline">loading…</span>
+              <span class="demo-tokens" data-role="tokens">loading…</span>
+              <span class="demo-current" aria-hidden="true">Current demo</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="demo-card" data-demo="story" aria-pressed="false">
+              <span class="demo-name">Story demo</span>
+              <span class="demo-desc">
+                A Definition of Done audited against PR, review, CI and benchmark records.
+              </span>
+              <span class="demo-headline" data-role="headline">loading…</span>
+              <span class="demo-tokens" data-role="tokens">loading…</span>
+              <span class="demo-current" aria-hidden="true">Current demo</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="demo-card" data-demo="drift" aria-pressed="false">
+              <span class="demo-name">Drift demo</span>
+              <span class="demo-desc">ripgrep's docs audited against its code.</span>
+              <span class="demo-headline" data-role="headline">loading…</span>
+              <span class="demo-tokens" data-role="tokens">loading…</span>
+              <span class="demo-current" aria-hidden="true">Current demo</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="demo-card" data-demo="drift-max" aria-pressed="false">
+              <span class="demo-name">Drift-max demo</span>
+              <span class="demo-desc">
+                ripgrep's docs audited against its code and its regex engine.
+              </span>
+              <span class="demo-headline" data-role="headline">loading…</span>
+              <span class="demo-tokens" data-role="tokens">loading…</span>
+              <span class="demo-current" aria-hidden="true">Current demo</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="demo-card" data-demo="absence" aria-pressed="false">
+              <span class="demo-name">Absence demo</span>
+              <span class="demo-desc">
+                Negative claims about a release proved against the whole record.
+              </span>
+              <span class="demo-headline" data-role="headline">loading…</span>
+              <span class="demo-tokens" data-role="tokens">loading…</span>
+              <span class="demo-current" aria-hidden="true">Current demo</span>
+            </button>
+          </li>
+        </ul>
+
+        <p id="demo-status" class="progress" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel report-panel" aria-labelledby="report-heading">
+        <h2 id="report-heading" tabindex="-1">Report</h2>
+        <div id="report-warning" class="report-warning" hidden></div>
+        <div id="report-summary">
+          <p class="hint">Pick a demo above, or run your own audit below.</p>
+        </div>
+        <div id="report-groups"></div>
+        <div id="report-notes"></div>
+        <div class="buttons">
+          <button id="download-md" type="button" disabled>Download report (.md)</button>
+          <button id="download-json" type="button" disabled>Download report (.json)</button>
+        </div>
+        <details id="markdown-details" hidden>
+          <summary>Markdown report (sanitized by the core)</summary>
+          <pre id="markdown-output"></pre>
+        </details>
+      </section>
+
+      <section class="audit-intro" aria-labelledby="audit-heading">
+        <h2 id="audit-heading">Audit your own files</h2>
+        <p class="help">
+          This needs a SubQ API key. The key stays in this page's memory and is never stored
+          or logged.
+        </p>
+      </section>
+
       <section class="panel" aria-labelledby="mode-heading">
         <h2 id="mode-heading">1. Pick a mode</h2>
         <div class="field">
@@ -163,40 +276,6 @@ terms: 0.0.0.0 | bind address | listen address</pre>
         </div>
         <p id="run-reason" class="run-reason" role="status"></p>
         <p id="progress" class="progress" aria-live="polite" role="status"></p>
-      </section>
-
-      <section class="panel" aria-labelledby="report-heading">
-        <h2 id="report-heading">6. Report</h2>
-        <div id="report-summary"></div>
-        <div id="report-groups"></div>
-        <div id="report-notes"></div>
-        <div class="buttons">
-          <button id="download-md" type="button" disabled>Download report (.md)</button>
-          <button id="download-json" type="button" disabled>Download report (.json)</button>
-        </div>
-        <details id="markdown-details" hidden>
-          <summary>Markdown report (sanitized by the core)</summary>
-          <pre id="markdown-output"></pre>
-        </details>
-      </section>
-
-      <section class="panel" aria-labelledby="demo-heading">
-        <h2 id="demo-heading">7. Try a recorded demo (no key needed)</h2>
-        <div class="field">
-          <label for="demo">Demo run</label>
-          <select id="demo">
-            <option value="">Choose a demo…</option>
-            <option value="transcript">transcript: 43k-line agent session vs git, PR and CI records (870k tokens)</option>
-            <option value="story">story: Definition of Done vs PR, review, CI and bench records</option>
-            <option value="drift">drift: ripgrep docs vs ripgrep code (510k tokens)</option>
-            <option value="drift-max">drift-max: ripgrep docs vs ripgrep + its regex engine (2.2M tokens)</option>
-            <option value="absence">absence: ripgrep 14.1.1, negative claims over the whole record</option>
-          </select>
-        </div>
-        <p class="help">
-          Replays the committed bundle, response and repair rounds through the same verifier,
-          with no API call.
-        </p>
       </section>
     </main>
 
