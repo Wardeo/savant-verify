@@ -16,6 +16,9 @@ A recorded demo is a saved run: the bundle Savant audited and the reply it gave,
 - **NOT RUN is never a pass.** It means the citation could not be checked, so the claim is still open.
 - Hover a squiggle to see the finding and links to its evidence lines. The Problems panel lists the same findings.
 - In the report panel, a Source or Evidence location is a button: click it, or press Enter or Space, to open that line. Count tiles summarize the verdicts; the counts line and run status below them are the precise record.
+- Each Source and Evidence citation also shows the cited lines from the file itself, with real line numbers, and marks the quoted words inside them. The mark follows the same normalization and token-boundary rule as the citation check; it is presentation only and never changes a verdict.
+- In an absence report, a quoted place is a button too when the report can place it: click it to open those lines. Places not explained by a checked quote, and places in reasons, stay plain text.
+- The verdict label on a card sits in a chip: its border and square swatch carry the verdict color, while the label text stays the normal readable foreground color in light and dark themes.
 - A finding goes on your workspace file only when its text is exactly what Savant read. Otherwise it goes on a read-only copy of the bundled text.
 
 ## Commands
@@ -77,3 +80,4 @@ wasm-pack build crates/web --target nodejs --out-dir ../../vscode/wasm
 ```
 
 No telemetry. No remote scripts. The API key is sent only to the configured SubQ endpoint.
+

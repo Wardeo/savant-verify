@@ -207,6 +207,12 @@ cards and reports now say "matches 7 of 8" and "7 of 7" planted answers, scored
 by `score.py`'s rule against `demo/staged/expected.json`, a machine-readable
 copy of the answers written down before any audit. It needed no hand edits.
 
+Call 017 brought the extension's report panel level with the web page: each
+citation shows its real lines with the quoted words marked by the same rule as
+the check (179 of 179 passing citations marked, none of the 4 failed ones),
+absence places open their lines, and each verdict label carries its color in a
+chip, with no edits to Savant's code and 14 acceptance checks Claude wrote first.
+
 ## Why it's built this way
 
 Earlier work on agent "done" claims found that most of them rested on nothing
