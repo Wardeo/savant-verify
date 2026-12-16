@@ -1605,11 +1605,57 @@ async function fetchText(url) {
   return response.text();
 }
 
-async function fetchOptionalText(url) {
-  const response = await fetch(url, { cache: "no-cache" });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}`);
-  return response.text();
+const MAX_DEMO_REPAIRS = 16;
+const REPAIR_NAME = /^repair-([1-9][0-9]*)\.json$/;
+
+// Round numbers as digit strings, compared without losing precision on very
+// long ones.
+function compareRounds(left, right) {
+  if (left.length !== right.length) return left.length < right.length ? -1 : 1;
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
+
+// The repair rounds of a demo, from the manifest tools/stage-web.sh writes.
+// The page never probes for repair-N.json: a wrong guess used to replay a
+// demo silently without its repair rounds (review fix R7).
+function repairNamesFromManifest(text, name) {
+  const malformed = (why) =>
+    new Error(
+      `The ${name} demo's repairs.json is malformed: ${why}. ` +
+        "Re-stage the site with tools/stage-web.sh."
+    );
+  let list;
+  try {
+    list = JSON.parse(text);
+  } catch {
+    throw malformed("it is not valid JSON");
+  }
+  if (!Array.isArray(list)) throw malformed("it is not a JSON array");
+  if (list.length > MAX_DEMO_REPAIRS) {
+    throw malformed(`it lists ${list.length} files, more than the ${MAX_DEMO_REPAIRS} allowed`);
+  }
+  const names = [];
+  let previous = "";
+  for (const entry of list) {
+    if (typeof entry !== "string") {
+      throw malformed(`entry ${names.length + 1} is not a string`);
+    }
+    const match = REPAIR_NAME.exec(entry);
+    if (!match) {
+      throw malformed(`"${visible(entry, 80)}" is not a repair file name like repair-2.json`);
+    }
+    const round = match[1];
+    if (round === "1") {
+      throw malformed(`${visible(entry, 80)} names round 1, but round 1 is response.json`);
+    }
+    if (previous !== "" && compareRounds(round, previous) <= 0) {
+      throw malformed(`${visible(entry, 80)} is out of order; rounds must strictly increase`);
+    }
+    previous = round;
+    names.push(entry);
+  }
+  return names;
 }
 
 async function loadDemo() {
@@ -1618,18 +1664,41 @@ async function loadDemo() {
   setProgress(`Loading the ${name} demo…`);
   try {
     const base = DEMO_BASE[name] || `./demo/${name}`;
-    const [bundleText, responseText] = await Promise.all([
+    const manifest = fetchText(`${base}/repairs.json`).catch((error) => {
+      throw new Error(
+        `The ${name} demo has no usable repairs.json (${errorReason(error)}). ` +
+          "Re-stage the site with tools/stage-web.sh."
+      );
+    });
+    const [bundleText, responseText, manifestText] = await Promise.all([
       fetchText(`${base}/bundle.json`),
       fetchText(`${base}/response.json`),
+      manifest,
     ]);
+
     const repairs = [];
     // Round 1 is the original audit (response.json); saved repair rounds are
     // numbered from 2, as the CLI writes them. Review fix R7: starting at 1
-    // hit a 404 and silently replayed without any repair round.
-    for (let number = 2; ; number += 1) {
-      const text = await fetchOptionalText(`${base}/repair-${number}.json`);
-      if (text === null) break;
-      repairs.push(JSON.parse(text));
+    // hit a 404 and silently replayed without any repair round. The list comes
+    // from repairs.json, written by tools/stage-web.sh, so the page never
+    // probes for files that are not there.
+    for (const repairName of repairNamesFromManifest(manifestText, name)) {
+      let text;
+      try {
+        text = await fetchText(`${base}/${repairName}`);
+      } catch (error) {
+        throw new Error(
+          `${repairName} is listed in repairs.json but could not be loaded ` +
+            `(${errorReason(error)}). Re-stage the site with tools/stage-web.sh.`
+        );
+      }
+      try {
+        repairs.push(JSON.parse(text));
+      } catch {
+        throw new Error(
+          `${repairName} is not valid JSON. Re-stage the site with tools/stage-web.sh.`
+        );
+      }
     }
 
     if (name === "absence") {
