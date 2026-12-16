@@ -190,6 +190,12 @@ tiles and a plain-English summary on every report, and each citation shown in
 its real lines with the quoted words marked by the same rule as the check. Its
 code needed two CSS lines for phone width (review log F7).
 
+Call 016 did the same for the VS Code extension: the five recorded demos now
+ship inside the vsix and open in one click with no key, from the status-bar
+menu, the Command Palette or a Getting Started walkthrough, with one report
+panel, clickable locations and evidence links in every hover; its code needed
+no edits, and Claude wrote the 26 new acceptance checks before the call.
+
 ## Why it's built this way
 
 Earlier work on agent "done" claims found that most of them rested on nothing

@@ -2,12 +2,30 @@
 
 Audit claims against evidence with Savant, then let deterministic code check every citation. The trust rules come from `savant-verify-core`, compiled to WebAssembly; nothing is reimplemented in JavaScript.
 
+## Try it in a minute (no key)
+
+1. Install the packaged extension: `code --install-extension savant-verify.vsix`. Or open the Extensions view, choose `…` → **Install from VSIX…**, and pick the file.
+2. Click **Savant Verify** in the status bar, then **Open a Recorded Demo…**, and pick one of the five demos. You can also run **Savant Verify: Open a Recorded Demo (no key needed)** from the Command Palette, or follow the **Get started with Savant Verify** walkthrough.
+3. Read the report panel, then hover a squiggle or open the Problems panel.
+
+A recorded demo is a saved run: the bundle Savant audited and the reply it gave, replayed and re-checked by the same code. It needs no API key and makes no network call.
+
+## What you are looking at
+
+- **Red** is CONTRADICTED (or FOUND in absence mode). **Yellow** is NOT RUN (or CONTESTED). **Blue** is VERIFIED (or PROVEN ABSENT). Every verdict also has its label in words, so color is never the only signal.
+- **NOT RUN is never a pass.** It means the citation could not be checked, so the claim is still open.
+- Hover a squiggle to see the finding and links to its evidence lines. The Problems panel lists the same findings.
+- In the report panel, a Source or Evidence location is a button: click it, or press Enter or Space, to open that line. Count tiles summarize the verdicts; the counts line and run status below them are the precise record.
+- A finding goes on your workspace file only when its text is exactly what Savant read. Otherwise it goes on a read-only copy of the bundled text.
+
 ## Commands
 
-- **Savant Verify: Set SubQ API Key** — stores the key in VS Code Secret Storage (never in settings).
-- **Savant Verify: Audit…** — pick a mode, claims files or folders, evidence files or folders, then run the audit.
-- **Savant Verify: Open Saved Run…** — replay a saved `bundle.json` + `response.json` (and any `repair-N.json`) with no network call.
-- **Savant Verify: Clear Findings** — clears the published diagnostics.
+- **Savant Verify: Open a Recorded Demo (no key needed)** (`savantVerify.demo`) — replay one of the five recorded runs that ship with the extension. With no argument it shows a picker.
+- **Savant Verify: Set SubQ API Key** (`savantVerify.setKey`) — stores the key in VS Code Secret Storage (never in settings).
+- **Savant Verify: Audit…** (`savantVerify.audit`) — pick a mode, claims files or folders, evidence files or folders, then run the audit.
+- **Savant Verify: Open Saved Run…** (`savantVerify.replay`) — replay a saved `bundle.json` + `response.json` (and any `repair-N.json`) with no network call.
+- **Savant Verify: Clear Findings** (`savantVerify.clear`) — clears the published diagnostics.
+- **Savant Verify: Menu** (`savantVerify.menu`) — the status-bar menu with all of the above.
 
 ## Modes
 
@@ -50,6 +68,8 @@ A file that cannot be read (too large, binary, not UTF-8, unreadable or a symlin
 
 ## Build
 
+Run `vsce package` inside `vscode/` of a full checkout. The `vscode:prepublish` script copies the recorded runs from `../demo/` into `vscode/demos/` (gitignored), so a checkout without `demo/` cannot be packaged. `vscode/scripts/bundle-demos.js` copies only `bundle.json`, `response.json` and `repair-<digits>.json`; anything else in a run folder is an error.
+
 The extension needs the WebAssembly core next to it:
 
 ```
@@ -57,4 +77,3 @@ wasm-pack build crates/web --target nodejs --out-dir ../../vscode/wasm
 ```
 
 No telemetry. No remote scripts. The API key is sent only to the configured SubQ endpoint.
-
