@@ -297,6 +297,219 @@ async function tamperCheck(workspace) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Judge path (call 016). These acceptance checks were written by Claude before
+// the Savant call, as the target the call had to meet.
+
+const DEMOS = ["transcript", "story", "drift", "drift-max", "absence"];
+const webviewTabs = () =>
+  vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => tab.input instanceof vscode.TabInputWebview);
+
+// Stand in for VS Code's own dialogs and pickers for the length of `fn`,
+// recording what the extension asked.
+async function withStubs(stubs, fn) {
+  const window = vscode.window;
+  const saved = {};
+  for (const name of Object.keys(stubs)) {
+    saved[name] = window[name];
+    window[name] = stubs[name];
+  }
+  try {
+    return await fn();
+  } finally {
+    for (const name of Object.keys(saved)) window[name] = saved[name];
+  }
+}
+
+async function waitForFindings() {
+  for (let i = 0; i < 100 && ours().length === 0; i += 1) await sleep(100);
+  return ours();
+}
+
+function absenceExpected(report) {
+  return {
+    error: report.claims.filter((c) => c.verdict === "FOUND").length,
+    warning: report.claims.filter((c) => c.verdict === "CONTESTED" || c.verdict === "NOT_RUN").length,
+    info: report.claims.filter((c) => c.verdict === "PROVEN_ABSENT").length,
+  };
+}
+
+async function judgeChecks(workspace, extension) {
+  const extDir = extension.extensionPath;
+  const contributed = (extension.packageJSON.contributes.commands || []).map((c) => c.command);
+  check("judge: command savantVerify.demo is in the Command Palette", contributed.includes("savantVerify.demo"));
+  const commands = await vscode.commands.getCommands(true);
+  check("judge: command savantVerify.demo is registered", commands.includes("savantVerify.demo"));
+
+  // The five recorded runs ship inside the extension, byte for byte.
+  for (const demo of DEMOS) {
+    const shipped = path.join(extDir, "demos", demo);
+    const source = path.join(workspace, "demo", demo, "run");
+    const want = fs.readdirSync(source).sort();
+    const have = fs.existsSync(shipped) ? fs.readdirSync(shipped).sort() : [];
+    const same =
+      JSON.stringify(have) === JSON.stringify(want) &&
+      want.every((name) => fs.readFileSync(path.join(shipped, name)).equals(fs.readFileSync(path.join(source, name))));
+    check(`judge: ${demo} run ships in the extension, byte-identical`, same, `${have.length} vs ${want.length} files`);
+  }
+
+  // Each demo opens from the extension with no folder dialog and no key, and
+  // shows the same findings as the committed report.
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  const dialogs = [];
+  for (const demo of DEMOS) {
+    const report = JSON.parse(fs.readFileSync(path.join(workspace, "demo", demo, "report.json"), "utf8"));
+    await vscode.commands.executeCommand("savantVerify.clear");
+    const found = await withStubs(
+      { showOpenDialog: async (options) => { dialogs.push(options); return undefined; } },
+      async () => {
+        await vscode.commands.executeCommand("savantVerify.demo", demo);
+        return waitForFindings();
+      }
+    );
+    const want = demo === "absence" ? absenceExpected(report) : expected(report);
+    const got = actual(found);
+    check(
+      `judge: ${demo} demo opens with no dialog and matches report.json`,
+      got.error === want.error && got.warning === want.warning && got.info === want.info && found.length > 0,
+      `${got.error}/${got.warning}/${got.info} vs ${want.error}/${want.warning}/${want.info}`
+    );
+  }
+  check("judge: no demo asked for a folder", dialogs.length === 0, `${dialogs.length} dialogs`);
+
+  // One report panel, reused, and its title names the run it shows.
+  // A retitle reaches the tab model asynchronously, so give it a moment.
+  for (let i = 0; i < 30 && !(webviewTabs().length === 1 && /absence/i.test(webviewTabs()[0].label)); i += 1) {
+    await sleep(100);
+  }
+  const tabs = webviewTabs();
+  check("judge: one report panel after five demos", tabs.length === 1, `${tabs.length} panels`);
+  check(
+    "judge: the panel title names the last demo",
+    tabs.length === 1 && /absence/i.test(tabs[0].label),
+    tabs.map((t) => t.label).join(" | ")
+  );
+
+  // With no argument, the command offers the five demos in a picker.
+  let offered = [];
+  await vscode.commands.executeCommand("savantVerify.clear");
+  await withStubs(
+    {
+      showQuickPick: async (items) => {
+        offered = await items;
+        return offered.find((item) => /story/i.test(item.label));
+      },
+    },
+    async () => {
+      await vscode.commands.executeCommand("savantVerify.demo");
+      await waitForFindings();
+    }
+  );
+  check(
+    "judge: the demo picker lists the five demos, each with a description",
+    offered.length === 5 &&
+      DEMOS.every((demo) => offered.some((item) => item.label.toLowerCase().includes(demo))) &&
+      offered.every((item) => (item.description || item.detail || "").trim().length > 0),
+    offered.map((item) => item.label).join(" | ")
+  );
+  check("judge: picking a demo in the picker opens it", ours().length > 0);
+
+  // The status-bar menu leads with the demos.
+  let menu = [];
+  await withStubs(
+    { showQuickPick: async (items) => { menu = await items; return undefined; } },
+    () => vscode.commands.executeCommand("savantVerify.menu")
+  );
+  check(
+    "judge: the menu's first action opens a recorded demo",
+    menu.length > 0 && menu[0].command === "savantVerify.demo" && /demo/i.test(menu[0].label),
+    menu.map((item) => item.label).join(" | ")
+  );
+
+  // A folder that is not a saved run gets a plain message, not a raw error.
+  const errors = [];
+  await withStubs(
+    {
+      showOpenDialog: async () => [vscode.Uri.file(path.join(workspace, "demo", "transcript"))],
+      showErrorMessage: async (message) => { errors.push(message); return undefined; },
+    },
+    () => vscode.commands.executeCommand("savantVerify.replay")
+  );
+  const plain = errors[0] || "";
+  check(
+    "judge: a folder with no saved run says what to pick instead",
+    errors.length === 1 &&
+      /bundle\.json/.test(plain) &&
+      /recorded demo/i.test(plain) &&
+      !/ENOENT|EntryNotFound|FileSystemError|Error:|\/work\//.test(plain),
+    plain.slice(0, 160)
+  );
+
+  // No key: Audit... offers the recorded demos, and taking that offer works.
+  const warnings = [];
+  const inputs = path.join(workspace, "demo", "transcript", "inputs");
+  await vscode.commands.executeCommand("savantVerify.clear");
+  await withStubs(
+    {
+      showQuickPick: async (items) => (await items).find((item) => /transcript/i.test(item.label)),
+      showOpenDialog: async () => [vscode.Uri.file(inputs)],
+      showWarningMessage: async (message, ...buttons) => {
+        warnings.push([message, buttons]);
+        return buttons.find((button) => /recorded demo/i.test(String(button)));
+      },
+    },
+    async () => {
+      await vscode.commands.executeCommand("savantVerify.audit");
+      await waitForFindings();
+    }
+  );
+  check(
+    "judge: with no key, Audit... offers a recorded demo",
+    warnings.length > 0 && warnings[0][1].some((button) => /recorded demo/i.test(String(button))),
+    JSON.stringify(warnings[0] || [])
+  );
+  check("judge: taking that offer opens the demo", ours().length > 0);
+
+  // Getting Started: a walkthrough whose steps reach the demo command, with
+  // every media file it names shipped in the extension.
+  const walkthroughs = extension.packageJSON.contributes.walkthroughs || [];
+  const steps = walkthroughs.flatMap((w) => w.steps || []);
+  const media = steps.flatMap((s) => Object.values(s.media || {})).filter((v) => typeof v === "string" && !/^(\w+:|#)/.test(v));
+  check(
+    "judge: a Getting Started walkthrough links to the recorded demos",
+    steps.some((s) => /command:savantVerify\.demo/.test(s.description || "")),
+    `${walkthroughs.length} walkthrough(s), ${steps.length} step(s)`
+  );
+  check(
+    "judge: every walkthrough media file ships in the extension",
+    media.every((file) => fs.existsSync(path.join(extDir, file))),
+    media.join(", ")
+  );
+
+  // Hover and Problems link each finding to its evidence lines.
+  await vscode.commands.executeCommand("savantVerify.demo", "transcript");
+  const transcript = await waitForFindings();
+  const merged = transcript.find((x) => /PR #41 was merged/.test(x.d.message));
+  const related = (merged && merged.d.relatedInformation) || [];
+  check(
+    "judge: a finding links to its evidence lines (pull-requests.json:403)",
+    related.some((r) => r.location.uri.path.endsWith("pull-requests.json") && r.location.range.start.line + 1 === 403),
+    related.map((r) => `${r.location.uri.path.split("/").pop()}:${r.location.range.start.line + 1}`).join(", ")
+  );
+  await vscode.commands.executeCommand("savantVerify.demo", "drift-max");
+  const drift = await waitForFindings();
+  const driftRelated = drift.flatMap((x) => x.d.relatedInformation || []);
+  check(
+    "judge: drift evidence links go to read-only bundled copies",
+    driftRelated.length > 0 && driftRelated.every((r) => r.location.uri.scheme === "savant-verify-bundle"),
+    `${driftRelated.length} links`
+  );
+  const unsafeRelated = [...transcript, ...drift]
+    .flatMap((x) => x.d.relatedInformation || [])
+    .filter((r) => UNSAFE.test(r.message));
+  check("judge: no raw control/bidi characters in evidence links", unsafeRelated.length === 0, `${unsafeRelated.length} unsafe`);
+}
+
 async function showcase(workspace) {
   if (!process.env.SHOT_DIR) return;
   const report = JSON.parse(fs.readFileSync(path.join(workspace, "demo", "transcript", "report.json"), "utf8"));
@@ -380,6 +593,7 @@ async function run() {
   check("Clear Findings removes every finding", ours().length === 0);
 
   await tamperCheck(workspace);
+  await judgeChecks(workspace, extension);
   await showcase(workspace);
 
   const failed = results.filter((r) => !r.ok).length;

@@ -22,10 +22,39 @@ const ABSENCE_LABELS = {
   NOT_RUN: "NOT RUN",
 };
 
+// The recorded demos, in the order the picker shows them. No numbers here:
+// every count comes from the replay itself.
+const DEMO_INFO = [
+  {
+    name: "transcript",
+    description: "An agent's work session against the git log, PR records and CI logs",
+  },
+  {
+    name: "story",
+    description: "A Definition of Done against status notes, a diff, PRs, CI and benchmarks",
+  },
+  {
+    name: "drift",
+    description: "ripgrep's docs against its source code",
+  },
+  {
+    name: "drift-max",
+    description: "ripgrep's docs against ripgrep and the regex and walkdir crates it uses",
+  },
+  {
+    name: "absence",
+    description: "Negative claims proven over all of ripgrep's docs and code",
+  },
+];
+
 let output;
 let diagnostics;
 let wasm;
 let uriByPath = new Map();
+
+// The one report panel for the session. It is created by the first report,
+// reused by later ones, and forgotten when the user closes it.
+let reportPanel = null;
 
 // Replayed runs may come from another machine or folder. A finding is placed
 // on a workspace file only when its text is exactly what Savant read;
@@ -51,6 +80,7 @@ function activate(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("savantVerify.setKey", () => setKey(context)),
     vscode.commands.registerCommand("savantVerify.audit", () => audit(context)),
+    vscode.commands.registerCommand("savantVerify.demo", (name) => openDemo(context, name)),
     vscode.commands.registerCommand("savantVerify.replay", () => replayRun(context)),
     vscode.commands.registerCommand("savantVerify.clear", () => {
       diagnostics.clear();
@@ -63,7 +93,7 @@ function activate(context) {
   // Command Palette.
   const button = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   button.text = "$(checklist) Savant Verify";
-  button.tooltip = "Audit claims against evidence, or open a saved run";
+  button.tooltip = "Audit claims against evidence, or open a recorded demo";
   button.command = "savantVerify.menu";
   button.show();
   context.subscriptions.push(button);
@@ -71,6 +101,11 @@ function activate(context) {
 
 async function showMenu() {
   const actions = [
+    {
+      label: "$(play) Open a Recorded Demo…",
+      detail: "See Savant's findings on a recorded run. No key needed.",
+      command: "savantVerify.demo",
+    },
     { label: "$(folder-opened) Open Saved Run…", detail: "Replay and re-check a saved run. No key needed.", command: "savantVerify.replay" },
     { label: "$(search) Audit…", detail: "Send claims and evidence to Savant, then check every citation.", command: "savantVerify.audit" },
     { label: "$(clear-all) Clear Findings", command: "savantVerify.clear" },
@@ -251,6 +286,20 @@ async function setKey(context) {
   }
   await context.secrets.store(SECRET_KEY, value.trim());
   vscode.window.showInformationMessage("Savant Verify: API key saved to Secret Storage.");
+}
+
+// No key is needed to see the recorded demos, so say so and offer one first.
+async function offerDemoForNoKey(context) {
+  const choice = await vscode.window.showWarningMessage(
+    "Savant Verify: no SubQ API key is stored. Audit… needs one. The recorded demos need none.",
+    "Open a Recorded Demo",
+    "Set Key"
+  );
+  if (choice === "Open a Recorded Demo") {
+    await vscode.commands.executeCommand("savantVerify.demo");
+  } else if (choice === "Set Key") {
+    await setKey(context);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -600,11 +649,7 @@ async function audit(context) {
 
   const apiKey = await context.secrets.get(SECRET_KEY);
   if (!apiKey) {
-    const choice = await vscode.window.showWarningMessage(
-      "Savant Verify: no SubQ API key stored.",
-      "Set key"
-    );
-    if (choice === "Set key") await setKey(context);
+    await offerDemoForNoKey(context);
     return;
   }
 
@@ -804,7 +849,7 @@ async function audit(context) {
     output.appendLine(`The audit call failed: ${outcome.error}`);
   }
 
-  showReportPanel(context, reportJson, report);
+  showReportPanel(context, reportJson, report, `Savant Verify: ${modePick.label} audit`);
   publishDiagnostics(report);
 
   vscode.window.showInformationMessage(
@@ -877,11 +922,7 @@ async function auditAbsence(context, claims, evidence, rawSkipped) {
 
   const apiKey = await context.secrets.get(SECRET_KEY);
   if (!apiKey) {
-    const choice = await vscode.window.showWarningMessage(
-      "Savant Verify: no SubQ API key stored.",
-      "Set key"
-    );
-    if (choice === "Set key") await setKey(context);
+    await offerDemoForNoKey(context);
     return;
   }
 
@@ -1040,7 +1081,7 @@ async function auditAbsence(context, claims, evidence, rawSkipped) {
     }
   }
 
-  showAbsenceReportPanel(context, reportJson);
+  showAbsenceReportPanel(context, reportJson, report, "Savant Verify: absence audit");
   publishAbsenceDiagnostics(report, { path: claims[0].path, text: claims[0].text });
 
   const totals = report.totals || {};
@@ -1105,15 +1146,16 @@ function showClaimsErrors(claimsFile, errors) {
 // ---------------------------------------------------------------------------
 // Diagnostics
 
-// For a replayed run: map each claims file to the workspace file with the same
-// path only if the contents are identical; otherwise to the bundled copy.
+// For a replayed run: map every file in the bundle (claims and evidence) to
+// the workspace file with the same path only if the contents are identical;
+// otherwise to a read-only copy of the bundled text.
 async function mapReplayedFiles(bundle) {
   uriByPath = new Map();
   bundledText.clear();
   const normalize = (text) => text.replace(/\r\n/g, "\n");
-  let copies = 0;
-  for (const file of bundle.files || []) {
-    if (file.role !== "claims" || typeof file.path !== "string") continue;
+  const copies = { claims: 0, evidence: 0 };
+  for (const file of (bundle && bundle.files) || []) {
+    if (typeof file.path !== "string") continue;
     const candidate = workspaceUri(file.path);
     let same = false;
     if (candidate) {
@@ -1133,13 +1175,20 @@ async function mapReplayedFiles(bundle) {
         file.path,
         vscode.Uri.from({ scheme: BUNDLE_SCHEME, path: `/${name}`, query: file.path })
       );
-      copies += 1;
+      if (file.role === "claims") copies.claims += 1;
+      else copies.evidence += 1;
     }
   }
-  if (copies > 0) {
+  if (copies.claims > 0) {
     output.appendLine(
-      `${copies} claims file(s) are not in this workspace with the same contents; ` +
+      `${copies.claims} claims file(s) are not in this workspace with the same contents; ` +
         "their findings are shown on read-only copies of the text Savant read."
+    );
+  }
+  if (copies.evidence > 0) {
+    output.appendLine(
+      `${copies.evidence} evidence file(s) are not in this workspace with the same contents; ` +
+        "their citations open read-only copies of the text Savant read."
     );
   }
 }
@@ -1165,12 +1214,13 @@ function resolveUri(path) {
 function publishDiagnostics(report) {
   diagnostics.clear();
   const byPath = new Map();
+  const fileIndex = report.file_index || [];
 
   for (const item of report.items || []) {
     const source = item.source;
     if (!source || !source.citation) continue;
     const citation = source.citation;
-    const entry = (report.file_index || []).find((file) => file.id === citation.file);
+    const entry = fileIndex.find((file) => file.id === citation.file);
     if (!entry || entry.role !== "claims") continue;
 
     const line = Math.max(1, Number(citation.line_start) || 1);
@@ -1213,6 +1263,32 @@ function publishDiagnostics(report) {
     const range = new vscode.Range(line - 1, 0, line - 1, 200);
     const diagnostic = new vscode.Diagnostic(range, message, severity);
     diagnostic.source = "savant-verify";
+
+    // Each evidence citation becomes a link in the hover and the Problems
+    // panel. Only citations the current report can place are linked.
+    const related = [];
+    (item.evidence || []).forEach((evidence, index) => {
+      if (related.length >= 5) return;
+      const cited = evidence && evidence.citation;
+      if (!cited) return;
+      const evEntry = fileIndex.find((file) => file.id === cited.file);
+      if (!evEntry) return;
+      const start = Number(cited.line_start);
+      const end = Number(cited.line_end);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) {
+        return;
+      }
+      const evUri = resolveUri(evEntry.path);
+      if (!evUri) return;
+      related.push(
+        new vscode.DiagnosticRelatedInformation(
+          new vscode.Location(evUri, new vscode.Range(start - 1, 0, end - 1, 1000)),
+          `Evidence ${index + 1}: "${visible(cited.quote || "", 160)}"`
+        )
+      );
+    });
+    if (related.length > 0) diagnostic.relatedInformation = related;
+
     const key = uri.toString();
     const list = byPath.get(key) || { uri, diagnostics: [] };
     list.diagnostics.push(diagnostic);
@@ -1290,43 +1366,121 @@ function publishAbsenceDiagnostics(report, claimsFile) {
 
 // ---------------------------------------------------------------------------
 // Report webview
+//
+// One panel for the session. The first report creates it; later reports reuse
+// it, retitle it and post the new report. Messages wait for the webview's
+// "ready" handshake, and only the latest one is kept.
 
-function createReportPanel(context, title) {
-  const panel = vscode.window.createWebviewPanel(
-    "savantVerifyReport",
-    title,
-    vscode.ViewColumn.Active,
-    { enableScripts: true, retainContextWhenHidden: true }
-  );
-  context.subscriptions.push(panel);
-  const nonce = nodeCrypto.randomBytes(16).toString("base64");
-  panel.webview.html = webviewHtml(nonce);
-  return panel;
+function showReport(context, title, kind, payload, fileIndex) {
+  let state = reportPanel;
+
+  if (!state) {
+    const panel = vscode.window.createWebviewPanel(
+      "savantVerifyReport",
+      title,
+      vscode.ViewColumn.Active,
+      {
+        enableScripts: true,
+        retainContextWhenHidden: true,
+        localResourceRoots: [],
+        enableFindWidget: true,
+      }
+    );
+    const nonce = nodeCrypto.randomBytes(16).toString("base64");
+    panel.webview.html = webviewHtml(nonce);
+    state = { panel, ready: false, pending: null, fileIndex: [], listener: null };
+    state.listener = panel.webview.onDidReceiveMessage((message) => {
+      if (!message || typeof message !== "object") return;
+      if (message.type === "ready") {
+        state.ready = true;
+        if (state.pending) {
+          const pending = state.pending;
+          state.pending = null;
+          state.panel.webview.postMessage(pending);
+        }
+        return;
+      }
+      if (message.type === "open") {
+        openLocation(message, state.fileIndex);
+        return;
+      }
+      output.appendLine("Ignored a message of an unknown type from the report panel.");
+    });
+    panel.onDidDispose(() => {
+      if (state.listener) state.listener.dispose();
+      if (reportPanel === state) reportPanel = null;
+    });
+    reportPanel = state;
+  } else {
+    state.panel.title = title;
+    state.panel.reveal(undefined, false);
+  }
+
+  state.fileIndex = Array.isArray(fileIndex) ? fileIndex : [];
+  const message = { type: kind, ...payload };
+  if (state.ready) state.panel.webview.postMessage(message);
+  else state.pending = message;
 }
 
-function showReportPanel(context, reportJson, report) {
-  const panel = createReportPanel(context, "Savant Verify Report");
+// The webview sends only a file id from the current report, never a path.
+async function openLocation(message, fileIndex) {
+  const start = message.line_start;
+  const end = message.line_end;
+  const sane =
+    typeof message.file === "string" &&
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 1 &&
+    end >= start;
+  const entry = sane ? fileIndex.find((file) => file.id === message.file) : null;
+  if (!entry) {
+    output.appendLine("Ignored an open request that did not match the current report.");
+    return;
+  }
 
+  const uri = resolveUri(entry.path);
+  if (!uri) {
+    output.appendLine(`Could not open ${entry.path}: no location for it.`);
+    return;
+  }
+
+  try {
+    const document = await vscode.workspace.openTextDocument(uri);
+    const last = Math.max(0, document.lineCount - 1);
+    const firstLine = Math.min(start, last + 1) - 1;
+    const lastLine = Math.min(end, last + 1) - 1;
+    const range = new vscode.Range(firstLine, 0, lastLine, document.lineAt(lastLine).text.length);
+    const editor = await vscode.window.showTextDocument(document, {
+      viewColumn: vscode.ViewColumn.One,
+      preserveFocus: false,
+      preview: false,
+    });
+    editor.selection = new vscode.Selection(range.start, range.end);
+    editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
+  } catch (error) {
+    output.appendLine(`Could not open ${entry.path}: ${errorMessage(error)}`);
+  }
+}
+
+function showReportPanel(context, reportJson, report, title) {
   let markdown = "";
   try {
     markdown = core().render_markdown(reportJson);
   } catch {
     markdown = "";
   }
-
-  const listener = panel.webview.onDidReceiveMessage((message) => {
-    if (message && message.type === "ready") {
-      panel.webview.postMessage({ type: "report", report, markdown });
-    }
-  });
-  panel.onDidDispose(() => listener.dispose());
+  showReport(
+    context,
+    title || "Savant Verify: report",
+    "report",
+    { report, markdown },
+    report.file_index || []
+  );
 }
 
 // The absence panel renders only the core's view model and Markdown; the
 // extension never writes a sentence of its own about a verdict.
-function showAbsenceReportPanel(context, reportJson) {
-  const panel = createReportPanel(context, "Savant Verify Absence Report");
-
+function showAbsenceReportPanel(context, reportJson, report, title) {
   let view = null;
   let markdown = "";
   try {
@@ -1339,13 +1493,14 @@ function showAbsenceReportPanel(context, reportJson) {
   } catch {
     markdown = "";
   }
-
-  const listener = panel.webview.onDidReceiveMessage((message) => {
-    if (message && message.type === "ready") {
-      panel.webview.postMessage({ type: "absence", view, markdown });
-    }
-  });
-  panel.onDidDispose(() => listener.dispose());
+  const totals = (report && report.totals) || {};
+  showReport(
+    context,
+    title || "Savant Verify: absence report",
+    "absence",
+    { view, markdown, totals },
+    []
+  );
 }
 
 // String.raw keeps the script's backslashes intact; the inline script uses no
@@ -1377,10 +1532,61 @@ function webviewHtml(nonce) {
     margin: 0.75rem 0;
   }
   .banner-title { font-weight: bold; margin: 0 0 0.25rem; letter-spacing: 0.06em; }
-  .item { border-left: 4px solid var(--vscode-panel-border); padding: 0.25rem 0 0.25rem 0.75rem; margin: 0.75rem 0; }
+
+  /* Verdict colors. One custom property per verdict, always next to a label. */
+  .v-contradicted, .v-found { --verdict-color: var(--vscode-editorError-foreground); }
+  .v-notrun, .v-contested { --verdict-color: var(--vscode-editorWarning-foreground); }
+  .v-verified, .v-proven { --verdict-color: var(--vscode-testing-iconPassed, var(--vscode-editorInfo-foreground)); }
+  .v-neutral { --verdict-color: var(--vscode-panel-border); }
+
+  .tiles {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    margin: 1rem 0 0.5rem;
+  }
+  .tiles li {
+    border-top: 4px solid var(--verdict-color, var(--vscode-panel-border));
+    padding: 0.3rem 0.7rem;
+    min-width: 5.5rem;
+  }
+  .tiles .tile-number { display: block; font-size: 1.6rem; font-weight: bold; line-height: 1.1; }
+  .tiles .tile-label { display: block; font-size: 0.75rem; letter-spacing: 0.04em; color: var(--vscode-descriptionForeground); }
+  .tiles .secondary .tile-number { font-size: 1.1rem; }
+
+  .item {
+    border-left: 4px solid var(--verdict-color, var(--vscode-panel-border));
+    padding: 0.25rem 0 0.25rem 0.75rem;
+    margin: 0.75rem 0;
+  }
   .verdict { font-weight: bold; }
   .citation { margin: 0.5rem 0 0.5rem 0.75rem; }
   .citation-head { font-family: var(--vscode-editor-font-family); margin: 0.25rem 0; }
+
+  /* A location is a button that looks like a link-styled code line. */
+  button.loc {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: 0.15rem 0;
+    margin: 0.25rem 0;
+    color: var(--vscode-textLink-foreground);
+    font-family: var(--vscode-editor-font-family);
+    font-size: inherit;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  button.loc:hover, button.loc:focus-visible { text-decoration: underline; }
+
+  button:focus-visible, .loc:focus-visible {
+    outline: 2px solid var(--vscode-focusBorder);
+    outline-offset: 2px;
+  }
+
   pre.quote {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -1398,7 +1604,8 @@ function webviewHtml(nonce) {
   .verdict-chip {
     display: inline-block;
     font-weight: bold;
-    border: 1px solid currentColor;
+    color: var(--vscode-foreground);
+    border: 1px solid var(--verdict-color, var(--vscode-panel-border));
     border-radius: 3px;
     padding: 0 0.35rem;
     margin-right: 0.35rem;
@@ -1415,6 +1622,12 @@ function webviewHtml(nonce) {
     border-left: 2px solid var(--vscode-panel-border);
   }
   .more { font-style: italic; }
+
+  @media (forced-colors: active) {
+    .tiles li, .item, .verdict-chip, .banner { border-color: CanvasText; }
+    button.loc { color: LinkText; }
+    button.loc:focus-visible, button:focus-visible { outline-color: CanvasText; }
+  }
 </style>
 </head>
 <body>
@@ -1439,6 +1652,14 @@ function webviewHtml(nonce) {
     if (className) node.className = className;
     if (text !== undefined && text !== null) node.textContent = text;
     return node;
+  }
+
+  // Everything from the previous report goes before the new one is drawn.
+  function reset() {
+    root.textContent = "";
+    markdownDetails.hidden = true;
+    markdownDetails.open = false;
+    markdown.textContent = "";
   }
 
   function isBidi(code) {
@@ -1486,14 +1707,43 @@ function webviewHtml(nonce) {
     return verdict === "NOT_RUN" ? "NOT RUN" : String(verdict || "NOT RUN");
   }
 
+  function tiles(entries) {
+    var list = el("ul", "tiles");
+    list.setAttribute("aria-label", "Verdict counts");
+    entries.forEach(function (entry) {
+      var item = el("li", entry.kind + (entry.secondary ? " secondary" : ""));
+      item.appendChild(el("span", "tile-number", String(entry.count)));
+      item.appendChild(el("span", "tile-label", entry.label));
+      list.appendChild(item);
+    });
+    return list;
+  }
+
   function citationBlock(label, checked, fileIndex) {
     var wrap = el("div", "citation");
     var citation = checked.citation || {};
     var entry = (fileIndex || []).find(function (file) { return file.id === citation.file; });
     var path = entry ? entry.path : (citation.file || "?");
-    var lineStart = Number(citation.line_start) || 0;
-    var lineEnd = Number(citation.line_end) || 0;
-    wrap.appendChild(el("p", "citation-head", label + ": " + visible(path, 120) + ":" + lineStart + "-" + lineEnd));
+    var lineStart = Math.trunc(Number(citation.line_start) || 0);
+    var lineEnd = Math.trunc(Number(citation.line_end) || 0);
+    if (lineEnd < lineStart) lineEnd = lineStart;
+    var headText = label + ": " + visible(path, 120) + ":" + lineStart + "-" + lineEnd;
+    var sane = entry && typeof citation.file === "string" && lineStart >= 1 && lineEnd >= lineStart;
+    if (sane) {
+      var button = el("button", "loc", headText);
+      button.type = "button";
+      button.addEventListener("click", function () {
+        vscode.postMessage({
+          type: "open",
+          file: citation.file,
+          line_start: lineStart,
+          line_end: lineEnd
+        });
+      });
+      wrap.appendChild(button);
+    } else {
+      wrap.appendChild(el("p", "citation-head", headText));
+    }
     if (citation.quote) {
       wrap.appendChild(el("pre", "quote", visible(citation.quote, 400, false)));
     }
@@ -1509,7 +1759,8 @@ function webviewHtml(nonce) {
   }
 
   function renderItem(item, fileIndex) {
-    var article = el("article", "item");
+    var verdictClass = "v-" + String(item.final_verdict || "NOT_RUN").toLowerCase().replace(/_/g, "");
+    var article = el("article", "item " + verdictClass);
     article.appendChild(el("h3", null, "[" + visible(item.id, 80) + "] " + visible(item.subject, 200)));
     var verdictText = "Verdict: " + verdictLabel(item.final_verdict);
     if (item.downgraded) verdictText += " (downgraded from " + visible(item.original_verdict || "(missing)", 80) + ")";
@@ -1533,8 +1784,15 @@ function webviewHtml(nonce) {
   }
 
   function render(report, markdownText) {
-    root.textContent = "";
+    reset();
     var totals = report.totals || {};
+    root.appendChild(tiles([
+      { label: "VERIFIED", count: totals.verified || 0, kind: "v-verified" },
+      { label: "CONTRADICTED", count: totals.contradicted || 0, kind: "v-contradicted" },
+      { label: "NOT RUN", count: totals.not_run || 0, kind: "v-notrun" },
+      { label: "DOWNGRADED", count: totals.downgraded || 0, kind: "v-neutral", secondary: true },
+      { label: "REPAIRED", count: totals.repaired || 0, kind: "v-neutral", secondary: true }
+    ]));
     root.appendChild(el("p", "counts",
       (totals.verified || 0) + " verified · " + (totals.contradicted || 0) + " contradicted · " +
       (totals.not_run || 0) + " not run · " + (totals.downgraded || 0) + " downgraded · " +
@@ -1575,6 +1833,13 @@ function webviewHtml(nonce) {
     return claim && claim.verdict_label ? claim.verdict_label : "NOT RUN";
   }
 
+  function absenceKind(label) {
+    if (label === "PROVEN ABSENT") return "v-proven";
+    if (label === "FOUND") return "v-found";
+    if (label === "CONTESTED") return "v-contested";
+    return "v-notrun";
+  }
+
   function seeAll(view) {
     return view && view.see_all ? view.see_all : "see the JSON for all";
   }
@@ -1591,9 +1856,11 @@ function webviewHtml(nonce) {
   }
 
   function renderAbsenceClaim(claim, view) {
-    var card = el("section", "item absence-card");
+    var label = absenceLabel(claim);
+    var kind = absenceKind(label);
+    var card = el("section", "item absence-card " + kind);
     var heading = el("h3", "absence-heading");
-    heading.appendChild(el("span", "verdict-chip", visible(absenceLabel(claim), 20)));
+    heading.appendChild(el("span", "verdict-chip " + kind, visible(label, 20)));
     heading.appendChild(document.createTextNode(" [" + visible(claim.id, 80) + "] " + visible(claim.statement, 300)));
     card.appendChild(heading);
 
@@ -1672,8 +1939,16 @@ function webviewHtml(nonce) {
     return card;
   }
 
-  function renderAbsence(view, markdownText) {
-    root.textContent = "";
+  function renderAbsence(view, markdownText, totals) {
+    reset();
+    totals = totals || {};
+    root.appendChild(tiles([
+      { label: "PROVEN ABSENT", count: totals.proven_absent || 0, kind: "v-proven" },
+      { label: "FOUND", count: totals.found || 0, kind: "v-found" },
+      { label: "CONTESTED", count: totals.contested || 0, kind: "v-contested" },
+      { label: "NOT RUN", count: totals.not_run || 0, kind: "v-notrun" },
+      { label: "REPAIRED", count: totals.repaired || 0, kind: "v-neutral", secondary: true }
+    ]));
     if (!view || typeof view !== "object") {
       root.appendChild(el("p", null, "This report could not be shown here. The Markdown below has it."));
     } else {
@@ -1741,7 +2016,7 @@ function webviewHtml(nonce) {
     var message = event.data;
     if (!message) return;
     if (message.type === "report") render(message.report, message.markdown);
-    if (message.type === "absence") renderAbsence(message.view, message.markdown);
+    if (message.type === "absence") renderAbsence(message.view, message.markdown, message.totals);
   });
 
   vscode.postMessage({ type: "ready" });
@@ -1791,6 +2066,157 @@ async function offerSaveRun(bundleJson, responseJson, report, repairDocuments = 
   vscode.window.showInformationMessage(`Savant Verify: saved the run to ${folders[0].fsPath}.`);
 }
 
+// A saved run folder holds bundle.json and response.json. Anything else is
+// named plainly, before any file is read.
+async function missingRunFile(folder) {
+  for (const name of ["bundle.json", "response.json"]) {
+    try {
+      const stat = await vscode.workspace.fs.stat(vscode.Uri.joinPath(folder, name));
+      if (stat.type !== vscode.FileType.File) return name;
+    } catch {
+      return name;
+    }
+  }
+  return null;
+}
+
+function showInvalidJson(name) {
+  vscode.window.showErrorMessage(
+    `Savant Verify: ${name} is not valid JSON, so this saved run cannot be replayed.`
+  );
+}
+
+function savedRunTitle(folder) {
+  const base = folder.path.split(/[\\/]/).filter(Boolean).pop() || "saved run";
+  return `Savant Verify: ${visible(base, 60)}`;
+}
+
+// The one replay path: Open Saved Run… and the recorded demos both use it.
+async function replayFolder(context, folder, title) {
+  const missing = await missingRunFile(folder);
+  if (missing) {
+    const choice = await vscode.window.showErrorMessage(
+      `Savant Verify: that folder is not a saved run, because it has no ${missing}. ` +
+        "A saved run folder holds bundle.json and response.json; the repository's are in demo/<name>/run. " +
+        "To see one without picking a folder, use Open a Recorded Demo.",
+      "Open a Recorded Demo"
+    );
+    if (choice === "Open a Recorded Demo") {
+      await vscode.commands.executeCommand("savantVerify.demo");
+    }
+    return false;
+  }
+
+  let bundleText;
+  let responseText;
+  try {
+    bundleText = Buffer.from(
+      await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, "bundle.json"))
+    ).toString("utf8");
+    responseText = Buffer.from(
+      await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, "response.json"))
+    ).toString("utf8");
+  } catch (error) {
+    output.appendLine(`Could not read the saved run in ${folder.fsPath}: ${errorMessage(error)}`);
+    vscode.window.showErrorMessage(
+      "Savant Verify: this saved run could not be read. The folder holds the files, but their contents are not readable."
+    );
+    return false;
+  }
+
+  let bundle;
+  try {
+    bundle = JSON.parse(bundleText);
+  } catch {
+    showInvalidJson("bundle.json");
+    return false;
+  }
+  try {
+    JSON.parse(responseText);
+  } catch {
+    showInvalidJson("response.json");
+    return false;
+  }
+  const bundleObject = bundle && typeof bundle === "object" ? bundle : {};
+
+  const repairFiles = [];
+  try {
+    const entries = await vscode.workspace.fs.readDirectory(folder);
+    for (const [name, type] of entries) {
+      const match = /^repair-(\d+)\.json$/.exec(name);
+      if (!match || type !== vscode.FileType.File) continue;
+      repairFiles.push({ number: Number(match[1]), name });
+    }
+  } catch (error) {
+    output.appendLine(`Could not list the saved run in ${folder.fsPath}: ${errorMessage(error)}`);
+    vscode.window.showErrorMessage(
+      "Savant Verify: this saved run could not be listed. Try a different folder."
+    );
+    return false;
+  }
+  repairFiles.sort((left, right) => left.number - right.number);
+
+  const repairs = [];
+  for (const entry of repairFiles) {
+    let text;
+    try {
+      text = Buffer.from(
+        await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, entry.name))
+      ).toString("utf8");
+    } catch (error) {
+      output.appendLine(`Could not read ${entry.name}: ${errorMessage(error)}`);
+      vscode.window.showErrorMessage(
+        `Savant Verify: ${entry.name} could not be read, so this saved run cannot be replayed.`
+      );
+      return false;
+    }
+    try {
+      repairs.push(JSON.parse(text));
+    } catch {
+      showInvalidJson(entry.name);
+      return false;
+    }
+  }
+
+  try {
+    // An absence run has its own reply shape, so the general replay refuses
+    // it (review fix R41). Its saved occurrence cap is in response.json.
+    if (bundleObject.mode === "absence") {
+      const maxOccurrences = savedMaxOccurrences(responseText);
+      const reportJson = core().absence_replay_run(
+        bundleText,
+        responseText,
+        JSON.stringify(repairs),
+        maxOccurrences
+      );
+      const report = JSON.parse(reportJson);
+      await mapReplayedFiles(bundleObject);
+      const claimsFile = (bundleObject.files || []).find((file) => file.role === "claims");
+      showAbsenceReportPanel(context, reportJson, report, title);
+      if (claimsFile) {
+        publishAbsenceDiagnostics(report, {
+          path: claimsFile.path,
+          text: claimsFile.text || "",
+        });
+      }
+    } else {
+      const reportJson = core().replay_run(bundleText, responseText, JSON.stringify(repairs));
+      const report = JSON.parse(reportJson);
+      await mapReplayedFiles(bundleObject);
+      showReportPanel(context, reportJson, report, title);
+      publishDiagnostics(report);
+    }
+  } catch (error) {
+    output.appendLine(`Could not replay ${folder.fsPath}: ${errorMessage(error)}`);
+    vscode.window.showErrorMessage(
+      "Savant Verify: this saved run could not be replayed, because its contents are incomplete or do not match. Nothing was sent anywhere."
+    );
+    return false;
+  }
+
+  return true;
+}
+
 async function replayRun(context) {
   const folders = await vscode.window.showOpenDialog({
     canSelectFiles: false,
@@ -1800,72 +2226,35 @@ async function replayRun(context) {
     defaultUri: vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0].uri,
   });
   if (!folders || !folders[0]) return;
+  await replayFolder(context, folders[0], savedRunTitle(folders[0]));
+}
 
-  try {
-    const folder = folders[0];
-    const bundleText = Buffer.from(
-      await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, "bundle.json"))
-    ).toString("utf8");
-    const responseText = Buffer.from(
-      await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, "response.json"))
-    ).toString("utf8");
+// One click, no key, no folder dialog.
+async function openDemo(context, name) {
+  let demo = typeof name === "string" && name.trim() !== "" ? name.trim() : null;
 
-    const entries = await vscode.workspace.fs.readDirectory(folder);
-    const repairFiles = [];
-    for (const [name, type] of entries) {
-      const match = /^repair-(\d+)\.json$/.exec(name);
-      if (!match || type !== vscode.FileType.File) continue;
-      repairFiles.push({ number: Number(match[1]), name });
-    }
-    repairFiles.sort((left, right) => left.number - right.number);
+  if (!demo) {
+    const pick = await vscode.window.showQuickPick(
+      DEMO_INFO.map((entry) => ({ label: entry.name, description: entry.description })),
+      { title: "Open a Recorded Demo", placeHolder: "Pick a recorded run to replay" }
+    );
+    if (!pick) return;
+    demo = pick.label;
+  } else if (!DEMO_INFO.some((entry) => entry.name === demo)) {
+    vscode.window.showErrorMessage(
+      `Savant Verify: there is no recorded demo called ${visible(demo, 80)}. ` +
+        `The recorded demos are ${DEMO_INFO.map((entry) => entry.name).join(", ")}.`
+    );
+    return;
+  }
 
-    const repairs = [];
-    for (const entry of repairFiles) {
-      const text = Buffer.from(
-        await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder, entry.name))
-      ).toString("utf8");
-      repairs.push(JSON.parse(text));
-    }
-
-    let bundle = null;
-    try {
-      bundle = JSON.parse(bundleText);
-    } catch {
-      bundle = null;
-    }
-
-    // An absence run has its own reply shape, so the general replay refuses
-    // it (review fix R41). Its saved occurrence cap is in response.json.
-    if (bundle && bundle.mode === "absence") {
-      const maxOccurrences = savedMaxOccurrences(responseText);
-      const reportJson = core().absence_replay_run(
-        bundleText,
-        responseText,
-        JSON.stringify(repairs),
-        maxOccurrences
-      );
-      const report = JSON.parse(reportJson);
-      await mapReplayedFiles(bundle);
-      const claimsFile = (bundle.files || []).find((file) => file.role === "claims");
-      showAbsenceReportPanel(context, reportJson);
-      if (claimsFile) {
-        publishAbsenceDiagnostics(report, {
-          path: claimsFile.path,
-          text: claimsFile.text || "",
-        });
-      }
-      return;
-    }
-
-    const reportJson = core().replay_run(bundleText, responseText, JSON.stringify(repairs));
-    const report = JSON.parse(reportJson);
-    await mapReplayedFiles(bundle || JSON.parse(bundleText));
-    showReportPanel(context, reportJson, report);
-    publishDiagnostics(report);
-  } catch (error) {
-    vscode.window.showErrorMessage(`Savant Verify: ${errorMessage(error)}`);
+  const folder = vscode.Uri.joinPath(context.extensionUri, "demos", demo);
+  const replayed = await replayFolder(context, folder, `Savant Verify: ${demo} demo`);
+  if (replayed) {
+    vscode.window.showInformationMessage(
+      `Savant Verify: replayed the recorded ${demo} demo. No API call was made.`
+    );
   }
 }
 
 module.exports = { activate, deactivate };
-

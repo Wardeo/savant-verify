@@ -19,14 +19,20 @@
     "onStartupFinished",
     "onCommand:savantVerify.setKey",
     "onCommand:savantVerify.audit",
+    "onCommand:savantVerify.demo",
     "onCommand:savantVerify.replay",
     "onCommand:savantVerify.clear"
   ],
   "main": "./extension.js",
   "files": [
     "extension.js",
-    "wasm/**"
+    "wasm/**",
+    "demos/**",
+    "walkthrough/**"
   ],
+  "scripts": {
+    "vscode:prepublish": "node scripts/bundle-demos.js"
+  },
   "contributes": {
     "commands": [
       {
@@ -36,6 +42,10 @@
       {
         "command": "savantVerify.audit",
         "title": "Savant Verify: Audit\u2026"
+      },
+      {
+        "command": "savantVerify.demo",
+        "title": "Savant Verify: Open a Recorded Demo (no key needed)"
       },
       {
         "command": "savantVerify.replay",
@@ -48,6 +58,39 @@
       {
         "command": "savantVerify.menu",
         "title": "Savant Verify: Menu"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "savantVerify.start",
+        "title": "Get started with Savant Verify",
+        "description": "See a recorded demo, read a finding, then audit your own files.",
+        "steps": [
+          {
+            "id": "demo",
+            "title": "See a recorded demo",
+            "description": "A recorded demo is a saved run: Savant's audit and the checked report, replayed with no network call. It needs no API key.\n[Open a recorded demo](command:savantVerify.demo)",
+            "media": {
+              "markdown": "walkthrough/demo.md"
+            }
+          },
+          {
+            "id": "finding",
+            "title": "Read a finding",
+            "description": "Red is CONTRADICTED (or FOUND), yellow is NOT RUN (or CONTESTED), blue is VERIFIED (or PROVEN ABSENT). Hover a squiggle or open the Problems panel. NOT RUN is never a pass.",
+            "media": {
+              "markdown": "walkthrough/finding.md"
+            }
+          },
+          {
+            "id": "audit",
+            "title": "Audit your own files",
+            "description": "Set a SubQ API key, then run an audit on your claims and evidence.\n[Set a key](command:savantVerify.setKey)\n[Run an audit](command:savantVerify.audit)",
+            "media": {
+              "markdown": "walkthrough/audit.md"
+            }
+          }
+        ]
       }
     ],
     "configuration": {
@@ -101,4 +144,3 @@
     "virtualWorkspaces": false
   }
 }
-
