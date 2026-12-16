@@ -179,6 +179,11 @@ needed one edit, a line it repeated at the join (F5), and then passed all 66
 checks of the real-VS-Code test on the first run. The 14 absence checks in that
 test were written by Claude, as acceptance tests, before Savant was asked.
 
+Call 013 removed the red 404 that every recorded-demo load left in the browser
+console: `tools/stage-web.sh` now writes a `repairs.json` list of each demo's
+repair rounds, and the page reads that list instead of probing for files until
+one is missing (review log R7, F6).
+
 ## Why it's built this way
 
 Earlier work on agent "done" claims found that most of them rested on nothing
