@@ -10,6 +10,8 @@ const nodeCrypto = require("crypto");
 const MODEL = "subq-savant-1.4";
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_ITEMS = 60;
+// Absence mode lists at most this many places per claim (the CLI default).
+const DEFAULT_MAX_OCCURRENCES = 300;
 const SECRET_KEY = "savantVerify.apiKey";
 
 let output;
@@ -201,64 +203,86 @@ async function setKey(context) {
 // ---------------------------------------------------------------------------
 // Reading files
 
-async function collectFiles(uris, role, uriMap) {
+// `skips`, when given, collects every file that could not be read as
+// `{ path, reason, cause }`. Absence mode puts them in the bundle, because a
+// proof of absence over a record with holes in it is no proof: the run is
+// INCOMPLETE, exactly as in the CLI and the browser. Absence mode also refuses
+// text that is not valid UTF-8 instead of repairing it, as the CLI does.
+async function collectFiles(uris, role, uriMap, skips = null) {
   const files = [];
   for (const uri of uris) {
     let stat;
     try {
       stat = await vscode.workspace.fs.stat(uri);
     } catch (error) {
-      output.appendLine(`Skipped ${uri.fsPath}: ${errorMessage(error)}`);
+      noteSkip(skips, vscode.workspace.asRelativePath(uri, false), role, `could not be read (${errorMessage(error)})`, "unreadable");
       continue;
     }
     if (stat.type === vscode.FileType.Directory) {
-      await walkDirectory(uri, role, files, uriMap);
+      await walkDirectory(uri, role, files, uriMap, skips);
     } else if (stat.type === vscode.FileType.File) {
-      await addFile(uri, role, files, uriMap);
+      await addFile(uri, role, files, uriMap, skips);
     }
   }
   return dedupe(files);
 }
 
-async function walkDirectory(uri, role, files, uriMap) {
+function noteSkip(skips, path, role, reason, cause) {
+  output.appendLine(`Skipped ${path} (${role}): ${reason}.`);
+  if (skips) skips.push({ path, reason, cause });
+}
+
+async function walkDirectory(uri, role, files, uriMap, skips) {
   let entries;
   try {
     entries = await vscode.workspace.fs.readDirectory(uri);
   } catch (error) {
-    output.appendLine(`Skipped folder ${uri.fsPath}: ${errorMessage(error)}`);
+    noteSkip(skips, vscode.workspace.asRelativePath(uri, false), role, `folder could not be read (${errorMessage(error)})`, "unreadable");
     return;
   }
   for (const [name, type] of entries) {
     const child = vscode.Uri.joinPath(uri, name);
     if (type === vscode.FileType.Directory) {
-      await walkDirectory(child, role, files, uriMap);
+      await walkDirectory(child, role, files, uriMap, skips);
     } else if (type === vscode.FileType.File) {
-      await addFile(child, role, files, uriMap);
+      await addFile(child, role, files, uriMap, skips);
     }
   }
 }
 
-async function addFile(uri, role, files, uriMap) {
+async function addFile(uri, role, files, uriMap, skips) {
   const relative = vscode.workspace.asRelativePath(uri, false);
   let stat;
+  let bytes;
   try {
     stat = await vscode.workspace.fs.stat(uri);
+    if (stat.size > MAX_FILE_BYTES) {
+      noteSkip(skips, relative, role, "larger than 4 MiB", "too-large");
+      return;
+    }
+    bytes = await vscode.workspace.fs.readFile(uri);
   } catch (error) {
-    output.appendLine(`Skipped ${relative} (${role}): ${errorMessage(error)}`);
+    noteSkip(skips, relative, role, `could not be read (${errorMessage(error)})`, "unreadable");
     return;
   }
-  if (stat.size > MAX_FILE_BYTES) {
-    output.appendLine(`Skipped ${relative} (${role}): larger than 4 MiB.`);
-    return;
-  }
-
-  const bytes = await vscode.workspace.fs.readFile(uri);
   if (bytes.includes(0)) {
-    output.appendLine(`Skipped ${relative} (${role}): contains a NUL byte (looks binary).`);
+    noteSkip(skips, relative, role, "contains a NUL byte (looks binary)", "nul-byte");
     return;
   }
 
-  files.push({ path: relative, text: Buffer.from(bytes).toString("utf8") });
+  let text;
+  if (skips) {
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch (_) {
+      noteSkip(skips, relative, role, "is not valid UTF-8", "not-utf8");
+      return;
+    }
+  } else {
+    text = Buffer.from(bytes).toString("utf8");
+  }
+
+  files.push({ path: relative, text });
   uriMap.set(relative, uri);
 }
 
@@ -409,10 +433,15 @@ async function audit(context) {
       { label: "transcript", description: "Agent transcript vs git log, PR records, CI logs" },
       { label: "drift", description: "Design docs, ADRs, README vs source code" },
       { label: "story", description: "Definition of Done vs PR diffs, reviews, CI logs" },
+      { label: "absence", description: "Prove that something appears nowhere in the record" },
     ],
     { placeHolder: "Audit mode" }
   );
   if (!modePick) return;
+  if (modePick.label === "absence") {
+    await auditAbsence(context);
+    return;
+  }
 
   const claimsUris = await vscode.window.showOpenDialog({
     canSelectFiles: true,
@@ -655,7 +684,338 @@ async function audit(context) {
   vscode.window.showInformationMessage(
     `Savant Verify: ${report.totals.verified} verified, ${report.totals.contradicted} contradicted, ${report.totals.not_run} not run (${report.status}).`
   );
-  await offerSaveRun(bundleJson, responseJson, report, repairDocuments);
+  await offerSaveRun(
+    bundleJson,
+    responseJson,
+    `${report.totals.verified} verified, ${report.totals.contradicted} contradicted, ${report.totals.not_run} not run`,
+    repairDocuments
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Absence mode: prove that something appears nowhere in the record.
+//
+// The core does all of it (claims parsing, the term scan, the prompt, checking
+// every quote, the verdicts and every sentence of the report); this only moves
+// bytes. Runs that can only end NOT RUN are refused before any call, as in the
+// CLI (R32, R38) and the browser (R40).
+
+function maxOccurrencesSetting() {
+  const value = Math.trunc(Number(
+    vscode.workspace.getConfiguration("savantVerify").get("maxOccurrences", DEFAULT_MAX_OCCURRENCES)
+  ));
+  return Number.isFinite(value) && value >= 1 ? value : DEFAULT_MAX_OCCURRENCES;
+}
+
+async function auditAbsence(context) {
+  const claimsUris = await vscode.window.showOpenDialog({
+    canSelectFiles: true,
+    canSelectFolders: false,
+    canSelectMany: false,
+    openLabel: "Select the claims file",
+    filters: { "Claims (Markdown or text)": ["md", "markdown", "txt"], "All files": ["*"] },
+  });
+  if (!claimsUris || claimsUris.length === 0) return;
+
+  const evidenceUris = await vscode.window.showOpenDialog({
+    canSelectFiles: true,
+    canSelectFolders: true,
+    canSelectMany: true,
+    openLabel: "Select the whole record: evidence files or folders",
+  });
+  if (!evidenceUris || evidenceUris.length === 0) return;
+
+  uriByPath = new Map();
+  bundledText.clear();
+  diagnostics.clear();
+  output.appendLine("--- Audit (absence) ---");
+  const skips = [];
+  const claims = await collectFiles(claimsUris, "claims", uriByPath, skips);
+  const evidence = await collectFiles(evidenceUris, "evidence", uriByPath, skips);
+  output.appendLine(
+    `Loaded ${claims.length} claims file(s) and ${evidence.length} evidence file(s); ${skips.length} not read.`
+  );
+  if (claims.length !== 1) {
+    vscode.window.showErrorMessage("Savant Verify: the claims file could not be read; see the Savant Verify output.");
+    return;
+  }
+  if (evidence.length === 0) {
+    vscode.window.showErrorMessage("Savant Verify: no evidence file could be read.");
+    return;
+  }
+
+  const config = vscode.workspace.getConfiguration("savantVerify");
+  const model = String(config.get("model", MODEL));
+  const effort = String(config.get("effort", "high"));
+  const maxTokens = Number(config.get("maxInputTokens", 3600000)) || 3600000;
+  const repairRounds = clampRounds(config.get("repairRounds", 1));
+  const baseUrl = String(config.get("baseUrl", "https://api.subq.ai/v1")).replace(/\/+$/, "");
+  const maxOccurrences = maxOccurrencesSetting();
+
+  const inputsJson = JSON.stringify([
+    ...claims.map((file) => ({ role: "claims", path: file.path, text: file.text })),
+    ...evidence.map((file) => ({ role: "evidence", path: file.path, text: file.text })),
+  ]);
+  const nonce = nodeCrypto.randomBytes(6).toString("hex");
+
+  let prepared;
+  try {
+    prepared = JSON.parse(
+      core().absence_prepare(inputsJson, JSON.stringify(skips), nonce, maxTokens, false, maxOccurrences)
+    );
+  } catch (error) {
+    // Over budget. Truncation is not offered: a cut record can only give
+    // NOT RUN, so no call is spent on it (R32/R40).
+    vscode.window.showErrorMessage(
+      `Savant Verify: ${visible(errorMessage(error), 300)} An absence proof needs the whole record, so choose fewer or smaller files.`
+    );
+    return;
+  }
+
+  // Claims-file problems go on their lines, each with how to fix it.
+  const claimsErrors = prepared.claims_errors || [];
+  if (claimsErrors.length > 0) {
+    const uri = uriByPath.get(claims[0].path);
+    if (uri) {
+      diagnostics.set(
+        uri,
+        claimsErrors.map((problem) => {
+          const line = Math.max(1, Number(problem.line) || 1) - 1;
+          const diagnostic = new vscode.Diagnostic(
+            new vscode.Range(line, 0, line, 200),
+            `Claims file: ${visible(problem.message, 300)}`,
+            vscode.DiagnosticSeverity.Error
+          );
+          diagnostic.source = "savant-verify";
+          return diagnostic;
+        })
+      );
+    }
+    vscode.window.showErrorMessage(
+      `Savant Verify: the claims file has ${claimsErrors.length} problem(s); they are marked on its lines. Savant was not called.`
+    );
+    return;
+  }
+
+  // Every skip here is a file that could not be read (the extension has no
+  // scope flags), so the record has holes.
+  const notRead = skips;
+  if (notRead.length > 0) {
+    // As in the CLI (R38) and the browser (R40): files that could not be read
+    // make every claim NOT RUN, so no call is spent on them.
+    vscode.window.showErrorMessage(
+      `Savant Verify: ${notRead.length} file(s) could not be read (${notRead
+        .slice(0, 3)
+        .map((skip) => visible(skip.path, 80))
+        .join(", ")}${notRead.length > 3 ? ", …" : ""}). Savant was not called: leave them out and try again.`
+    );
+    return;
+  }
+
+  output.appendLine(
+    `Bundle: ${prepared.bundle.files.length} file(s), ~${prepared.estimated_tokens} tokens, ${prepared.claims.length} claim(s).`
+  );
+
+  const apiKey = await context.secrets.get(SECRET_KEY);
+  if (!apiKey) {
+    const choice = await vscode.window.showWarningMessage(
+      "Savant Verify: no SubQ API key stored.",
+      "Set key"
+    );
+    if (choice === "Set key") await setKey(context);
+    return;
+  }
+
+  const bundleJson = JSON.stringify(prepared.bundle);
+  const version = extensionVersion(context);
+  const call = (messages, title) => {
+    const controller = new AbortController();
+    return vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title, cancellable: true },
+      (progress, token) => {
+        token.onCancellationRequested(() => controller.abort());
+        return streamCompletion(baseUrl, apiKey, model, effort, messages, controller.signal, progress, nonce);
+      }
+    );
+  };
+
+  let outcome;
+  try {
+    outcome = await call(prepared.messages, "Savant is searching the whole record…");
+  } catch (error) {
+    vscode.window.showErrorMessage(`Savant Verify: ${errorMessage(error)}`);
+    return;
+  }
+  if (outcome === null) {
+    output.appendLine("Cancelled.");
+    return;
+  }
+
+  // The saved response carries the cap, so a replay checks with the same one.
+  const meta = { model, effort, version, max_occurrences: maxOccurrences };
+  const responseJson = JSON.stringify(
+    outcome.error ? { error: outcome.error, meta } : { ...outcome.completion, meta }
+  );
+
+  let reportJson;
+  try {
+    reportJson = core().absence_finish(bundleJson, responseJson, maxOccurrences);
+  } catch (error) {
+    vscode.window.showErrorMessage(`Savant Verify: ${errorMessage(error)}`);
+    return;
+  }
+
+  let messages = prepared.messages;
+  let priorReplyContent = outcome.error ? "" : completionContent(outcome.completion);
+  const repairDocuments = [];
+  if (outcome.error) output.appendLine(`The call failed: ${outcome.error}`);
+
+  for (let offset = 0; !outcome.error && offset < repairRounds; offset += 1) {
+    const round = offset + 2;
+    let request;
+    try {
+      request = JSON.parse(
+        core().absence_repair_messages(
+          bundleJson,
+          JSON.stringify(messages),
+          priorReplyContent,
+          reportJson,
+          maxOccurrences
+        )
+      );
+    } catch (error) {
+      output.appendLine(`Repair round ${round}: ${errorMessage(error)}`);
+      break;
+    }
+    if (!request.messages) {
+      output.appendLine(`Repair round ${round}: nothing left to ask.`);
+      break;
+    }
+    messages = request.messages;
+    const feedback = messages[messages.length - 1];
+
+    let repairOutcome;
+    try {
+      repairOutcome = await call(messages, `Savant is re-checking (round ${round})…`);
+    } catch (error) {
+      output.appendLine(`Repair round ${round}: ${errorMessage(error)}`);
+      break;
+    }
+    if (repairOutcome === null) {
+      output.appendLine(`Repair round ${round}: cancelled.`);
+      break;
+    }
+    const repairResponse = repairOutcome.error ? { error: repairOutcome.error } : repairOutcome.completion;
+    try {
+      reportJson = core().absence_merge_round(
+        bundleJson,
+        reportJson,
+        round,
+        JSON.stringify(repairResponse),
+        maxOccurrences
+      );
+    } catch (error) {
+      output.appendLine(`Repair round ${round}: ${errorMessage(error)}`);
+      break;
+    }
+    repairDocuments.push([
+      `repair-${round}.json`,
+      {
+        round,
+        messages_tail: feedback ? [feedback] : [],
+        response: repairResponse,
+        meta: repairMeta(model, effort, version, repairOutcome.completion),
+      },
+    ]);
+    if (repairOutcome.error) {
+      output.appendLine(`Repair round ${round} failed: ${repairOutcome.error}`);
+      break;
+    }
+    priorReplyContent = completionContent(repairOutcome.completion);
+  }
+
+  const shown = showAbsence(context, reportJson, prepared.bundle);
+  if (!shown) return;
+  vscode.window.showInformationMessage(`Savant Verify: ${visible(shown.view.summary, 300)}`);
+  await offerSaveRun(bundleJson, responseJson, absenceCounts(shown.report), repairDocuments);
+}
+
+function absenceCounts(report) {
+  const totals = report.totals || {};
+  return `${totals.proven_absent || 0} proven absent, ${totals.found || 0} found, ` +
+    `${totals.contested || 0} contested, ${totals.not_run || 0} not run`;
+}
+
+// Panel plus diagnostics for an absence report. Returns null after showing
+// the error if the core cannot read the report.
+function showAbsence(context, reportJson, bundle) {
+  let report;
+  let view;
+  let markdown = "";
+  try {
+    report = JSON.parse(reportJson);
+    view = JSON.parse(core().absence_view(reportJson, null));
+  } catch (error) {
+    vscode.window.showErrorMessage(`Savant Verify: could not show the absence report: ${errorMessage(error)}`);
+    return null;
+  }
+  try {
+    markdown = core().absence_render_markdown(reportJson);
+  } catch {
+    markdown = "";
+  }
+  openPanel(context, { type: "absence", view, markdown });
+  publishAbsenceDiagnostics(report, view, bundle);
+  return { report, view };
+}
+
+// The line of `## <ID> …` in the claims text Savant read: the same rule the
+// core's claims parser uses, so the finding sits on the claim's heading.
+function headingLines(text) {
+  const lines = new Map();
+  String(text || "")
+    .split("\n")
+    .forEach((line, index) => {
+      if (!line.startsWith("## ")) return;
+      const id = line.slice(3).trim().split(/\s+/)[0];
+      if (id && !lines.has(id)) lines.set(id, index);
+    });
+  return lines;
+}
+
+function publishAbsenceDiagnostics(report, view, bundle) {
+  diagnostics.clear();
+  const claimsFile = (bundle.files || []).find((file) => file.role === "claims");
+  if (!claimsFile) return;
+  const uri = resolveUri(claimsFile.path);
+  if (!uri) return;
+  const lines = headingLines(claimsFile.text);
+  const byId = new Map((report.claims || []).map((claim) => [claim.id, claim]));
+
+  const list = [];
+  for (const claim of view.claims || []) {
+    const line = lines.has(claim.id) ? lines.get(claim.id) : 0;
+    const severity =
+      claim.verdict === "FOUND"
+        ? vscode.DiagnosticSeverity.Error
+        : claim.verdict === "PROVEN_ABSENT"
+          ? vscode.DiagnosticSeverity.Information
+          : vscode.DiagnosticSeverity.Warning;
+    // View strings are already sanitized by the core; visible() also puts
+    // them on one line (R10).
+    let message = `${visible(claim.verdict_label, 40)}: ${visible(claim.statement, 200)} — ${visible(claim.headline, 400)}`;
+    if (claim.accounting) message += ` (${visible(claim.accounting, 120)})`;
+    const raw = byId.get(claim.id);
+    if (raw && raw.round > 1 && claim.verdict !== "NOT_RUN") {
+      message += ` (repaired in round ${raw.round})`;
+    }
+    const diagnostic = new vscode.Diagnostic(new vscode.Range(line, 0, line, 200), message, severity);
+    diagnostic.source = "savant-verify";
+    list.push(diagnostic);
+  }
+  diagnostics.set(uri, list);
+  output.appendLine(`Published ${list.length} absence finding(s).`);
 }
 
 // ---------------------------------------------------------------------------
@@ -785,6 +1145,16 @@ function publishDiagnostics(report) {
 // Report webview
 
 function showReportPanel(context, reportJson, report) {
+  let markdown = "";
+  try {
+    markdown = core().render_markdown(reportJson);
+  } catch {
+    markdown = "";
+  }
+  openPanel(context, { type: "report", report, markdown });
+}
+
+function openPanel(context, message) {
   const panel = vscode.window.createWebviewPanel(
     "savantVerifyReport",
     "Savant Verify Report",
@@ -796,17 +1166,8 @@ function showReportPanel(context, reportJson, report) {
   const nonce = nodeCrypto.randomBytes(16).toString("base64");
   panel.webview.html = webviewHtml(nonce);
 
-  let markdown = "";
-  try {
-    markdown = core().render_markdown(reportJson);
-  } catch {
-    markdown = "";
-  }
-
-  const listener = panel.webview.onDidReceiveMessage((message) => {
-    if (message && message.type === "ready") {
-      panel.webview.postMessage({ type: "report", report, markdown });
-    }
+  const listener = panel.webview.onDidReceiveMessage((reply) => {
+    if (reply && reply.type === "ready") panel.webview.postMessage(message);
   });
   panel.onDidDispose(() => listener.dispose());
 }
@@ -856,6 +1217,17 @@ function webviewHtml(nonce) {
   details { margin-top: 1.5rem; }
   summary { cursor: pointer; font-weight: bold; }
   pre#markdown { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85rem; }
+  .chip { display: inline-block; font-weight: bold; font-size: 0.8rem; letter-spacing: 0.04em; padding: 0.05rem 0.45rem; border-radius: 3px; border: 1px solid currentColor; margin-right: 0.5rem; }
+  .chip-found { color: var(--vscode-errorForeground); }
+  .chip-contested, .chip-not-run { color: var(--vscode-editorWarning-foreground); }
+  .chip-proven-absent { color: var(--vscode-testing-iconPassed, var(--vscode-foreground)); }
+  .item.verdict-found { border-left-color: var(--vscode-errorForeground); }
+  .item.verdict-contested, .item.verdict-not-run { border-left-color: var(--vscode-editorWarning-foreground); }
+  .item.verdict-proven-absent { border-left-color: var(--vscode-testing-iconPassed, var(--vscode-panel-border)); }
+  .headline { font-weight: bold; }
+  .muted { opacity: 0.8; }
+  .place { font-family: var(--vscode-editor-font-family); }
+  .not-counted { opacity: 0.75; }
 </style>
 </head>
 <body>
@@ -1002,10 +1374,131 @@ function webviewHtml(nonce) {
     }
   }
 
+  // Absence reports: every string comes from the core's view model
+  // (absence_view), already sanitized; visible() is a second layer.
+  var LIST_CAP = 50;
+
+  function verdictClass(verdict) {
+    return String(verdict || "NOT_RUN").toLowerCase().replace(/_/g, "-");
+  }
+
+  function capped(list, seeAll, render, parent) {
+    list.slice(0, LIST_CAP).forEach(function (entry) { parent.appendChild(render(entry)); });
+    if (list.length > LIST_CAP) {
+      parent.appendChild(el("li", "muted", "…and " + (list.length - LIST_CAP) + " more. " + visible(seeAll, 300)));
+    }
+  }
+
+  function renderAbsenceClaim(claim, seeAll) {
+    var vclass = verdictClass(claim.verdict);
+    var card = el("article", "item verdict-" + vclass);
+    var heading = el("h3");
+    heading.appendChild(el("span", "chip chip-" + vclass, visible(claim.verdict_label, 40)));
+    heading.appendChild(document.createTextNode("[" + visible(claim.id, 40) + "] " + visible(claim.statement, 300)));
+    card.appendChild(heading);
+    card.appendChild(el("p", "headline", visible(claim.headline, 1000)));
+    if ((claim.reasons || []).length > 0) {
+      var reasons = el("ul", "check-reasons");
+      claim.reasons.forEach(function (reason) { reasons.appendChild(el("li", null, visible(reason, 400))); });
+      card.appendChild(reasons);
+    }
+    if (claim.warning) card.appendChild(el("p", "check-reasons", visible(claim.warning, 400)));
+    var facts = [];
+    if (claim.accounting) facts.push(visible(claim.accounting, 200));
+    if ((claim.terms || []).length > 0) {
+      facts.push("Terms: " + claim.terms.map(function (term) { return visible(term, 80); }).join(" | "));
+    }
+    if (facts.length > 0) card.appendChild(el("p", "muted", facts.join(" · ")));
+
+    (claim.groups || []).forEach(function (group) {
+      if ((group.items || []).length === 0) return;
+      card.appendChild(el("h4", null, visible(group.title, 200) + " (" + group.items.length + ")"));
+      var list = el("ul");
+      capped(group.items, seeAll, function (quote) {
+        var li = el("li", quote.counted ? null : "not-counted");
+        var head = visible(quote.place, 200);
+        if (quote.stance) head += " — " + visible(quote.stance, 60);
+        li.appendChild(el("p", "place", head));
+        if (quote.quote) li.appendChild(el("pre", "quote", visible(quote.quote, 600, false)));
+        if (quote.note) li.appendChild(el("p", "muted", visible(quote.note, 400)));
+        if ((quote.problems || []).length > 0) {
+          var problems = el("ul", "check-reasons");
+          quote.problems.forEach(function (problem) { problems.appendChild(el("li", null, visible(problem, 300))); });
+          li.appendChild(problems);
+        }
+        return li;
+      }, list);
+      card.appendChild(list);
+    });
+
+    if ((claim.unaccounted || []).length > 0) {
+      card.appendChild(el("h4", null, "Not read or explained (" + claim.unaccounted.length + ")"));
+      var places = el("ul", "place");
+      capped(claim.unaccounted, seeAll, function (place) { return el("li", null, visible(place, 200)); }, places);
+      card.appendChild(places);
+    }
+    if (claim.searched_for) card.appendChild(el("p", "muted", visible(claim.searched_for, 400)));
+    if (claim.explanation) card.appendChild(el("p", null, visible(claim.explanation, 1000)));
+    if (claim.caveat) card.appendChild(el("p", "muted", visible(claim.caveat, 400)));
+    if ((claim.history || []).length > 0) {
+      var details = el("details");
+      details.appendChild(el("summary", null, "Earlier rounds"));
+      var history = el("ul");
+      claim.history.forEach(function (line) { history.appendChild(el("li", null, visible(line, 400))); });
+      details.appendChild(history);
+      card.appendChild(details);
+    }
+    return card;
+  }
+
+  function renderAbsence(view, markdownText) {
+    root.textContent = "";
+    root.appendChild(el("p", "counts", visible(view.summary, 400)));
+    root.appendChild(el("p", "status", "Run status: " + (view.complete ? "COMPLETE" : "INCOMPLETE")));
+    if (!view.complete) {
+      var banner = el("div", "banner");
+      banner.appendChild(el("p", "banner-title", "INCOMPLETE"));
+      var list = el("ul");
+      (view.incomplete_reasons || []).forEach(function (reason) { list.appendChild(el("li", null, visible(reason, 400))); });
+      banner.appendChild(list);
+      root.appendChild(banner);
+    }
+    if (view.scope) root.appendChild(el("p", "muted", visible(view.scope, 400)));
+    if (view.beyond_terms) root.appendChild(el("p", "muted", visible(view.beyond_terms, 400)));
+    (view.passes || []).forEach(function (line) { root.appendChild(el("p", "muted", visible(line, 400))); });
+
+    var order = [["FOUND", "FOUND"], ["CONTESTED", "CONTESTED"], ["NOT_RUN", "NOT RUN"], ["PROVEN_ABSENT", "PROVEN ABSENT"]];
+    order.forEach(function (group) {
+      var claims = (view.claims || []).filter(function (claim) { return claim.verdict === group[0]; });
+      if (claims.length === 0) return;
+      var section = el("section");
+      section.appendChild(el("h2", null, group[1] + " (" + claims.length + ")"));
+      claims.forEach(function (claim) { section.appendChild(renderAbsenceClaim(claim, view.see_all)); });
+      root.appendChild(section);
+    });
+
+    if (view.coverage_notes) root.appendChild(el("p", null, visible(view.coverage_notes, 1000)));
+    (view.run_notes || []).forEach(function (line) { root.appendChild(el("p", "muted", visible(line, 400))); });
+    if ((view.skipped || []).length > 0) {
+      var skipped = el("details");
+      skipped.appendChild(el("summary", null, "Skipped paths (" + view.skipped.length + ")"));
+      var skippedList = el("ul", "place");
+      view.skipped.forEach(function (line) { skippedList.appendChild(el("li", null, visible(line, 300))); });
+      skipped.appendChild(skippedList);
+      root.appendChild(skipped);
+    }
+    if (view.what_this_proves) root.appendChild(el("p", "muted", visible(view.what_this_proves, 1000)));
+    if (markdownText) {
+      markdownDetails.hidden = false;
+      markdown.textContent = markdownText;
+    }
+  }
+
   window.addEventListener("message", function (event) {
     var message = event.data;
-    if (!message || message.type !== "report") return;
-    render(message.report, message.markdown);
+    if (!message) return;
+    if (message.type === "report") render(message.report, message.markdown);
+    else if (message.type === "absence") renderAbsence(message.view, message.markdown);
   });
 
   vscode.postMessage({ type: "ready" });
@@ -1018,10 +1511,9 @@ function webviewHtml(nonce) {
 // ---------------------------------------------------------------------------
 // Saving and replaying runs
 
-async function offerSaveRun(bundleJson, responseJson, report, repairDocuments = []) {
+async function offerSaveRun(bundleJson, responseJson, summary, repairDocuments = []) {
   const choice = await vscode.window.showInformationMessage(
-    `Savant Verify: ${report.totals.verified} verified, ${report.totals.contradicted} contradicted, ` +
-      `${report.totals.not_run} not run. Save this run?`,
+    `Savant Verify: ${summary}. Save this run?`,
     "Save run",
     "Not now"
   );
@@ -1088,13 +1580,35 @@ async function replayRun(context) {
       repairs.push(JSON.parse(text));
     }
 
+    const bundle = JSON.parse(bundleText);
+    if (bundle && bundle.mode === "absence") {
+      // Replay with the cap the run was made with (saved in response.json).
+      let maxOccurrences = DEFAULT_MAX_OCCURRENCES;
+      try {
+        const saved = JSON.parse(responseText);
+        const value = Math.trunc(Number(saved && saved.meta ? saved.meta.max_occurrences : NaN));
+        if (Number.isFinite(value) && value >= 1) maxOccurrences = value;
+      } catch {
+        // The core reports a bad saved response; the default cap is fine.
+      }
+      const reportJson = core().absence_replay_run(
+        bundleText,
+        responseText,
+        JSON.stringify(repairs),
+        maxOccurrences
+      );
+      await mapReplayedFiles(bundle);
+      showAbsence(context, reportJson, bundle);
+      return;
+    }
+
     const reportJson = core().replay_run(
       bundleText,
       responseText,
       JSON.stringify(repairs)
     );
     const report = JSON.parse(reportJson);
-    await mapReplayedFiles(JSON.parse(bundleText));
+    await mapReplayedFiles(bundle);
     showReportPanel(context, reportJson, report);
     publishDiagnostics(report);
   } catch (error) {

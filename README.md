@@ -73,7 +73,7 @@ Three ways to run it, one engine:
 |---|---|
 | **Terminal** | `savant-verify` (native Rust binary) |
 | **Browser** | [Wardeo.github.io/savant-verify](https://wardeo.github.io/savant-verify/): bring your own SubQ key, or replay the recorded demos with no key at all |
-| **VS Code** | The `savant-verify.vsix` from CI. Click **Savant Verify** in the status bar. Verdicts show up as squiggles on the lines that made the claims, with the evidence in the hover. It works in untrusted folders, because it never runs workspace code. CI runs the packaged extension in a real VS Code and checks every demo's findings against the CLI's report. Absence mode is in the terminal and browser only, for now. |
+| **VS Code** | The `savant-verify.vsix` from CI. Click **Savant Verify** in the status bar. Verdicts show up as squiggles on the lines that made the claims, with the evidence in the hover. It works in untrusted folders, because it never runs workspace code. CI runs the packaged extension in a real VS Code and checks every demo's findings against the CLI's report. In absence mode each claim's verdict sits on its `## A1` heading, and the panel shows the same view as the browser. |
 
 The browser app and the VS Code extension run the same Rust core compiled to
 WebAssembly, so the trust rules exist in exactly one place.
@@ -170,7 +170,9 @@ Absence mode took three more: 008 (the core), 009 (CLI, reports, tests, docs)
 and 010 (the browser), 197,551 output tokens in 43 minutes. Each was held to a
 security and UX review before it shipped; rows R11 to R40 of the review log
 list every finding and fix, including five found only by running the real
-demo.
+demo. Absence mode in the VS Code extension was written by Claude Code, not
+Savant. It only calls the core's existing bindings; the review log's row C1
+names the code.
 
 ## Why it's built this way
 

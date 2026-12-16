@@ -142,6 +142,141 @@ async function demoChecks(workspace, demo) {
   return report;
 }
 
+// Absence mode: one finding per claim, on the claim's `## <ID>` heading in the
+// claims file, coloured by verdict: FOUND red, CONTESTED and NOT RUN yellow,
+// PROVEN ABSENT blue. Checked against the committed report.json.
+async function absenceChecks(workspace) {
+  const demoDir = path.join(workspace, "demo", "absence");
+  const report = JSON.parse(fs.readFileSync(path.join(demoDir, "report.json"), "utf8"));
+  const claimsPath = path.join(workspace, report.claims_file);
+  const claimsLines = fs.readFileSync(claimsPath, "utf8").split("\n");
+  const headingLine = (id) =>
+    claimsLines.findIndex((line) => line.startsWith("## ") && line.slice(3).trim().split(/\s+/)[0] === id) + 1;
+
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  const found = await replay(path.join(demoDir, "run"));
+  const S = vscode.DiagnosticSeverity;
+  const count = (verdicts) => report.claims.filter((c) => verdicts.includes(c.verdict)).length;
+
+  check("absence: one finding per claim", found.length === report.claims.length, `${found.length} vs ${report.claims.length}`);
+  const red = found.filter((x) => x.d.severity === S.Error).length;
+  const yellow = found.filter((x) => x.d.severity === S.Warning).length;
+  const blue = found.filter((x) => x.d.severity === S.Information).length;
+  check("absence: red squiggles = FOUND", red === count(["FOUND"]), `${red} vs ${count(["FOUND"])}`);
+  check("absence: yellow squiggles = CONTESTED or NOT RUN", yellow === count(["CONTESTED", "NOT_RUN"]), `${yellow} vs ${count(["CONTESTED", "NOT_RUN"])}`);
+  check("absence: blue squiggles = PROVEN ABSENT", blue === count(["PROVEN_ABSENT"]), `${blue} vs ${count(["PROVEN_ABSENT"])}`);
+
+  const label = { FOUND: "FOUND", CONTESTED: "CONTESTED", NOT_RUN: "NOT RUN", PROVEN_ABSENT: "PROVEN ABSENT" };
+  const placed = report.claims.every((claim) =>
+    found.some(
+      (x) =>
+        x.d.range.start.line + 1 === headingLine(claim.id) &&
+        x.d.message.startsWith(`${label[claim.verdict]}: ${claim.statement}`)
+    )
+  );
+  check("absence: each verdict sits on its claim's heading line", placed);
+  const repaired = found.filter((x) => /\(repaired in round \d+\)/.test(x.d.message)).length;
+  check("absence: repaired verdicts say so", repaired === report.totals.repaired, `${repaired} vs ${report.totals.repaired}`);
+
+  // claims.md in this repository is the exact text Savant read, so the
+  // findings go on the real file (review fix R9).
+  const onFile = found.filter((x) => x.uri.scheme === "file" && x.uri.fsPath === claimsPath);
+  check("absence: findings land on the real claims file", onFile.length === found.length, `${onFile.length} of ${found.length}`);
+  check("absence: line breaks read as ↵, not \\u{0A}", found.every((x) => !x.d.message.includes("\\u{0A}")));
+  check("absence: no raw control/bidi characters in messages", found.every((x) => !UNSAFE.test(x.d.message)));
+
+  const hasPanel = () =>
+    vscode.window.tabGroups.all.flatMap((group) => group.tabs).some((tab) => tab.input instanceof vscode.TabInputWebview);
+  for (let i = 0; i < 50 && !hasPanel(); i += 1) await sleep(100);
+  check("absence: report panel opened", hasPanel());
+
+  // A changed claims file is not the text Savant read: the findings move to a
+  // read-only copy of the bundled text instead (R9).
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "absence-moved-"));
+  for (const name of fs.readdirSync(path.join(demoDir, "run"))) {
+    fs.copyFileSync(path.join(demoDir, "run", name), path.join(copy, name));
+  }
+  const bundlePath = path.join(copy, "bundle.json");
+  const bundle = JSON.parse(fs.readFileSync(bundlePath, "utf8"));
+  bundle.files.find((f) => f.role === "claims").path = "demo/absence/not-here.md";
+  fs.writeFileSync(bundlePath, JSON.stringify(bundle));
+  const moved = await replay(copy);
+  check(
+    "absence: a claims file not in the workspace shows on the bundled copy",
+    moved.length === report.claims.length && moved.every((x) => x.uri.scheme === "savant-verify-bundle")
+  );
+}
+
+// The Audit… flow up to the API call, with no key stored: the core checks
+// the claims file and the record before anything is sent.
+async function absenceAuditChecks() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "absence-audit-"));
+  const evidence = path.join(dir, "evidence");
+  fs.mkdirSync(evidence);
+  fs.writeFileSync(path.join(evidence, "notes.md"), "The daemon binds to 127.0.0.1 only.\n");
+  const badClaims = path.join(dir, "bad.md");
+  fs.writeFileSync(badClaims, "# Claims\n\n## A1 Nothing binds to 0.0.0.0\n\n## A1 Again\nterms: x\n");
+  const goodClaims = path.join(dir, "good.md");
+  fs.writeFileSync(goodClaims, "## A1 Nothing binds to 0.0.0.0\nterms: 0.0.0.0\n");
+
+  const window = vscode.window;
+  const saved = {
+    pick: window.showQuickPick,
+    open: window.showOpenDialog,
+    error: window.showErrorMessage,
+    warn: window.showWarningMessage,
+  };
+  const shown = [];
+  async function audit(claims, evidenceDir) {
+    const dialogs = [[vscode.Uri.file(claims)], [vscode.Uri.file(evidenceDir)]];
+    window.showQuickPick = async (items) => (await items).find((item) => item.label === "absence");
+    window.showOpenDialog = async () => dialogs.shift();
+    window.showErrorMessage = async (message) => { shown.push(["error", message]); };
+    window.showWarningMessage = async (message) => { shown.push(["warning", message]); };
+    try {
+      await vscode.commands.executeCommand("savantVerify.clear");
+      await vscode.commands.executeCommand("savantVerify.audit");
+    } finally {
+      window.showQuickPick = saved.pick;
+      window.showOpenDialog = saved.open;
+      window.showErrorMessage = saved.error;
+      window.showWarningMessage = saved.warn;
+    }
+  }
+
+  await audit(badClaims, evidence);
+  const problems = ours().filter((x) => x.uri.fsPath === badClaims && x.d.message.startsWith("Claims file:"));
+  // bad.md: line 3 is a claim whose next line (5) is another heading, not
+  // `terms:`; line 5 repeats id A1; line 6's term is one character.
+  check(
+    "absence audit: claims-file problems are marked on their lines",
+    problems.length === 3 &&
+      problems.some((x) => x.d.range.start.line + 1 === 5 && /no `terms:` line/.test(x.d.message)) &&
+      problems.some((x) => x.d.range.start.line + 1 === 5 && /more than once/.test(x.d.message)) &&
+      problems.some((x) => x.d.range.start.line + 1 === 6 && /1 character/.test(x.d.message)),
+    problems.map((x) => `${x.d.range.start.line + 1}: ${x.d.message.slice(0, 60)}`).join(" | ")
+  );
+
+  shown.length = 0;
+  fs.writeFileSync(path.join(evidence, "blob.bin"), Buffer.from([0x61, 0x00, 0x62]));
+  await audit(goodClaims, evidence);
+  check(
+    "absence audit: a file that cannot be read stops the run before any call",
+    shown.some(([kind, message]) => kind === "error" && /could not be read/.test(message) && /Savant was not called/.test(message)),
+    shown.map(([kind, message]) => `${kind}: ${message.slice(0, 80)}`).join(" | ")
+  );
+
+  shown.length = 0;
+  fs.unlinkSync(path.join(evidence, "blob.bin"));
+  await audit(goodClaims, evidence);
+  check(
+    "absence audit: a sound run gets as far as asking for the key",
+    shown.some(([kind, message]) => kind === "warning" && /no SubQ API key/.test(message)) &&
+      !shown.some(([kind]) => kind === "error"),
+    shown.map(([kind, message]) => `${kind}: ${message.slice(0, 80)}`).join(" | ")
+  );
+}
+
 // A quote altered after the fact must be caught by the same check, offline.
 async function tamperCheck(workspace) {
   const source = path.join(workspace, "demo", "transcript", "run");
@@ -238,6 +373,8 @@ async function run() {
   }
 
   for (const demo of ["transcript", "story", "drift", "drift-max"]) await demoChecks(workspace, demo);
+  await absenceChecks(workspace);
+  await absenceAuditChecks();
 
   await vscode.commands.executeCommand("savantVerify.clear");
   check("Clear Findings removes every finding", ours().length === 0);

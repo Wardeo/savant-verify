@@ -80,6 +80,12 @@
           "maximum": 3,
           "description": "Repair rounds after the first audit (0 disables)."
         },
+        "savantVerify.maxOccurrences": {
+          "type": "number",
+          "default": 300,
+          "minimum": 1,
+          "description": "Absence mode: most places per claim listed to Savant and checked in its reply."
+        },
         "savantVerify.baseUrl": {
           "type": "string",
           "default": "https://api.subq.ai/v1",
