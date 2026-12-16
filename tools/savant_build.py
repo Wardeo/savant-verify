@@ -46,6 +46,14 @@ SYSTEM = (
 )
 
 
+CONTINUE = (
+    "Your reply above was cut off by the server's 30-minute limit, mid-file. Continue it "
+    "from exactly the next character after the last one shown: do not repeat anything "
+    "already written, do not restart the file, and do not add any preamble. Finish every "
+    "file block you planned, with the same rules as before."
+)
+
+
 def next_log_index():
     os.makedirs(LOG_DIR, exist_ok=True)
     nums = [int(n[:3]) for n in os.listdir(LOG_DIR) if n[:3].isdigit()]
@@ -141,15 +149,25 @@ def main():
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--effort", default="high", choices=["low", "high", "max"])
     ap.add_argument("--from-log", help="re-extract files from a saved savant-log/NNN-*.json; no API call")
+    ap.add_argument("--continue-log", help="resume a reply cut off mid-stream: resend the same request with "
+                    "the partial reply as the assistant's turn and ask Savant to go on from the last character")
     args = ap.parse_args()
 
     if args.from_log:
         with open(args.from_log, encoding="utf-8") as f:
             rec = json.load(f)
-        content = rec["response"]["choices"][0]["message"]["content"]
+        content = rec.get("stitched_content") or rec["response"]["choices"][0]["message"]["content"]
         written = apply_blocks(content)
         print("re-extracted from log (no API call): " + ", ".join(written))
         return
+    prior = None
+    if args.continue_log:
+        with open(args.continue_log, encoding="utf-8") as f:
+            prior = json.load(f)
+        if prior["response"]["choices"][0].get("finish_reason") == "stop":
+            sys.exit("That reply finished cleanly; there is nothing to continue.")
+        args.prompt = args.prompt or prior["prompt_file"]
+        args.context = args.context or prior["context_files"]
     if not args.prompt:
         ap.error("prompt is required unless --from-log is given")
 
@@ -165,10 +183,20 @@ def main():
             rel = os.path.relpath(os.path.abspath(path), REPO)
             parts.append(f"\n\n=== CONTEXT FILE: {rel} ===\n{f.read()}\n=== END CONTEXT FILE ===")
     user = "".join(parts)
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
+    partial = ""
+    if prior:
+        # Resend the original request unchanged, then the cut-off reply and one
+        # plain instruction, so the stitched reply reads as one answer.
+        messages = list(prior["request"]["messages"])
+        partial = (prior.get("stitched_content")
+                   or prior["response"]["choices"][0]["message"]["content"])
+        messages.append({"role": "assistant", "content": partial})
+        messages.append({"role": "user", "content": CONTINUE})
 
     body = {
         "model": MODEL,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
+        "messages": messages,
         "reasoning_effort": args.effort,
         "stream": True,
         "stream_options": {"include_usage": True},
@@ -200,6 +228,8 @@ def main():
 
     idx = next_log_index()
     slug = re.sub(r"[^a-z0-9]+", "-", os.path.splitext(os.path.basename(args.prompt))[0].lower()).strip("-")
+    if prior:
+        slug += "-continued"
     stem = os.path.join(LOG_DIR, f"{idx:03d}-{slug}")
     record = {
         "when_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
@@ -211,6 +241,8 @@ def main():
         "request": body,
         "response": reply,
     }
+    if prior:
+        record["continues"] = os.path.relpath(os.path.abspath(args.continue_log), REPO)
     with open(stem + ".json", "w", encoding="utf-8") as f:
         json.dump(record, f, indent=2, ensure_ascii=False, allow_nan=False)
 
@@ -222,6 +254,11 @@ def main():
     except (KeyError, IndexError, TypeError):
         pass
     usage = reply.get("usage", {}) if isinstance(reply, dict) else {}
+    if prior:
+        content = partial + content
+        record["stitched_content"] = content
+        with open(stem + ".json", "w", encoding="utf-8") as f:
+            json.dump(record, f, indent=2, ensure_ascii=False, allow_nan=False)
 
     written = []
     if args.apply and status == 200 and finish == "stop":
