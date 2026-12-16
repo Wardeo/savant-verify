@@ -170,9 +170,14 @@ Absence mode took three more: 008 (the core), 009 (CLI, reports, tests, docs)
 and 010 (the browser), 197,551 output tokens in 43 minutes. Each was held to a
 security and UX review before it shipped; rows R11 to R40 of the review log
 list every finding and fix, including five found only by running the real
-demo. Absence mode in the VS Code extension was written by Claude Code, not
-Savant. It only calls the core's existing bindings; the review log's row C1
-names the code.
+demo.
+
+Absence mode in the VS Code extension came from 011 and 012. Call 011 was cut
+off by SubQ's 30-minute stream limit partway through `extension.js`, and 012
+finished the same reply from where it stopped (review log H3). Savant's code
+needed one edit, a line it repeated at the join (F5), and then passed all 66
+checks of the real-VS-Code test on the first run. The 14 absence checks in that
+test were written by Claude, as acceptance tests, before Savant was asked.
 
 ## Why it's built this way
 

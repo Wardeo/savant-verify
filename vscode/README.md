@@ -6,17 +6,46 @@ Audit claims against evidence with Savant, then let deterministic code check eve
 
 - **Savant Verify: Set SubQ API Key** — stores the key in VS Code Secret Storage (never in settings).
 - **Savant Verify: Audit…** — pick a mode, claims files or folders, evidence files or folders, then run the audit.
-  In **absence** mode, pick one claims file (`## A1 <statement>` headings, each with a `terms:` line) and the whole record. Problems in the claims file are marked on their lines, and a record with unreadable files is refused before any call, because it could only give NOT RUN.
-- **Savant Verify: Open Saved Run…** — replay a saved `bundle.json` + `response.json` (and any `repair-N.json`) with no network call. Absence runs are recognized from the bundle.
+- **Savant Verify: Open Saved Run…** — replay a saved `bundle.json` + `response.json` (and any `repair-N.json`) with no network call.
 - **Savant Verify: Clear Findings** — clears the published diagnostics.
+
+## Modes
+
+- **transcript** — the agent transcript against git log, PR records and CI logs.
+- **drift** — design docs, ADRs and README against the source code.
+- **story** — the Definition of Done against PR diffs, reviews and CI logs.
+- **absence** — negative claims over a whole record, such as "no document still calls ADR-0022 proposed".
+
+## Absence mode
+
+Audit… with **absence** asks for exactly one claims file, then for the evidence files or folders. A claims file is Markdown:
+
+```
+## A1 No document still calls ADR-0022 proposed
+terms: ADR-0022 | Neo4j pivot
+```
+
+Each claim needs a `terms:` line right under its heading. Problems in the claims file are marked on their lines, with a message that says how to fix them; nothing is sent in that case.
+
+The extension scans the evidence for those terms, sends the claims and the occurrence list to Savant, and then checks in code that every occurrence is covered by a real quote. Savant gives no verdict: the code decides it.
+
+- **FOUND** is shown as an error: at least one checked quote says the thing is there.
+- **CONTESTED** and **NOT RUN** are warnings. CONTESTED means the record both asserts and denies it; NOT RUN is never a pass.
+- **PROVEN ABSENT** is shown as information.
+
+Each verdict is a squiggle on the claim's `## <ID>` heading. If the claims file in your workspace is not exactly the text Savant read (for example, a run made elsewhere), the findings go on a read-only copy of the text instead.
+
+A file that cannot be read (too large, binary, not UTF-8, unreadable or a symlink) stops the run before any call: an absence proof needs the whole record. Fix it, leave it out, or pick fewer files. The same goes for a record over the token budget: there is no truncation offer, because a cut record proves nothing.
+
+**Open Saved Run…** replays an absence run too, using the occurrence cap saved with the run.
 
 ## Settings
 
 - `savantVerify.model` (default `subq-savant-1.4`)
 - `savantVerify.effort` (`low`, `high`, `max`; default `high`)
 - `savantVerify.maxInputTokens` (default `3600000`)
-- `savantVerify.repairRounds` (0–3; default `1`)
-- `savantVerify.maxOccurrences` (absence mode; default `300`)
+- `savantVerify.repairRounds` (default `1`, `0` disables)
+- `savantVerify.maxOccurrences` (default `300`, minimum `1`) — in absence mode, the most places one claim's terms may occur before that claim is NOT RUN. Every occurrence is still listed in the JSON report.
 - `savantVerify.baseUrl` (default `https://api.subq.ai/v1`)
 
 ## Build
@@ -28,3 +57,4 @@ wasm-pack build crates/web --target nodejs --out-dir ../../vscode/wasm
 ```
 
 No telemetry. No remote scripts. The API key is sent only to the configured SubQ endpoint.
+

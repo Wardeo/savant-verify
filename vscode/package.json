@@ -84,7 +84,7 @@
           "type": "number",
           "default": 300,
           "minimum": 1,
-          "description": "Absence mode: most places per claim listed to Savant and checked in its reply."
+          "description": "Absence mode: the most places one claim's terms may occur before the claim is NOT RUN. Every occurrence is still listed in the JSON report."
         },
         "savantVerify.baseUrl": {
           "type": "string",
@@ -101,3 +101,4 @@
     "virtualWorkspaces": false
   }
 }
+
