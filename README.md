@@ -14,6 +14,12 @@ report says why.
 
 Savant does the reading. Code has the last word.
 
+**Try it in the browser, no key needed:** https://wardeo.github.io/savant-verify/
+
+| The landing page: five recorded demos, one click each | A report: counts, the planted-answer score, and each quote marked in its real lines |
+|---|---|
+| [![The Savant Verify landing page with five demo cards](docs/screenshots/web-landing.png)](docs/screenshots/web-landing.png) | [![A transcript report with count tiles, "matches 7 of 8 planted answers", and quoted words highlighted in the cited lines](docs/screenshots/web-report.png)](docs/screenshots/web-report.png) |
+
 ```
 $ savant-verify transcript --claims session.md --evidence git-log.txt \
       --evidence pull-requests.json --evidence ci-run-1187.log --evidence ci-run-1102.log
@@ -195,6 +201,11 @@ ship inside the vsix and open in one click with no key, from the status-bar
 menu, the Command Palette or a Getting Started walkthrough, with one report
 panel, clickable locations and evidence links in every hover; its code needed
 no edits, and Claude wrote the 26 new acceptance checks before the call.
+
+Call 015 shows whether the demos' verdicts were right: the transcript and story
+cards and reports now say "matches 7 of 8" and "7 of 7" planted answers, scored
+by `score.py`'s rule against `demo/staged/expected.json`, a machine-readable
+copy of the answers written down before any audit. It needed no hand edits.
 
 ## Why it's built this way
 

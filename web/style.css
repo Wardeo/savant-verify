@@ -404,6 +404,11 @@ button:disabled {
   color: var(--muted);
 }
 
+.demo-planted {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
 .demo-current {
   display: none;
   margin-top: 0.25rem;
@@ -564,6 +569,78 @@ button:disabled {
   margin: 0 0 1rem;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ */
+/* Planted answers                                                     */
+/* ------------------------------------------------------------------ */
+
+.planted-line {
+  font-weight: 700;
+  margin: 0.4rem 0;
+}
+
+.planted-details {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.planted-details > summary {
+  font-weight: 700;
+}
+
+.planted-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.planted-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.6rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.planted-mark {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.planted-right .planted-mark {
+  color: var(--verified);
+}
+
+.planted-wrong .planted-mark {
+  color: var(--contradicted);
+}
+
+.planted-missed .planted-mark {
+  color: var(--notrun);
+}
+
+.planted-claim {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.planted-expect,
+.planted-got {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.planted-got {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.planted-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 0.5rem 0 0;
 }
 
 /* ------------------------------------------------------------------ */

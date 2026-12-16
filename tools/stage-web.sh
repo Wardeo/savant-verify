@@ -9,7 +9,9 @@
 # For every demo mode this copies bundle.json, response.json, report.json and
 # the saved repair rounds from demo/<mode>/ (bundle, response and repairs from
 # run/) into <dir>/demo/<mode>/, and writes repairs.json: the manifest the page
-# reads so it never probes for a file that is not there.
+# reads so it never probes for a file that is not there. It also copies
+# demo/staged/expected.json to <dir>/demo/expected.json, the planted answer key
+# the page scores the transcript and story demos against.
 #
 # Runs on macOS's bash 3.2 as well as bash 5: no mapfile, no associative
 # arrays, no case conversion, and no expansion of an empty array under set -u.
@@ -30,6 +32,13 @@ fi
 
 web="$root/web"
 web_abs="$(cd "$web" && pwd)"
+
+# Checked before anything is touched: a missing answer key stops the staging.
+expected="$root/demo/staged/expected.json"
+if [ ! -f "$expected" ]; then
+  echo "stage-web: missing $expected (the planted answer key is missing)" >&2
+  exit 1
+fi
 
 if [ "$target" != "$web_abs" ]; then
   mkdir -p "$target"
@@ -137,3 +146,9 @@ EOF
     echo "$mode: $repair_count repair rounds ($list)"
   fi
 done
+
+# The planted answer key sits beside the demo folders. Remove a stale copy
+# first, so a removed or renamed source never leaves an old key behind.
+mkdir -p "$target/demo"
+rm -f "$target/demo/expected.json"
+cp "$expected" "$target/demo/expected.json"
